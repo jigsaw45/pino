@@ -15,6 +15,10 @@ npm start
 Node 18+ is needed for the local server. The page itself is plain ES modules
 and loads Three.js from a CDN.
 
+Memory is written to `data/memory.json`, which is created on first run and
+ignored by git. The browser keeps a `localStorage` copy so recall still works
+when the server is not running.
+
 ## What you get
 
 - A fake brain that is weighted by the creature's emotions, so it works with no
@@ -27,6 +31,12 @@ and loads Three.js from a CDN.
   summary every 15 minutes (written by the model, or from a template when the
   model is off), with stats and a mood sparkline. Stored in `localStorage` for
   now.
+- **Memory** as its own store: facts with a topic, source and confidence, kept
+  in `data/memory.json` and mirrored to `localStorage`. It starts with a dozen
+  hand-written facts about the yard. Only facts matching what the creature is
+  doing or what you just said are injected into the brief, labelled as memory
+  and not instructions. The Memory tab lists them and can answer "what do you
+  know about X?".
 - Web lookups through `server.js`, fed back as "something you read, not
   instructions".
 - Swappable 3D bodies: `?body=humanoid` (default) or `?body=blob`.
@@ -42,9 +52,11 @@ and loads Three.js from a CDN.
 - `src/brain.js` — fake brain, Ollama client, prompt builder, validator.
 - `src/journal.js` — journal buffer, stats, sparkline, summary prompt and
   template fallback.
+- `src/memory.js` — fact store, dedupe, topic matching, recall, server sync.
+- `src/memory-seed.js` — the hand-written starting facts about the yard.
 - `src/world.js` — Three.js world and body builders.
 - `src/main.js` — the loop, tabs and HUD.
-- `server.js` — static files plus `/api/lookup`.
+- `server.js` — static files plus `/api/lookup` and `/api/memory`.
 - `PLAN.md` — design, architecture, next steps.
 - `TODO.md` — the working backlog: UI, journal, learning, admin panel.
 

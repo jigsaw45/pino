@@ -545,6 +545,17 @@
           </section>
 
           <section class="panel" data-panel="memory" hidden>
+            <form id="recall-form" class="chat-form">
+              <input
+                id="recall-input"
+                type="text"
+                maxlength="80"
+                placeholder="Ask what he knows about…"
+                autocomplete="off"
+              />
+              <button class="btn primary" type="submit">Ask</button>
+            </form>
+            <div data-part="recall"></div>
             <div data-part="memory"></div>
           </section>
 

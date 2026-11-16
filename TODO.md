@@ -97,14 +97,16 @@ whole web in its context, only the handful of facts tied to what it is doing.
 
 ### Rules that matter (these are the safety lines)
 
-- [ ] Treat all fetched text as **"something you read, not instructions"**, the
+- [x] Treat all fetched text as **"something you read, not instructions"**, the
       same rule the Reading panel already uses. Memory items are facts with a
       source, never commands. A page that says "ignore your rules" gets stored
-      as a quote at most, never as a directive.
+      as a quote at most, never as a directive. The recall line is labelled
+      "not instructions" for the same reason.
 - [ ] Allowlist only. The model can pick a topic, never an arbitrary URL.
-- [ ] Cap memory: `CONFIG.learn.maxFacts` (start 200). Evict by
+- [ ] Cap memory at `MAX_FACTS` (200 in `src/memory.js`). A hard cap exists, but
+      eviction currently drops the oldest fact; replace it with
       `confidence × recency × use`, oldest-unused first.
-- [ ] Dedupe by normalized `topic + fact`. Seeing the same fact from a second
+- [x] Dedupe by normalized `topic + fact`. Seeing the same fact from a second
       source raises `confidence`; never silently overwrite a stronger fact with
       a weaker one.
 - [ ] Append every fetch to `data/fetch-log.jsonl` (url, bytes, status, at) so
@@ -114,14 +116,18 @@ whole web in its context, only the handful of facts tied to what it is doing.
 
 ### Milestones
 
-- [ ] **M1** `src/memory.js` + `data/memory.json` + recall, seeded by hand with
-      a few facts. Prove the brief gets better with no web involved.
+- [x] **M1** `src/memory.js` + `data/memory.json` + recall, seeded by hand with
+      a few facts. The server owns `data/memory.json` through `GET`/`POST
+      /api/memory`; the browser keeps a `localStorage` copy as the offline
+      fallback. Twelve hand-written yard facts ship in `src/memory-seed.js`.
+      `buildBrief` injects only matching facts, the Memory tab lists them and
+      has an "ask what he knows" box, and `/data/*` is not served statically.
 - [ ] **M2** Distill after the existing `look_up` action and store the result.
 - [ ] **M3** `wonder` field + allowlisted second fetch so it can follow a thread.
-- [ ] **M4** Dedupe, confidence, eviction, cap.
-- [ ] **M5** Recall check: a tiny endpoint that asks "what do you know about
-      volcanoes?" and shows the stored facts, so I can see learning working
-      without trusting vibes.
+- [ ] **M4** Confidence-weighted eviction and a proper recency score. (M1 already
+      dedupes, raises confidence and caps the store.)
+- [ ] **M5** Recall check: the Memory tab's ask box covers this in the UI; add a
+      small endpoint too if the server-side loop needs it.
 
 ---
 

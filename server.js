@@ -1,7 +1,9 @@
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { normalizeFact } from "./src/memory.js";
+import { SEED_FACTS } from "./src/memory-seed.js";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const PORT = Number(process.env.PORT || 8080);
@@ -9,6 +11,10 @@ const HOST = process.env.HOST || "0.0.0.0";
 const MAX_BYTES = 1_500_000;
 const MAX_WORDS = 250;
 const FETCH_TIMEOUT_MS = 8000;
+const DATA_DIR = join(ROOT, "data");
+const MEMORY_FILE = join(DATA_DIR, "memory.json");
+const MAX_BODY_BYTES = 512 * 1024;
+const MAX_MEMORY_FACTS = 500;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -59,6 +65,52 @@ function trimWords(text, max = MAX_WORDS) {
     .filter(Boolean)
     .slice(0, max)
     .join(" ");
+}
+
+function readBody(req) {
+  return new Promise((resolveBody, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error("body is too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        resolveBody(JSON.parse(raw || "{}"));
+      } catch {
+        reject(new Error("bad json body"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+// The memory file is the durable store. A missing or corrupted file returns
+// null so the caller can reseed instead of failing forever.
+async function readMemoryFile() {
+  try {
+    const raw = await readFile(MEMORY_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed?.facts;
+    if (!Array.isArray(list)) return null;
+    return list.map(normalizeFact).filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+async function writeMemoryFile(facts) {
+  await mkdir(DATA_DIR, { recursive: true });
+  const tmp = `${MEMORY_FILE}.tmp`;
+  await writeFile(tmp, `${JSON.stringify({ facts }, null, 2)}\n`);
+  await rename(tmp, MEMORY_FILE);
 }
 
 async function fetchText(url) {
@@ -131,6 +183,44 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // Memory is plain data with sources. The browser recalls from it; the server
+  // only stores it. No prompt text is ever assembled here.
+  if (url.pathname === "/api/memory") {
+    if (req.method === "GET") {
+      let facts = await readMemoryFile();
+      let seeded = false;
+      if (!facts) {
+        facts = SEED_FACTS.map((fact) =>
+          normalizeFact({ ...fact, addedAt: Date.now(), seed: true }),
+        ).filter(Boolean);
+        await writeMemoryFile(facts);
+        seeded = true;
+      }
+      sendJson(res, 200, { ok: true, seeded, facts });
+      return;
+    }
+
+    if (req.method === "POST") {
+      try {
+        const body = await readBody(req);
+        const list = Array.isArray(body?.facts) ? body.facts : null;
+        if (!list) throw new Error("expected { facts: [...] }");
+        const facts = list
+          .map(normalizeFact)
+          .filter(Boolean)
+          .slice(-MAX_MEMORY_FACTS);
+        await writeMemoryFile(facts);
+        sendJson(res, 200, { ok: true, count: facts.length });
+      } catch (error) {
+        sendJson(res, 400, { ok: false, error: String(error?.message || error) });
+      }
+      return;
+    }
+
+    sendJson(res, 405, { ok: false, error: "use GET or POST" });
+    return;
+  }
+
   if (url.pathname === "/api/lookup") {
     const topic = (url.searchParams.get("topic") || "").trim();
     const target = (url.searchParams.get("url") || "").trim();
@@ -164,7 +254,19 @@ const server = createServer(async (req, res) => {
   try {
     let pathname = decodeURIComponent(url.pathname);
     if (pathname === "/") pathname = "/index.html";
+    // Runtime state lives under data/ and is only reachable through the API,
+    // so memory and future journals are not served as plain files.
+    if (pathname === "/data" || pathname.startsWith("/data/")) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("not found");
+      return;
+    }
     const filePath = resolve(join(ROOT, normalize(pathname)));
+    if (filePath === DATA_DIR || filePath.startsWith(DATA_DIR + sep)) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("not found");
+      return;
+    }
     if (filePath !== ROOT && !filePath.startsWith(ROOT + sep)) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
       res.end("forbidden");

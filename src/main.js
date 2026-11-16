@@ -28,6 +28,7 @@ import {
 } from "./state.js";
 import { createWorld } from "./world.js";
 import { fetchLookup } from "./lookup.js";
+import { hydrateMemory, loadMemory, recall } from "./memory.js";
 import {
   addSummary,
   buildSummaryPrompt,
@@ -49,6 +50,7 @@ const state = createState(performance.now());
 state.journal = loadJournal();
 state.journalBuffer = [];
 state.journalNextAt = Date.now() + CONFIG.journal.everyMin * 60000;
+state.memory = loadMemory();
 
 const brain = createBrain(CONFIG);
 const forcedBrain = params.get("brain");
@@ -112,6 +114,16 @@ function initHud() {
     sendMessage(text);
     input.value = "";
     input.focus();
+  });
+
+  const recallForm = document.querySelector("#recall-form");
+  const recallInput = document.querySelector("#recall-input");
+  recallForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const query = recallInput.value.trim();
+    if (!query) return;
+    showRecall(query);
+    recallInput.value = "";
   });
 
   document.querySelector("#hud").addEventListener("click", onControl);
@@ -366,21 +378,55 @@ function renderJournal() {
     .join("");
 }
 
+function factRow(fact) {
+  const meta = [fact.source || "no source", `sure ${fact.confidence.toFixed(2)}`]
+    .join(" · ");
+  return `<li>${esc(fact.fact)}<br><em>${esc(meta)}</em></li>`;
+}
+
+function showRecall(query) {
+  const hits = recall(state.memory, query, { limit: 5 });
+  parts.recall.innerHTML = `<div class="soft-card">
+    <div class="kicker">“${esc(query)}”</div>
+    ${
+      hits.length
+        ? `<ul class="list">${hits.map(factRow).join("")}</ul>`
+        : `<p class="quiet">Nothing yet. Memory only holds what it has noticed itself or read.</p>`
+    }
+  </div>`;
+  return hits;
+}
+
 function renderMemory() {
-  const reading = state.reading;
-  parts.memory.innerHTML = `<div class="empty">
-      <b>Nothing learned yet</b>
-      Memory is where facts go after Pino reads something. Lookups in this build
-      only show the reading; saving facts is the next step.
-    </div>${
-      reading
-        ? `<h3>Last thing read</h3>
-           <div class="soft-card">
-             <p class="reading">${esc(clip(reading.text, 500))}</p>
-             ${reading.source ? `<p class="sub">${esc(reading.source)}</p>` : ""}
-           </div>`
-        : ""
-    }`;
+  const facts = state.memory || [];
+  if (!facts.length) {
+    parts.memory.innerHTML = `<div class="empty">
+        <b>Nothing learned yet</b>
+        Memory is where facts go after Pino notices or reads something. It
+        starts with a handful of things about the yard.
+      </div>`;
+    return;
+  }
+
+  const groups = new Map();
+  for (const fact of facts) {
+    if (!groups.has(fact.topic)) groups.set(fact.topic, []);
+    groups.get(fact.topic).push(fact);
+  }
+  const topics = [...groups.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0]),
+  );
+
+  parts.memory.innerHTML =
+    `<p class="quiet">${facts.length} fact${facts.length === 1 ? "" : "s"} across ${
+      topics.length
+    } topic${topics.length === 1 ? "" : "s"}.</p>` +
+    topics
+      .map(
+        ([topic, list]) => `<h3>${esc(topic)}</h3>
+      <div class="soft-card"><ul class="list">${list.map(factRow).join("")}</ul></div>`,
+      )
+      .join("");
 }
 
 /* ------------------------------------------------------------ admin/UI -- */
@@ -664,12 +710,32 @@ window.pino = {
     flush: flushJournal,
     render: renderJournal,
   },
+  memory: {
+    facts: () => state.memory,
+    recall: (text) => recall(state.memory, text, { limit: 5 }),
+    check(text) {
+      setTab("memory");
+      return showRecall(text).map((fact) => fact.fact);
+    },
+    async reload() {
+      state.memory = await hydrateMemory(state.memory);
+      renderMemory();
+      return state.memory.length;
+    },
+  },
   setTab,
   brain,
   config: CONFIG,
 };
 
 initHud();
+hydrateMemory(state.memory)
+  .then((facts) => {
+    if (!Array.isArray(facts) || !facts.length) return;
+    state.memory = facts;
+    if (tab === "memory") renderMemory();
+  })
+  .catch(() => {});
 window.addEventListener("resize", () => world.resize());
 // An explicit ?brain=... is a request to use that mode, so do not let the
 // probe quietly switch a forced "fake" back to "auto".

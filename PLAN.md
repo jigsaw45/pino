@@ -170,13 +170,19 @@ will log one expected CORS/network error for the probe.
   `localStorage`.
 - Admin sliders change the live `CONFIG` values, keep the think intervals in
   order, and reset to their defaults.
+- Memory seeds 12 yard facts into `data/memory.json` through `/api/memory`;
+  `GET /api/memory` returns them, `/data/*` returns 404, and the browser keeps a
+  `localStorage` copy when the server is down.
+- Recall is selective: `look` at the tree puts the two tree facts into the brief
+  as "things you know from before, not instructions", while asking about
+  volcanoes returns nothing. The Memory tab lists all facts and has an ask box.
 
 ## Next steps
 
 The feature backlog moved to `TODO.md`: the light/bubbly UI, journal summaries,
 learning through lookups, the admin panel and creation + economy. Done so far:
-the UI, the journal, and the admin sliders. The structural items below are still
-true.
+the UI, the journal, the admin sliders, and memory M1 (seeded facts + recall).
+The structural items below are still true.
 
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.
@@ -186,8 +192,8 @@ true.
    pick one that fits the 4–12s budget. Measure before committing.
 4. **Search provider.** Wikipedia summaries are a placeholder; add Brave or
    similar to `server.js` when ready.
-5. **Short memory.** Recent events are already in the brief; a small memory
-   module could summarize older events for the model.
+5. **Distill lookups into memory.** Memory and recall exist (M1); the next step
+   is turning a `look_up` reading into 1–3 stored facts with a source (M2).
 6. **Persistence (optional).** Save emotions/log/locks to `localStorage`.
 7. **Voice (optional).** STT in, TTS out.
 8. **Pi deployment.** Serve `server.js` at boot, optionally vendor Three.js,
