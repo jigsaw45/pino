@@ -164,6 +164,10 @@ will log one expected CORS/network error for the probe.
 
 ## Next steps
 
+The feature backlog moved to `TODO.md`: light/bubbly UI, journal summaries,
+learning through lookups, and the admin panel. The structural items below are
+still true.
+
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.
 2. **Tune the numbers** by watching the HUD: `boost`, `repeatMultiplier`,

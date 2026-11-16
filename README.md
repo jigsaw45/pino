@@ -39,6 +39,7 @@ and loads Three.js from a CDN.
 - `src/main.js` — the loop and HUD.
 - `server.js` — static files plus `/api/lookup`.
 - `PLAN.md` — design, architecture, next steps.
+- `TODO.md` — the working backlog: UI, journal, learning, admin panel.
 
 ## Ollama
 
