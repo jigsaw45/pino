@@ -29,6 +29,14 @@ export const CONFIG = {
   newsletterMin: 20,
   newsletterMax: 45,
 
+  // Journal: thoughts are not shown one at a time. Every window is summarized
+  // into a single entry with stats and a mood sparkline.
+  journal: {
+    everyMin: 15,
+    maxEntries: 60,
+    bufferMax: 800,
+  },
+
   // Brain: fake local picker plus an optional Ollama client.
   // The page starts on the fake brain and switches to "auto" only if
   // Ollama answers a quick probe, so a missing Ollama never stalls the loop.

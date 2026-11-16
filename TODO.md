@@ -3,6 +3,17 @@
 Working list. Architecture and reasoning live in `PLAN.md`; this file is just
 what to build next. Order is roughly the order I would do it in.
 
+## Build order
+
+0. **Server-side simulation** — everything that must run while nobody watches
+   depends on it. Do it before economy, not after.
+1. **UI** (white, clean, bubbly) — visible, fast, and it makes reviewing
+   everything else easier.
+2. **Journal** — replaces per-thought output and gives the log a home.
+3. **Admin panel** — much easier once the journal and memory files exist.
+4. **Learning** — memory, distill, recall.
+5. **Creation + economy** — tools, ledger, shop.
+
 ---
 
 ## 1. UI: white, clean, bubbly
@@ -10,22 +21,23 @@ what to build next. Order is roughly the order I would do it in.
 A light theme and a friendlier shape language. Timebox this: it is polish, not
 the point of the project.
 
-- [ ] Light theme: white / near-white surfaces, dark text, one soft accent tint
+- [x] Light theme: white / near-white surfaces, dark text, one soft accent tint
       per emotion (joy warm, anxiety cool, anger coral, boredom grey-blue,
       loneliness lavender). Keep the emotion colors consistent everywhere.
-- [ ] Bubbly shape language: 18–22px radii, pill-shaped chips and buttons,
+- [x] Bubbly shape language: 18–22px radii, pill-shaped chips and buttons,
       chunky 44px+ controls, springy transitions (`cubic-bezier(.34,1.56,.64,1)`),
       hover lift, no hard 1px borders — use soft shadows instead.
-- [ ] Typography: one rounded sans (e.g. Nunito / Baloo / system fallback), big
+- [x] Typography: one rounded sans (e.g. Nunito / Baloo / system fallback), big
       friendly numbers for mood and energy, sentence case labels.
-- [ ] HUD becomes tabs instead of one long scroll: **Now / Journal / Memory /
+- [x] HUD becomes tabs instead of one long scroll: **Now / Journal / Memory /
       Admin**. Tab bar is pills at the top; each panel scrolls on its own.
-- [ ] Right now the page is one column of panels. On wide screens: 3D view on
+- [x] Right now the page is one column of panels. On wide screens: 3D view on
       the right, HUD as a floating card on the left. On narrow screens the HUD
       is a bottom sheet with the tab bar.
 - [ ] Softer 3D scene to match: lighter sky, softer shadow, rounder ground
-      patch, pastel world labels.
-- [ ] Keep the current dark look available as `?theme=dark` while iterating, so
+      patch, pastel world labels. (The scene is still the original one; only
+      the page around it changed.)
+- [x] Keep the current dark look available as `?theme=dark` while iterating, so
       nothing is lost if the light version reads badly.
 
 ---
@@ -36,22 +48,21 @@ Today every decision shows its own `thought` in the Thinking panel and in each
 Recent row. That is too granular: the point is the arc, not the individual
 sentence.
 
-- [ ] `state.journal` collects entries `{ at, action, target, thought, mood,
-      feeling }` without rendering each one.
-- [ ] Every ~15 minutes (`CONFIG.journal.everyMin`, default 15) summarize the
+- [x] `state.journalBuffer` collects one entry per decision without rendering
+      each one; `state.journal` holds the finished summaries.
+- [x] Every ~15 minutes (`CONFIG.journal.everyMin`, default 15) summarize the
       collected window into 2–4 sentences: what it did, how it felt, what
       changed. One extra model call per window (~1s); nothing per think.
-- [ ] Store summaries in `data/journal.json` through the server, with a
-      `localStorage` fallback when the server is not available.
-- [ ] New **Journal** tab lists summaries newest first, grouped by day.
-- [ ] Drop the per-thought line from each Recent row; keep action, target and
+- [x] Persist summaries in `localStorage` for now (`pino.journal.v1`). Moving
+      them to `data/journal.json` belongs with the server-side loop.
+- [x] New **Journal** tab lists summaries newest first, grouped by day.
+- [x] Drop the per-thought line from each Recent row; keep action, target and
       mood delta there.
-- [ ] Decide what replaces the current Thinking panel: either remove it, or
-      keep a one-line "right now: restless because boredom is high" with no
-      model text. The model text moves to the Journal.
-- [ ] When Ollama is off, build the summary from a template (counts of actions,
+- [x] Replace the Thinking panel with a one-line "right now" status (no model
+      text). The model text moved to the Journal.
+- [x] When Ollama is off, build the summary from a template (counts of actions,
       strongest emotions, notable events) so the Journal still fills.
-- [ ] Summary prompt must be told it is summarizing, not speaking; keep the
+- [x] Summary prompt must be told it is summarizing, not speaking; keep the
       output short and in the creature's voice.
 
 ---
@@ -118,25 +129,94 @@ whole web in its context, only the handful of facts tied to what it is doing.
 
 For you, not for the creature. Same page, extra tab, no build step.
 
-- [ ] Reachable at `/#admin` (or `?admin=1`). Hidden from the normal tab bar
-      unless the flag is set.
+- [x] Reachable as the **Admin** tab in the HUD (no flag needed; it is a local
+      tool). Hiding it from the normal tab bar is still open if this ever ships.
 - [ ] Server endpoints under `/api/admin/*`, bound to loopback, guarded by a
       token generated into `data/admin-token` and required on every mutating
       call. Explicitly not real auth: local tool only, and say so in the README.
-- [ ] Live config: edit `boost`, `repeatMultiplier`, `drift`, `moodCap`, think
-      intervals, lock timing, brain mode and model. Overrides persist to
-      `data/config.json` and merge over `CONFIG`.
-- [ ] Actions: force a think, force an action, send a message as the user, send
-      a newsletter, lock/unlock a specific action, reset emotions.
+- [x] Live config sliders in the browser: `boost`, `repeatMultiplier`, `drift`,
+      `moodCap`, both think intervals, lock duration, with reset to defaults.
+      Persisting overrides to `data/config.json` comes with the server loop.
+- [x] Actions: force a think, send a newsletter, lock a random action, trigger
+      a lookup. Force a specific action exists on `window.pino.act`, not yet as
+      a button; sending a message as the user and resetting emotions are open.
 - [ ] Brain diagnostics: last raw model object (`brain.lastRaw` already exists),
       last error, latency, token counts, current mode.
-- [ ] Memory and Journal: browse, edit, delete, clear. Fetch log viewer.
+- [ ] Memory and Journal: browse, edit, delete, clear. Fetch log viewer. (The
+      Journal tab and its Clear button exist; memory does not yet.)
 - [ ] State persistence: `POST /api/state` to save emotions/log/locks and a
       reset button. Makes reloads stop resetting the creature.
 
 ---
 
-## 5. Later
+## 5. Creation + economy (how 3EYES did it)
+
+Reference: **Pino by 3EYES** (`pinos.world`), the project this one is based on.
+Public write-up: his X article *"Pino - An autonomous AI bird living in a small
+town on the internet"* and the three.js forum thread. The internals below are
+partly inferred from those; the parts marked as quotes are his own words.
+
+**The enabling idea: the creature cannot invent an action.** A finite *tool
+catalog* lives on the server, and the model only ever picks from it. "Read a
+page", "make a print", "list it", "buy a ticket" are all just tools with
+preconditions and a budget.
+
+His three machines, kept separate on purpose:
+
+| Machine | Job |
+| --- | --- |
+| **Viewer** | The browser. Renderer only, holds no state, cannot change anything. Close every tab and his day continues. |
+| **World** | Node server at 20Hz. Owns position, needs, mood, entities, weather, clock and the tool catalog. |
+| **Brain** | A separate box over WebSocket. `THINK → VALIDATE → ACT → REFLECT → ADAPT`. |
+
+- [ ] **Server-side simulation first.** Move state out of the tab into
+      `server.js` on a fixed tick, push changes to the browser over WebSocket.
+      Prerequisite for anything unattended, and it makes persistence free.
+- [ ] **Tool catalog.** Replace the flat `ACTIONS` list with tools carrying
+      preconditions (cooldown, need, cost, location) and a hard budget. If it
+      is not in the catalog it cannot happen.
+- [ ] **Ledger.** `balance`, `income`, `expenses`, `savingsGoal` in state, with
+      a per-purchase cap. Fake money first: "saving for a train ticket" is
+      legible behavior even with no real currency behind it.
+- [ ] **`create` tool.** Programmatic art first (canvas, no GPU); store assets
+      in `data/created/` with a title, a price and a one-line "why I made it".
+- [ ] **`sell` tool.** List created items in an in-world market visitors can
+      buy from. Real money only later, through a print-on-demand API under a
+      human-owned merchant account: the creature picks design and price, the
+      shop handles payment, tax and fulfilment.
+- [ ] **`buy` tool.** Spend from the ledger on in-world things (coffee, a
+      ticket, a gift for a visitor). Costs have to bite: no reward at all when
+      it does not need the thing.
+- [ ] **Approval queue.** Anything irreversible (charge, publish, send) lands in
+      the admin panel for approval first. Loosen one tool at a time.
+- [ ] **Spending caps.** Per-purchase, per-day and lifetime. A hot key with a
+      cap is a budget; a hot key without one is a liability.
+
+His loop detail worth keeping: *"VALIDATE comes after THINK, not inside the
+prompt, because asking a model not to repeat itself doesn't work whereas
+refusing to transmit the repetition does."* We already validate after the
+model; keep that. High-energy moments also get encoded harder into his memory,
+which is why the things that stick are the ones that got him worked up.
+
+### What is actually autonomous, and what is not
+
+Be clear about this before building any of it:
+
+- The audience pays **into his world** (token, wager game, offerings). That is
+  the income, and it exists because the character got popular. It is not the
+  bird finding arbitrage.
+- Real commerce runs through a **human-owned** merchant account. An AI cannot
+  legally hold a bank account, sign contracts or own a Stripe account.
+- His on-chain design is the genuinely good part: the pot sits in a token
+  account owned by a PDA that nobody holds a key to, payouts are pull not push,
+  the hot oracle key cannot withdraw, and the upgrade authority never touches a
+  server.
+- Do not hand a 1B model a payment credential. Give it a ledger and a tool that
+  spends from it under caps.
+
+---
+
+## 6. Later
 
 - [ ] **Choose the creature.** Name, body and real action list. Still the
       biggest missing piece and it blocks tuning everything else.
@@ -150,9 +230,10 @@ For you, not for the creature. Same page, extra tab, no build step.
 
 ## Notes / decisions to make while building
 
-- Journal window: is 15 minutes wall-clock right, or should it also flush after
-  N thoughts or when the mood moves a lot? Wall-clock alone means an idle
-  creature writes "I did nothing" summaries.
+- Journal window: 15 minutes wall-clock is the current rule. An empty window is
+  skipped instead of writing "I did nothing", but a window with a single action
+  still becomes a full entry. Worth revisiting: flush after N thoughts or a big
+  mood swing as well.
 - Memory granularity: one global `topic -> facts` map (proposed) or per-topic
   files. Global map is simpler and fine at 200 facts.
 - Does the creature get to keep secrets? If memory is fully visible in the

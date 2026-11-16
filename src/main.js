@@ -28,16 +28,31 @@ import {
 } from "./state.js";
 import { createWorld } from "./world.js";
 import { fetchLookup } from "./lookup.js";
+import {
+  addSummary,
+  buildSummaryPrompt,
+  clearJournal,
+  loadJournal,
+  makeWindow,
+  recordEntry,
+  saveJournal,
+  sparklinePoints,
+  templateSummary,
+} from "./journal.js";
 
 selfCheck();
 
 const params = new URLSearchParams(location.search);
 const view = document.querySelector("#view");
-const hud = document.querySelector("#hud");
 const world = createWorld(view, { body: params.get("body") || CREATURE.body });
 const state = createState(performance.now());
+state.journal = loadJournal();
+state.journalBuffer = [];
+state.journalNextAt = Date.now() + CONFIG.journal.everyMin * 60000;
+
 const brain = createBrain(CONFIG);
-if (params.get("brain")) brain.setMode(params.get("brain"));
+const forcedBrain = params.get("brain");
+if (forcedBrain) brain.setMode(forcedBrain);
 
 let thinkTimer = 0;
 let lastFrame = performance.now();
@@ -45,6 +60,9 @@ let shownNews = "";
 let thinking = false;
 let queuedThink = false;
 let lookupController = null;
+let flushing = false;
+let lastHudAt = 0;
+let tab = "now";
 
 const parts = {};
 
@@ -56,79 +74,37 @@ function esc(value) {
 }
 
 function signed(value) {
-  const text = value.toFixed(3);
+  const text = Number(value || 0).toFixed(3);
   return value > 0 ? `+${text}` : text;
 }
 
+function clip(text, limit) {
+  const clean = String(text || "").trim();
+  return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
+}
+
+function strongestEmotion() {
+  return Object.entries(state.emotions).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/* ------------------------------------------------------------------ HUD -- */
+
 function initHud() {
-  hud.innerHTML = `
-    <header>
-      <h1>${esc(CREATURE.name)}</h1>
-      <p>${esc(CREATURE.tagline)}</p>
-    </header>
-    <section>
-      <h2>Now</h2>
-      <div data-part="now"></div>
-    </section>
-    <section>
-      <h2>Thinking</h2>
-      <div data-part="thinking"></div>
-    </section>
-    <section>
-      <h2>Vitals</h2>
-      <div data-part="vitals"></div>
-    </section>
-    <section>
-      <h2>Recent</h2>
-      <div data-part="recent"></div>
-    </section>
-    <section>
-      <h2>Blocked</h2>
-      <div data-part="blocked"></div>
-    </section>
-    <section>
-      <h2>Newsletter</h2>
-      <div data-part="news"></div>
-    </section>
-    <section>
-      <h2>Reading</h2>
-      <div data-part="reading"></div>
-    </section>
-    <section>
-      <h2>Talk</h2>
-      <div data-part="chat"></div>
-      <form id="chat-form" class="chat-form">
-        <input
-          id="chat-input"
-          type="text"
-          maxlength="200"
-          placeholder="Say something to Pino…"
-          autocomplete="off"
-        />
-        <button type="submit" data-act="send">Send</button>
-      </form>
-    </section>
-    <section>
-      <h2>Brief</h2>
-      <div data-part="brief"></div>
-    </section>
-    <section>
-      <h2>Controls</h2>
-      <div class="row">
-        <button type="button" data-act="think">Think now</button>
-        <button type="button" data-act="news">Send news</button>
-        <button type="button" data-act="lock">Lock random</button>
-        <button type="button" data-act="lookup">Look up</button>
-        <button type="button" data-act="brain">Brain: ${brain.mode}</button>
-      </div>
-    </section>
-  `;
-  for (const el of hud.querySelectorAll("[data-part]")) {
+  for (const el of document.querySelectorAll("[data-part]")) {
     parts[el.dataset.part] = el;
   }
-  parts.brainButton = hud.querySelector('[data-act="brain"]');
-  const form = hud.querySelector("#chat-form");
-  const input = hud.querySelector("#chat-input");
+  parts.name.textContent = CREATURE.name;
+  parts.tagline.textContent = CREATURE.tagline;
+  parts.avatar.textContent = CREATURE.name.slice(0, 1).toUpperCase();
+  parts.modeChip = parts.mode.closest("button");
+
+  document.querySelector("#tabs").addEventListener("click", (event) => {
+    const name = event.target.closest("[data-tab]")?.dataset.tab;
+    if (name) setTab(name);
+  });
+
+  const form = document.querySelector("#chat-form");
+  const input = document.querySelector("#chat-input");
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const text = input.value.trim();
@@ -137,11 +113,31 @@ function initHud() {
     input.value = "";
     input.focus();
   });
-  hud.addEventListener("click", onControl);
+
+  document.querySelector("#hud").addEventListener("click", onControl);
+  renderTuning();
+  setTab("now");
+  renderJournal();
+  renderMemory();
+}
+
+function setTab(name) {
+  tab = name;
+  for (const button of document.querySelectorAll("[data-tab]")) {
+    button.setAttribute("aria-selected", String(button.dataset.tab === name));
+  }
+  for (const panel of document.querySelectorAll("[data-panel]")) {
+    panel.hidden = panel.dataset.panel !== name;
+  }
+  const scroller = document.querySelector("#panels");
+  if (scroller) scroller.scrollTop = 0;
+  if (name === "journal") renderJournal();
+  if (name === "memory") renderMemory();
+  if (name === "admin") renderAdmin();
 }
 
 function onControl(event) {
-  const act = event.target?.dataset?.act;
+  const act = event.target?.closest?.("[data-act]")?.dataset.act;
   if (!act) return;
   if (act === "think") {
     clearTimeout(thinkTimer);
@@ -157,8 +153,308 @@ function onControl(event) {
     const order = ["fake", "auto", "ollama"];
     const next = order[(order.indexOf(brain.mode) + 1) % order.length];
     brain.setMode(next);
+    renderNow(performance.now());
+  } else if (act === "clear-journal") {
+    if (!state.journal.length) return;
+    if (window.confirm("Clear every journal entry?")) {
+      clearJournal(state);
+      renderJournal();
+    }
+  } else if (act === "reset-tuning") {
+    resetTuning();
   }
 }
+
+/* --------------------------------------------------------------- panels -- */
+
+function renderNow(now) {
+  const mood = moodOf(state.emotions);
+  const excitement = excitementOf(state.emotions, state.energy);
+  const countdown = Math.max(0, (state.thinkDue - now) / 1000);
+  const current = state.current;
+  const strongest = strongestEmotion();
+
+  const tags = [];
+  if (current) {
+    if (current.wasted) tags.push("blocked");
+    else if (current.pattern) tags.push("pattern");
+    else if (current.repeat) tags.push("repeat");
+    else tags.push("new");
+    if (current.fallback) tags.push("fallback");
+    if (current.source && current.source !== "fake") tags.push(current.source);
+  }
+
+  const line = current
+    ? `${current.action} → ${current.target || "—"}`
+    : "just waking up";
+  const delta = current ? `mood ${signed(current.moodDelta)}` : "no action yet";
+  const error = brain.lastError ? ` · brain: ${brain.lastError.message}` : "";
+
+  parts.now.innerHTML = `
+    <div class="kicker">Right now</div>
+    <div class="line">${esc(line)} <span>· ${esc(current?.feeling || "calm")}</span></div>
+    <div class="meta">
+      <span class="chip ${esc(strongest)}">${esc(strongest)}</span>
+      ${tags.map((tag) => `<span class="chip">${esc(tag)}</span>`).join("")}
+      <span class="chip">${countdown.toFixed(0)}s to next thought</span>
+    </div>
+    <p class="sub">${esc(delta)} · thinks every ${state.intervalSec.toFixed(1)}s${esc(error)}</p>
+  `;
+
+  const bars = EMOTIONS.map((name) => {
+    const value = state.emotions[name];
+    return `<div class="meter">
+      <div class="meter-label"><span>${name}</span><span>${value.toFixed(2)}</span></div>
+      <div class="bar ${name}"><span style="width:${(value * 100).toFixed(1)}%"></span></div>
+    </div>`;
+  }).join("");
+
+  parts.vitals.innerHTML = `${bars}
+    <div class="big-three">
+      <div class="stat"><b>${mood.toFixed(2)}</b><span>mood</span></div>
+      <div class="stat"><b>${state.energy.toFixed(2)}</b><span>energy</span></div>
+      <div class="stat"><b>${excitement.toFixed(2)}</b><span>wired</span></div>
+    </div>
+  `;
+
+  parts.chat.innerHTML = state.messages.length
+    ? `<ul class="chat">${[...state.messages]
+        .reverse()
+        .map(
+          (message) =>
+            `<li class="${message.from}"><strong>${
+              message.from === "you" ? "you" : esc(CREATURE.name)
+            }</strong> ${esc(message.text)}</li>`,
+        )
+        .join("")}</ul>`
+    : "<p class='quiet'>No messages yet. Say something and he will answer.</p>";
+
+  parts.recent.innerHTML = state.log.length
+    ? `<ul class="list">${[...state.log]
+        .reverse()
+        .map((entry) => {
+          const mark = entry.wasted
+            ? "blocked"
+            : entry.pattern
+              ? "pattern"
+              : entry.repeat
+                ? "repeat"
+                : "new";
+          const dir = entry.moodDelta >= 0 ? "up" : "down";
+          return `<li>${esc(entry.action)} → ${esc(entry.target || "—")} <em>${mark}</em><span class="delta ${dir}">${signed(entry.moodDelta)}</span></li>`;
+        })
+        .join("")}</ul>`
+    : "<p class='quiet'>No actions yet.</p>";
+
+  const locks = activeLocks(state, now);
+  const reading = state.reading;
+  parts.world.innerHTML = `
+    <div class="soft-card">
+      <div class="kicker">Newsletter</div>
+      <p>${state.newsletter ? esc(state.newsletter.text) : "nothing new"}</p>
+    </div>
+    <div class="soft-card">
+      <div class="kicker">Reading</div>
+      <p class="reading">${
+        reading ? esc(clip(reading.text, 340)) : "nothing read yet"
+      }</p>
+      ${reading?.source ? `<p class="sub">${esc(reading.source)}</p>` : ""}
+      ${reading?.error ? `<p class="sub">error: ${esc(reading.error)}</p>` : ""}
+    </div>
+    <div class="soft-card">
+      <div class="kicker">Blocked</div>
+      ${
+        locks.length
+          ? `<ul class="list">${locks
+              .map((lock) => {
+                const left = Math.max(0, (lock.until - now) / 1000);
+                return `<li><strong>${esc(lock.action)}</strong> <span class="delta">${left.toFixed(0)}s</span><br><em>${esc(lock.reason)}</em></li>`;
+              })
+              .join("")}</ul>`
+          : "<p class='quiet'>nothing blocked</p>"
+      }
+    </div>
+  `;
+
+  if (parts.mode) {
+    parts.mode.textContent = brain.mode;
+    parts.modeChip?.classList.toggle("live", brain.mode !== "fake");
+  }
+  // Keep the admin brief fresh without touching the sliders.
+  if (parts.brief && tab === "admin") {
+    parts.brief.innerHTML = `<pre>${esc(state.brief || "…")}</pre>`;
+  }
+}
+
+function sparkline(values) {
+  if (!values || values.length < 2) return "";
+  const width = 260;
+  const height = 34;
+  const points = sparklinePoints(values, width, height);
+  const coords = points.split(" ");
+  const area = `${coords[0].split(",")[0]},${height} ${points} ${coords.at(-1).split(",")[0]},${height}`;
+  return `<svg class="spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+    <polygon class="area" points="${area}"></polygon>
+    <polyline points="${points}"></polyline>
+  </svg>`;
+}
+
+function dayLabel(at) {
+  const date = new Date(at);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  const sameDay = (a, b) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+  if (sameDay(date, today)) return "Today";
+  if (sameDay(date, yesterday)) return "Yesterday";
+  return date.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+function entryCard(entry) {
+  const stats = entry.stats || {};
+  const top = (stats.top || [])
+    .slice(0, 2)
+    .map((item) => `${item.action} ×${item.count}`)
+    .join(" · ");
+  const from = Number(stats.moodStart || 0);
+  const to = Number(stats.moodEnd || 0);
+  const arrow = to - from > 0.01 ? "↑" : to - from < -0.01 ? "↓" : "→";
+  const time = new Date(entry.at).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `<article class="entry">
+    <div class="entry-head">
+      <time>${esc(time)}</time>
+      <span class="chip ${esc(stats.strongest || "calm")}">${esc(stats.strongest || "calm")}</span>
+    </div>
+    <p>${esc(entry.text)}</p>
+    ${sparkline(entry.points)}
+    <p class="stats">${esc(top || "no actions")} · mood ${arrow} ${from.toFixed(2)} → ${to.toFixed(2)}${
+      entry.source === "ollama" ? "" : " · from notes"
+    }</p>
+  </article>`;
+}
+
+function renderJournal() {
+  if (!state.journal.length) {
+    parts.journal.innerHTML = `<div class="empty">
+      <b>No entries yet</b>
+      Every ${CONFIG.journal.everyMin} minutes Pino writes one summary of what he
+      did and how it felt. The first one lands shortly.
+    </div>`;
+    return;
+  }
+
+  const groups = [];
+  for (const entry of [...state.journal].reverse()) {
+    const label = dayLabel(entry.at);
+    if (!groups.length || groups.at(-1).label !== label) {
+      groups.push({ label, entries: [] });
+    }
+    groups.at(-1).entries.push(entry);
+  }
+
+  parts.journal.innerHTML = groups
+    .map(
+      (group) =>
+        `<h3>${esc(group.label)}</h3>${group.entries.map(entryCard).join("")}`,
+    )
+    .join("");
+}
+
+function renderMemory() {
+  const reading = state.reading;
+  parts.memory.innerHTML = `<div class="empty">
+      <b>Nothing learned yet</b>
+      Memory is where facts go after Pino reads something. Lookups in this build
+      only show the reading; saving facts is the next step.
+    </div>${
+      reading
+        ? `<h3>Last thing read</h3>
+           <div class="soft-card">
+             <p class="reading">${esc(clip(reading.text, 500))}</p>
+             ${reading.source ? `<p class="sub">${esc(reading.source)}</p>` : ""}
+           </div>`
+        : ""
+    }`;
+}
+
+/* ------------------------------------------------------------ admin/UI -- */
+
+const TUNING = [
+  { key: "boost", label: "New-action boost", min: 0.005, max: 0.05, step: 0.005, digits: 3 },
+  { key: "repeatMultiplier", label: "Repeat penalty", min: 1, max: 12, step: 0.5, digits: 1, suffix: "×" },
+  { key: "drift", label: "Emotion drift", min: 0, max: 0.1, step: 0.005, digits: 3 },
+  { key: "moodCap", label: "Mood cap / turn", min: 0.02, max: 0.3, step: 0.01, digits: 2 },
+  { key: "thinkCalm", label: "Think · calm", min: 4, max: 40, step: 1, digits: 0, suffix: "s" },
+  { key: "thinkExcited", label: "Think · excited", min: 1, max: 20, step: 0.5, digits: 1, suffix: "s" },
+  { key: "lockDurationMin", label: "Lock minimum", min: 10, max: 300, step: 10, digits: 0, suffix: "s" },
+];
+
+const DEFAULT_TUNING = Object.fromEntries(
+  TUNING.map((item) => [item.key, CONFIG[item.key]]),
+);
+
+function formatTuning(item, value) {
+  return `${Number(value).toFixed(item.digits)}${item.suffix || ""}`;
+}
+
+function renderTuning() {
+  parts.tuning.innerHTML = TUNING.map(
+    (item) => `<div class="slider">
+      <div class="top">
+        <span>${esc(item.label)}</span>
+        <output>${formatTuning(item, CONFIG[item.key])}</output>
+      </div>
+      <input
+        type="range"
+        data-key="${item.key}"
+        min="${item.min}"
+        max="${item.max}"
+        step="${item.step}"
+        value="${CONFIG[item.key]}"
+      />
+    </div>`,
+  ).join("");
+
+  parts.tuning.addEventListener("input", (event) => {
+    const input = event.target;
+    if (input.type !== "range") return;
+    const item = TUNING.find((entry) => entry.key === input.dataset.key);
+    if (!item) return;
+    CONFIG[item.key] = Number(input.value);
+    // Keep the two think intervals in the right order; the loop assumes
+    // excited is faster than calm.
+    if (CONFIG.thinkExcited >= CONFIG.thinkCalm) {
+      CONFIG.thinkExcited = Math.max(1, CONFIG.thinkCalm - 1);
+    }
+    syncTuning();
+  });
+}
+
+function syncTuning() {
+  for (const item of TUNING) {
+    const input = parts.tuning.querySelector(`input[data-key="${item.key}"]`);
+    const output = input?.parentElement.querySelector("output");
+    if (input) input.value = String(CONFIG[item.key]);
+    if (output) output.textContent = formatTuning(item, CONFIG[item.key]);
+  }
+}
+
+function resetTuning() {
+  Object.assign(CONFIG, DEFAULT_TUNING);
+  syncTuning();
+}
+
+function renderAdmin() {
+  parts.brief.innerHTML = `<pre>${esc(state.brief || "…")}</pre>`;
+}
+
+/* ----------------------------------------------------------------- loop -- */
 
 function commit(decision, now) {
   const scored = scoreDecision(state, decision, now);
@@ -179,6 +475,17 @@ function commit(decision, now) {
     fallback: Boolean(decision.fallback),
   };
   world.setAction(state.current);
+  recordEntry(state, {
+    at: Date.now(),
+    action: decision.action,
+    target: decision.target,
+    feeling: decision.feeling,
+    thought: decision.thought || "",
+    wasted: decision.wasted,
+    repeat: scored.entry.repeat,
+    pattern: scored.entry.pattern,
+    moodDelta: scored.entry.moodDelta,
+  });
   const excitement = excitementOf(state.emotions, state.energy);
   state.intervalSec = thinkInterval(excitement);
   state.thinkDue = now + state.intervalSec * 1000;
@@ -278,127 +585,34 @@ function act(action, target) {
   return decision;
 }
 
-function renderHud(now) {
-  const mood = moodOf(state.emotions);
-  const excitement = excitementOf(state.emotions, state.energy);
-  const countdown = Math.max(0, (state.thinkDue - now) / 1000);
-  const current = state.current;
-  const marks = [];
-  if (current?.wasted) marks.push("wasted");
-  if (current?.repeat) marks.push("repeat");
-  if (current?.pattern) marks.push("pattern");
-  const nowLine = current
-    ? `${current.action} → ${current.target || "—"} · ${current.feeling}`
-    : "waiting";
-  const delta = current
-    ? `mood ${signed(current.moodDelta)} (raw ${signed(current.rawMoodDelta)})`
-    : "";
-  const source = current?.source
-    ? ` · ${current.source}${current.fallback ? " (fallback)" : ""}`
-    : "";
-  const error = brain.lastError ? ` · brain: ${brain.lastError.message}` : "";
+async function flushJournal() {
+  if (flushing) return;
+  const now = Date.now();
+  if (now < state.journalNextAt) return;
+  state.journalNextAt = now + CONFIG.journal.everyMin * 60000;
 
-  parts.now.innerHTML = `
-    <p class="now">${esc(nowLine)}</p>
-    <p class="sub">${esc(marks.join(" · ") || "fresh")} · ${esc(delta)}${esc(source)}${esc(error)}</p>
-    <p class="sub">thinks every ${state.intervalSec.toFixed(1)}s · next in ${countdown.toFixed(1)}s</p>
-  `;
+  const entries = state.journalBuffer;
+  state.journalBuffer = [];
+  if (!entries.length) return;
 
-  const top = Object.entries(state.emotions)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 2)
-    .map(([name, value]) => `${name} ${value.toFixed(2)}`)
-    .join(", ");
-  const thought =
-    current?.thought ||
-    (current ? "no explanation for this one" : "waiting for the first thought");
-  parts.thinking.innerHTML = `
-    <p class="now">“${esc(thought)}”</p>
-    <p class="sub">because ${esc(top)} · energy ${state.energy.toFixed(2)} · mood ${mood.toFixed(2)}</p>
-  `;
-
-  const bars = EMOTIONS.map((name) => {
-    const value = state.emotions[name];
-    return `<div class="meter">
-      <div class="meter-label"><span>${name}</span><span>${value.toFixed(2)}</span></div>
-      <div class="bar ${name}"><span style="width:${(value * 100).toFixed(1)}%"></span></div>
-    </div>`;
-  }).join("");
-  parts.vitals.innerHTML = `${bars}
-    <div class="meter">
-      <div class="meter-label"><span>mood</span><span>${mood.toFixed(2)}</span></div>
-      <div class="bar mood"><span style="width:${(mood * 100).toFixed(1)}%"></span></div>
-    </div>
-    <div class="meter">
-      <div class="meter-label"><span>energy</span><span>${state.energy.toFixed(2)}</span></div>
-      <div class="bar energy"><span style="width:${(state.energy * 100).toFixed(1)}%"></span></div>
-    </div>
-    <div class="meter">
-      <div class="meter-label"><span>excitement</span><span>${excitement.toFixed(2)}</span></div>
-      <div class="bar excitement"><span style="width:${(excitement * 100).toFixed(1)}%"></span></div>
-    </div>
-  `;
-
-  parts.recent.innerHTML = state.log.length
-    ? `<ul>${[...state.log]
-        .reverse()
-        .map((entry) => {
-          const tags = [
-            entry.wasted ? "wasted" : "",
-            entry.repeat ? "repeat" : "",
-            entry.pattern ? "pattern" : "",
-            !entry.wasted && !entry.repeat && !entry.pattern ? "new" : "",
-          ].filter(Boolean);
-          const thought = entry.thought
-            ? `<br><span class="thought">“${esc(entry.thought)}”</span>`
-            : "";
-          return `<li>${esc(entry.action)} → ${esc(entry.target)} <em>${tags.join(", ")}</em> ${signed(entry.moodDelta)}${thought}</li>`;
-        })
-        .join("")}</ul>`
-    : "<p class='quiet'>no actions yet</p>";
-
-  const locks = activeLocks(state, now);
-  parts.blocked.innerHTML = locks.length
-    ? `<ul>${locks
-        .map((lock) => {
-          const left = Math.max(0, (lock.until - now) / 1000);
-          return `<li><strong>${esc(lock.action)}</strong> · ${left.toFixed(0)}s<br>${esc(lock.reason)}</li>`;
-        })
-        .join("")}</ul>`
-    : "<p class='quiet'>nothing blocked</p>";
-
-  parts.news.innerHTML = `<p>${
-    state.newsletter ? esc(state.newsletter.text) : "nothing new"
-  }</p>`;
-
-  parts.reading.innerHTML = state.reading
-    ? `<p class="reading">${esc(state.reading.text)}</p>${
-        state.reading.source
-          ? `<p class="sub">${esc(state.reading.source)}</p>`
-          : ""
-      }${
-        state.reading.error
-          ? `<p class="sub">error: ${esc(state.reading.error)}</p>`
-          : ""
-      }`
-    : "<p class='quiet'>nothing read yet</p>";
-
-  parts.chat.innerHTML = state.messages.length
-    ? `<ul class="chat">${[...state.messages]
-        .reverse()
-        .map(
-          (message) =>
-            `<li class="${message.from}"><strong>${
-              message.from === "you" ? "you" : esc(CREATURE.name)
-            }:</strong> ${esc(message.text)}</li>`,
-        )
-        .join("")}</ul>`
-    : "<p class='quiet'>no messages yet</p>";
-
-  parts.brief.innerHTML = `<pre>${esc(state.brief || "…")}</pre>`;
-  if (parts.brainButton) {
-    parts.brainButton.textContent = `Brain: ${brain.mode}`;
+  flushing = true;
+  const span = makeWindow(entries, now);
+  let text = "";
+  let source = "template";
+  try {
+    text = await brain.summarize(buildSummaryPrompt(state, span));
+  } catch {
+    text = "";
   }
+  if (text) {
+    source = "ollama";
+  } else {
+    text = templateSummary(state, span);
+  }
+  addSummary(state, { ...span, text, source });
+  flushing = false;
+  saveJournal(state);
+  renderJournal();
 }
 
 function frame(now) {
@@ -413,7 +627,13 @@ function frame(now) {
     world.setNewsletter(news);
   }
   world.update(dt);
-  renderHud(now);
+  // Four HUD repaints a second is plenty; rewriting the DOM at 60fps throws
+  // away text selection and costs more than it shows.
+  if (now - lastHudAt > 250) {
+    lastHudAt = now;
+    renderNow(now);
+  }
+  if (Date.now() >= state.journalNextAt) flushJournal();
   requestAnimationFrame(frame);
 }
 
@@ -438,11 +658,26 @@ window.pino = {
   lock() {
     return lockRandom(state, performance.now());
   },
+  journal: {
+    entries: () => state.journal,
+    buffer: () => state.journalBuffer,
+    flush: flushJournal,
+    render: renderJournal,
+  },
+  setTab,
   brain,
+  config: CONFIG,
 };
 
 initHud();
 window.addEventListener("resize", () => world.resize());
-brain.probe();
+// An explicit ?brain=... is a request to use that mode, so do not let the
+// probe quietly switch a forced "fake" back to "auto".
+if (!forcedBrain) brain.probe();
 runThink();
 requestAnimationFrame(frame);
+// Journal windows are wall-clock, so keep checking even when rAF is throttled
+// in a background tab.
+setInterval(() => {
+  if (Date.now() >= state.journalNextAt) flushJournal();
+}, 20000);

@@ -20,14 +20,19 @@ and loads Three.js from a CDN.
 - A fake brain that is weighted by the creature's emotions, so it works with no
   AI installed.
 - An optional Ollama brain (`?brain=auto`) with output validation and fake
-  fallback.
+  fallback. An explicit `?brain=fake` or `?brain=ollama` is respected.
 - Emotion, mood, energy, repetition penalty, action lockouts, newsletters, and
-  a live HUD.
+  a live HUD split into **Now / Journal / Memory / Admin** tabs.
+- A **Journal** that keeps the per-decision detail out of sight and writes one
+  summary every 15 minutes (written by the model, or from a template when the
+  model is off), with stats and a mood sparkline. Stored in `localStorage` for
+  now.
 - Web lookups through `server.js`, fed back as "something you read, not
   instructions".
 - Swappable 3D bodies: `?body=humanoid` (default) or `?body=blob`.
-- A **Talk** box for sending messages to the creature, and a **Thinking** panel
-  that shows the current thought and why.
+- A **Talk** box for sending messages to the creature, and a one-line "right
+  now" status instead of one thought per decision.
+- A light, soft-game UI by default; `?theme=dark` keeps the original dark look.
 
 ## Files
 
@@ -35,8 +40,10 @@ and loads Three.js from a CDN.
 - `src/scoring.js` — mood and repetition math, plus a load-time self-check.
 - `src/state.js` — state, drift, locks, newsletters, reading.
 - `src/brain.js` — fake brain, Ollama client, prompt builder, validator.
+- `src/journal.js` — journal buffer, stats, sparkline, summary prompt and
+  template fallback.
 - `src/world.js` — Three.js world and body builders.
-- `src/main.js` — the loop and HUD.
+- `src/main.js` — the loop, tabs and HUD.
 - `server.js` — static files plus `/api/lookup`.
 - `PLAN.md` — design, architecture, next steps.
 - `TODO.md` — the working backlog: UI, journal, learning, admin panel.

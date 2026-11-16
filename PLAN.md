@@ -156,17 +156,27 @@ will log one expected CORS/network error for the probe.
 - `look_up` returns trimmed Wikipedia text into the Reading panel.
 - `?body=blob` renders and animates the alternate body.
 - Typing a message in the Talk box produces a reply, adds the conversation to
-  the next brief, and updates the Thinking panel.
+  the next brief, and shows up in the chat.
 - Ollama 0.40.16 runs from `D:\Ollama` (standalone zip, no admin) with
-  `llama3.2:1b`; `?brain=auto` shows `· ollama` in Now and model-written
-  thoughts in Thinking. A chat message gets a model-written reply.
+  `llama3.2:1b`; `?brain=auto` uses it, and a chat message gets a model-written
+  reply. An explicit `?brain=fake` is no longer overridden by the probe.
 - `selfCheck()` passes (run on every load).
+- Light soft-game UI renders; `?theme=dark` still restores the dark look.
+- HUD tabs switch (Now / Journal / Memory / Admin) and only the active panel is
+  in the flow.
+- Per-thought text is gone from Recent; it feeds the journal buffer instead.
+- `window.pino.journal.flush()` writes a summary with stats and a sparkline
+  (model text with Ollama, template text without), and it survives a reload via
+  `localStorage`.
+- Admin sliders change the live `CONFIG` values, keep the think intervals in
+  order, and reset to their defaults.
 
 ## Next steps
 
-The feature backlog moved to `TODO.md`: light/bubbly UI, journal summaries,
-learning through lookups, and the admin panel. The structural items below are
-still true.
+The feature backlog moved to `TODO.md`: the light/bubbly UI, journal summaries,
+learning through lookups, the admin panel and creation + economy. Done so far:
+the UI, the journal, and the admin sliders. The structural items below are still
+true.
 
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.

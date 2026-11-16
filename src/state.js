@@ -32,6 +32,12 @@ export function createState(now) {
     lastPinoMessageAt: 0,
     current: null,
     brief: "",
+    // Journal and memory are filled in later; the shape lives here so every
+    // module can assume the fields exist.
+    journal: [],
+    journalBuffer: [],
+    journalNextAt: 0,
+    memory: [],
     nextLockAt: now + rand(CONFIG.lockEveryMin, CONFIG.lockEveryMax) * 1000,
     nextNewsAt: now + rand(CONFIG.newsletterMin, CONFIG.newsletterMax) * 1000,
     thinkDue: now,

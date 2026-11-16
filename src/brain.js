@@ -248,6 +248,9 @@ export function validateDecision(data, state, now) {
   // A bare number ("0.32") is not an explanation; drop it rather than print it.
   if (/^[\d.,\s%-]+$/.test(thought)) thought = "";
   let say = String(data.say ?? "").trim().slice(0, 180);
+  // Small models sometimes echo the schema key itself ("say", "reply") or
+  // answer with a placeholder. None of those are worth speaking out loud.
+  if (/^(say|reply|none|null|nil|n\/a|empty|string)$/i.test(say)) say = "";
   // Some runs copy the thought into the reply. Saying the same thing twice in
   // one turn is worse than saying nothing, and it blocks the real reply call.
   if (say && thought && say.toLowerCase() === thought.toLowerCase()) say = "";
@@ -324,6 +327,43 @@ class OllamaBrain {
         .replace(/^["'\s]+|["'\s]+$/g, "")
         .split("\n")[0]
         .slice(0, 180);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // One extra call per journal window, never per think. Plain text, no json,
+  // because this is prose rather than a decision.
+  async summarize(prompt) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.config.timeoutMs);
+    try {
+      let res;
+      try {
+        res = await fetch(`${this.url}/api/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: this.config.model,
+            prompt,
+            stream: false,
+            keep_alive: this.config.keepAlive,
+            options: { num_predict: 140, temperature: 0.75 },
+          }),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        throw transportError(`could not reach ollama: ${error.message}`);
+      }
+      if (!res.ok) throw transportError(`ollama responded ${res.status}`);
+      const data = await res.json();
+      return String(data.response || "")
+        .replace(/^["'\s]+|["'\s]+$/g, "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && !/^[-*•]/.test(line))
+        .join(" ")
+        .slice(0, 520);
     } finally {
       clearTimeout(timer);
     }
@@ -410,6 +450,20 @@ export function createBrain(config = CONFIG) {
 
   return {
     decide,
+    // Returns "" when there is no real brain or the call failed. The caller
+    // falls back to the template summary; writing the journal must never
+    // disable or stall the loop.
+    async summarize(prompt) {
+      if (mode === "fake") return "";
+      try {
+        const text = await ollama.summarize(prompt);
+        lastError = null;
+        return text;
+      } catch (error) {
+        lastError = error;
+        return "";
+      }
+    },
     async probe() {
       const ok = await ollama.probe();
       if (ok) mode = "auto";
