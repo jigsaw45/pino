@@ -1,0 +1,258 @@
+export const CONFIG = {
+  // Reward / repetition
+  boost: 0.015,
+  repeatMultiplier: 7,
+  ababExtra: 0.06,
+  moodCap: 0.12,
+  energyCap: 0.1,
+  wastedPenalty: 0.04,
+  drift: 0.025,
+  logSize: 12,
+  promptHistory: 5,
+
+  // Think speed, in seconds
+  thinkCalm: 12,
+  thinkExcited: 4,
+
+  // Locked actions
+  lockEveryMin: 60,
+  lockEveryMax: 120,
+  lockDurationMin: 30,
+  lockDurationMax: 120,
+  minOpenActions: 3,
+  overuseCount: 3,
+  lockedPickChance: 0.05,
+
+  // Newsletters
+  newsletterMin: 20,
+  newsletterMax: 45,
+
+  // Brain: fake local picker plus an optional Ollama client.
+  // The page starts on the fake brain and switches to "auto" only if
+  // Ollama answers a quick probe, so a missing Ollama never stalls the loop.
+  brain: {
+    ollamaUrl: "http://localhost:11434",
+    model: "llama3.2:1b",
+    timeoutMs: 8000,
+    probeMs: 1500,
+    maxTokens: 48,
+    temperature: 0.7,
+    fakeFallback: true,
+  },
+
+  // Web lookups, served by server.js.
+  lookup: {
+    endpoint: "/api/lookup",
+    maxWords: 150,
+    timeoutMs: 8000,
+  },
+};
+
+// The creature is deliberately data-driven. Change `body` to swap the 3D
+// figure (see FIGURES in world.js) and rewrite the persona/actions to change
+// what it wants. Nothing in the loop assumes a bird.
+export const CREATURE = {
+  name: "Pino",
+  body: "humanoid",
+  tagline: "A small autonomous creature. The body is a placeholder; the wants are real.",
+  persona:
+    "You are Pino, a small creature living in a yard. You have your own wants and moods, and you are not a script. You get bored of doing the same thing, you rest when you are tired, and you would rather try something new than repeat yourself.",
+};
+
+export const EMOTIONS = ["joy", "boredom", "anxiety", "loneliness", "anger"];
+
+// Weights used to turn the emotion vector into a single mood number.
+export const MOOD_WEIGHTS = {
+  joy: 0.35,
+  boredom: 0.25,
+  anxiety: 0.15,
+  loneliness: 0.15,
+  anger: 0.1,
+};
+
+// Where things are in the 3D world. Action targets refer to these names.
+export const SPOTS = {
+  ground: { x: 0.2, z: 0.8 },
+  path: { x: 1.8, z: 0.15 },
+  tree: { x: 3.35, z: -1.7 },
+  rock: { x: -1.7, z: 2.35 },
+  fence: { x: 0.3, z: -3.55 },
+  window: { x: -3.85, z: 0.15 },
+  bench: { x: -2.35, z: -1.45 },
+  puddle: { x: 2.15, z: 1.85 },
+  sky: { x: 0.2, z: -8 },
+};
+
+export const PLACES = ["path", "tree", "rock", "fence", "window", "bench", "puddle"];
+
+// Every action is data. `urge` is what the fake brain finds attractive
+// (emotion names, plus the special `tired` = 1 - energy). `travel` says
+// whether the figure walks to the target first. `reserved` actions are not
+// in the random picker and cannot be locked. `lookup` actions take a free
+// topic instead of a target from `targets`.
+export const ACTIONS = {
+  walk: {
+    targets: ["path", "tree", "rock", "fence", "window", "bench"],
+    travel: true,
+    energy: -0.025,
+    effects: { boredom: -0.035, joy: 0.02 },
+    urge: { boredom: 1.4 },
+  },
+  look: {
+    targets: ["window", "tree", "sky", "fence", "puddle", "rock"],
+    travel: true,
+    energy: -0.01,
+    effects: { boredom: -0.04, anxiety: -0.02 },
+    urge: { boredom: 1.2, anxiety: 0.4 },
+  },
+  reach: {
+    targets: ["rock", "fence", "window", "bench", "puddle"],
+    travel: true,
+    energy: -0.02,
+    effects: { joy: 0.04, boredom: -0.03 },
+    urge: { joy: 1.2, boredom: 0.6 },
+  },
+  wait: {
+    targets: ["here"],
+    travel: false,
+    energy: 0.01,
+    effects: { boredom: 0.05 },
+    urge: { tired: 0.4, boredom: 0.2 },
+  },
+  rest: {
+    targets: ["bench", "ground"],
+    travel: true,
+    energy: 0.08,
+    effects: { boredom: 0.045, anxiety: -0.03 },
+    urge: { tired: 3.2, anxiety: 0.5 },
+  },
+  explore: {
+    targets: ["tree", "window", "fence", "path", "rock"],
+    travel: true,
+    energy: -0.06,
+    effects: { boredom: -0.07, joy: 0.03, loneliness: -0.02 },
+    urge: { boredom: 3, loneliness: 0.4 },
+  },
+  stretch: {
+    targets: ["here"],
+    travel: false,
+    energy: -0.01,
+    effects: { anxiety: -0.07, anger: -0.03 },
+    urge: { anxiety: 3, anger: 0.8 },
+  },
+  call_out: {
+    targets: ["window", "fence", "sky"],
+    travel: true,
+    energy: -0.03,
+    effects: { loneliness: -0.08, joy: 0.02 },
+    urge: { loneliness: 3.2 },
+  },
+  look_up: {
+    reserved: true,
+    lookup: true,
+    targets: [],
+    travel: false,
+    energy: -0.01,
+    effects: { boredom: -0.03 },
+    urge: {},
+  },
+};
+
+export const LOCK_REASONS = {
+  walk: "your legs need a rest, you can't walk",
+  look: "you can't focus, looking is blocked",
+  reach: "you can't reach for anything right now",
+  wait: "you can't stand still",
+  rest: "you can't settle down to rest",
+  explore: "you're too worn out to explore",
+  stretch: "you're too stiff to stretch",
+  call_out: "your voice is tired, you can't call out",
+};
+
+export const NEWS_TEMPLATES = [
+  {
+    text: "storm warning for the {place}",
+    effects: { anxiety: 0.12, joy: -0.04 },
+  },
+  {
+    text: "someone new showed up by the {place}",
+    effects: { loneliness: -0.1, anxiety: 0.06 },
+  },
+  {
+    text: "the {place} looks different than before",
+    effects: { boredom: -0.08, joy: 0.05 },
+  },
+  {
+    text: "a loud noise came from the {place}",
+    effects: { anxiety: 0.1, anger: 0.07 },
+  },
+  {
+    text: "it's quiet around the {place}",
+    effects: { anxiety: -0.06, loneliness: 0.06 },
+  },
+];
+
+export function playableActions() {
+  return Object.keys(ACTIONS).filter((name) => !ACTIONS[name].reserved);
+}
+
+export function lookupActions() {
+  return Object.keys(ACTIONS).filter((name) => ACTIONS[name].lookup);
+}
+
+export function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function clamp01(value) {
+  return clamp(value, 0, 1);
+}
+
+export function rand(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+export function pick(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+// Runs on load. A mistake here should stop the page loudly instead of
+// letting the creature silently misbehave.
+export function validateConfig() {
+  const problems = [];
+  for (const name of playableActions()) {
+    const spec = ACTIONS[name];
+    if (!LOCK_REASONS[name]) problems.push(`missing lock reason for ${name}`);
+    if (!Array.isArray(spec.targets) || spec.targets.length === 0) {
+      problems.push(`${name} has no targets`);
+    }
+    if (typeof spec.energy !== "number" || !Number.isFinite(spec.energy)) {
+      problems.push(`${name} has a bad energy cost`);
+    }
+    for (const [emotion, amount] of Object.entries(spec.effects || {})) {
+      if (!EMOTIONS.includes(emotion)) {
+        problems.push(`${name} affects unknown emotion ${emotion}`);
+      }
+      if (typeof amount !== "number" || !Number.isFinite(amount)) {
+        problems.push(`${name} has a bad effect on ${emotion}`);
+      }
+    }
+    for (const target of spec.targets || []) {
+      if (!(target in SPOTS) && target !== "here") {
+        problems.push(`${name} targets unknown spot ${target}`);
+      }
+    }
+  }
+  for (const name of lookupActions()) {
+    if (ACTIONS[name].reserved !== true) {
+      problems.push(`lookup action ${name} should be reserved`);
+    }
+  }
+  const weightSum = Object.values(MOOD_WEIGHTS).reduce((sum, value) => sum + value, 0);
+  if (Math.abs(weightSum - 1) > 1e-6) {
+    problems.push(`mood weights should sum to 1, got ${weightSum}`);
+  }
+  if (problems.length) {
+    throw new Error(`config problem:\n- ${problems.join("\n- ")}`);
+  }
+}

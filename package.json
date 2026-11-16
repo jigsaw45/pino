@@ -1,0 +1,13 @@
+{
+  "name": "pino",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A body-agnostic autonomous creature framework: emotions, repetition scoring, fake/Ollama brain, and a small lookup server.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

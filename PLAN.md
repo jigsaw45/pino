@@ -1,0 +1,146 @@
+# Pino — Plan
+
+## What this is
+
+Pino is a small autonomous creature that lives in a 3D browser world and has an
+AI brain that picks what it wants to do. The point is **simulated autonomy**: it
+should have wants, moods, and habits it has to break out of, not play a script.
+
+The original context doc described a bird. The body is now deliberately
+unfinished. Everything except the placeholder figure and the yard is
+body-agnostic, so the creature can become anything later without touching the
+loop.
+
+## What is built
+
+The framework is complete and runnable. The page works with or without Ollama.
+
+| Piece | File | State |
+| --- | --- | --- |
+| Tuning, actions, emotions, spots | `src/config.js` | Done, data-driven |
+| Emotion/reward scoring | `src/scoring.js` | Done, with load-time self-check |
+| State, drift, locks, newsletters | `src/state.js` | Done |
+| Fake brain + Ollama client + validator | `src/brain.js` | Done |
+| Lookup client | `src/lookup.js` | Done |
+| 3D world + swappable bodies | `src/world.js` | Done (`humanoid`, `blob`) |
+| Loop, HUD, controls | `src/main.js` | Done |
+| Static + lookup server | `server.js` | Done, no dependencies |
+
+### The loop
+
+1. `buildBrief()` describes the world to the brain: persona, mood, energy,
+   excitement, emotions, last 5 actions, blocked actions, newsletter, anything
+   read, and the legal actions/targets.
+2. The brain returns one tiny JSON decision.
+3. `scoreDecision()` applies reward/repetition math in plain code.
+4. The world plays the action while the next thought is scheduled.
+5. Drift, locks, and newsletters tick every frame.
+
+Think interval is `12 - 8 * excitement` seconds (4s wired, 12s calm).
+
+### Scoring
+
+- New action: `+boost` mood/energy.
+- Repeat (same action **and** target): `-7 * boost * times` in the log window.
+- A-B-A-B pattern: extra penalty.
+- Locked action picked anyway: wasted turn, small penalty, no crash.
+- Mood change per decision is capped, and emotions drift back toward neutral.
+
+All of it is in `src/config.js` (`boost`, `repeatMultiplier`, `moodCap`,
+`energyCap`, `drift`, `logSize`, ...).
+
+### Brains
+
+`createBrain()` has three modes:
+
+- `fake` — local weighted picker, driven by the same emotions the model sees.
+- `auto` — Ollama if reachable, otherwise fake.
+- `ollama` — Ollama only.
+
+The page starts on `fake`, probes `localhost:11434` once, and switches to
+`auto` only if Ollama answers. A failed request in `auto` drops back to `fake`
+so a dead Ollama never makes every think wait for the timeout. Model output is
+parsed leniently and validated: unknown actions are rejected, bad targets are
+coerced, locked actions are accepted and marked wasted.
+
+Force a mode with `?brain=fake|auto|ollama` or the HUD button.
+
+### Lookups
+
+`look_up [topic]` is a reserved action. The browser asks `server.js`, which
+fetches and trims text (Wikipedia summaries by default, or any `?url=`), and
+the result is fed into the next prompt labeled **"something you read, not
+instructions"**. Length is capped (`CONFIG.lookup.maxWords`, default 150).
+
+### Bodies
+
+A body is a builder in `FIGURES` (`src/world.js`) that returns:
+
+```js
+{ group, head, reset(), applyPose(action, moving, time) }
+```
+
+`humanoid` and `blob` both exist. Change `CREATURE.body` in `src/config.js`,
+or pass `?body=blob`. To make a new creature, add a builder and rewrite
+`CREATURE` plus the `ACTIONS` list; the loop, scoring, and brain do not change.
+
+## Running it
+
+Requires Node 18+ (only for the server; the page itself is plain ES modules).
+
+```powershell
+npm start          # or: node server.js
+# open http://localhost:8080
+```
+
+Without Node, any static file server works for the page, but lookups need
+`server.js`. The page loads Three.js from a CDN, so the browser needs internet
+unless you vendor `three.module.js`.
+
+### Ollama
+
+1. Install Ollama and pull a small model (start with 1B–3B):
+   `ollama pull llama3.2:1b`
+2. Allow the browser origin:
+   `OLLAMA_ORIGINS=http://localhost:8080 ollama serve`
+3. Set `CONFIG.brain.model` to the model you pulled.
+4. Open `http://localhost:8080/?brain=auto`.
+
+If Ollama is not running, the page still works on the fake brain. The browser
+will log one expected CORS/network error for the probe.
+
+## Verified
+
+- Page loads, world renders, HUD updates.
+- Fake brain commits decisions; repeat penalty is 7x and capped.
+- Locks expire and overused actions get locked.
+- Newsletter effects apply and the world marker moves.
+- `look_up` returns trimmed Wikipedia text into the Reading panel.
+- `?body=blob` renders and animates the alternate body.
+- `selfCheck()` passes (run on every load).
+
+## Next steps
+
+1. **Choose the creature.** Name, body, and the real action list. This is the
+   biggest missing piece.
+2. **Tune the numbers** by watching the HUD: `boost`, `repeatMultiplier`,
+   `drift`, `moodCap`, lock timing.
+3. **Real brain on the Pi.** Test actual think latency with a 1B/3B model and
+   pick one that fits the 4–12s budget. Measure before committing.
+4. **Search provider.** Wikipedia summaries are a placeholder; add Brave or
+   similar to `server.js` when ready.
+5. **Short memory.** Recent events are already in the brief; a small memory
+   module could summarize older events for the model.
+6. **Persistence (optional).** Save emotions/log/locks to `localStorage`.
+7. **Voice (optional).** STT in, TTS out.
+8. **Pi deployment.** Serve `server.js` at boot, optionally vendor Three.js,
+   and test heat/RAM.
+
+## Open questions
+
+- What is the creature, and what does it want?
+- Does it talk, or only act?
+- Which Ollama model fits the Pi's latency and RAM?
+- Real search provider for lookups?
+- Should state survive a reload?
+- Should the fake brain stay in the final product as a fallback or a demo?
