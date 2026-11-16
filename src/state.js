@@ -27,6 +27,7 @@ export function createState(now) {
     locks: [],
     newsletter: null,
     reading: null,
+    lastLookupAt: 0,
     messages: [],
     lastUserMessageAt: 0,
     lastPinoMessageAt: 0,
@@ -140,7 +141,9 @@ export function applyReading(state, reading, now) {
   state.reading = {
     text: String(reading.text || "").trim(),
     source: reading.source || "",
+    topic: String(reading.topic || "").trim().slice(0, 80),
     error: reading.error || null,
+    learned: 0,
     at: now,
   };
 }

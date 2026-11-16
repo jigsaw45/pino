@@ -38,7 +38,10 @@ when the server is not running.
   and not instructions. The Memory tab lists them and can answer "what do you
   know about X?".
 - Web lookups through `server.js`, fed back as "something you read, not
-  instructions".
+  instructions". After each reading one extra model call distils it into one or
+  two short facts, which are stored with the page as their source. A `quote` is
+  kept only when it matches a full sentence in the page word for word. The tool
+  has a 90-second cooldown, so a lookup is a decision rather than a habit.
 - Swappable 3D bodies: `?body=humanoid` (default) or `?body=blob`.
 - A **Talk** box for sending messages to the creature, and a one-line "right
   now" status instead of one thought per decision.

@@ -85,15 +85,17 @@ whole web in its context, only the handful of facts tied to what it is doing.
    Reject anything else. Reject non-text content types.
 3. **Distill.** One model call right after reading: "from this text, list 1–3
    facts you learned, each with the exact sentence it came from". Store the
-   facts, not the page.
+   facts, not the page. Implemented in M2.
 4. **Store.** `data/memory.json`:
    `{ topic, fact, source, fetchedAt, confidence, timesSeen, lastUsedAt }`,
-   keyed by a normalized topic slug. Facts are plain data.
+   keyed by a normalized topic slug. Facts are plain data. Implemented in M1;
+   `quote` is stored too when it can be verified against the page.
 5. **Recall.** When the brief mentions a topic (action target, `wonder`, or a
    chat message), inject only the top few matching facts as
    `things you know about X: ...`. Nothing matching means nothing injected.
+   Implemented in M1.
 6. **Reflect.** The 15-minute journal summary can note what it learned and pick
-   the next thing to wonder about.
+   the next thing to wonder about. Still open.
 
 ### Rules that matter (these are the safety lines)
 
@@ -111,8 +113,9 @@ whole web in its context, only the handful of facts tied to what it is doing.
       a weaker one.
 - [ ] Append every fetch to `data/fetch-log.jsonl` (url, bytes, status, at) so
       the Admin panel can show what it actually read.
-- [ ] Keep the distilled facts short (one sentence each) or the prompt and the
-      model both degrade.
+- [x] Keep the distilled facts short (one sentence each) or the prompt and the
+      model both degrade. Facts are now word/character clipped at a word
+      boundary, and the prompt asks for 20 words or fewer.
 
 ### Milestones
 
@@ -122,7 +125,15 @@ whole web in its context, only the handful of facts tied to what it is doing.
       fallback. Twelve hand-written yard facts ship in `src/memory-seed.js`.
       `buildBrief` injects only matching facts, the Memory tab lists them and
       has an "ask what he knows" box, and `/data/*` is not served statically.
-- [ ] **M2** Distill after the existing `look_up` action and store the result.
+- [x] **M2** Distill after the existing `look_up` action and store the result.
+      One model call per reading turns the page into 1–2 short facts, each with
+      a `quote` that is only kept when it matches a full sentence in the page
+      verbatim, plus the page as `source` and `confidence: 0.65`. Truncated
+      json is salvaged object by object. `learnFromReading` runs after the
+      reading is visible, so a slow distil never blocks the loop. A 90 s
+      `look_up` cooldown removes the tool from the brief while it lasts
+      (manual lookups bypass it). Verified with real Ollama: tundra produced a
+      9-word fact with a verified quote.
 - [ ] **M3** `wonder` field + allowlisted second fetch so it can follow a thread.
 - [ ] **M4** Confidence-weighted eviction and a proper recency score. (M1 already
       dedupes, raises confidence and caps the store.)

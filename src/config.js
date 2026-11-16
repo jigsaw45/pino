@@ -61,6 +61,12 @@ export const CONFIG = {
     endpoint: "/api/lookup",
     maxWords: 150,
     timeoutMs: 8000,
+    // Do not offer look_up again until this much wall clock has passed. The
+    // tool catalog will own cooldowns later; this keeps M2 from hammering
+    // Wikipedia one request per think.
+    cooldownMs: 90000,
+    // Too short to distil meaningfully (error lines, one-word answers).
+    minLearnChars: 80,
   },
 };
 

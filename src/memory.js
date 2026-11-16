@@ -51,6 +51,9 @@ export function normalizeFact(raw) {
     id: text(raw.id, 80) || `${topic}-${hash(fact.toLowerCase())}`,
     topic,
     fact,
+    // The exact sentence the fact came from, kept for provenance. It is data,
+    // never used as a command.
+    quote: text(raw.quote, 300),
     source: text(raw.source, 300),
     addedAt: Number(raw.addedAt) || 0,
     confidence: confidence || 0.5,

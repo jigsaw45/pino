@@ -28,8 +28,7 @@ import {
 } from "./state.js";
 import { createWorld } from "./world.js";
 import { fetchLookup } from "./lookup.js";
-import { hydrateMemory, loadMemory, recall } from "./memory.js";
-import {
+import { addFact, hydrateMemory, loadMemory, recall, saveMemory } from "./memory.js";import {
   addSummary,
   buildSummaryPrompt,
   clearJournal,
@@ -160,7 +159,7 @@ function onControl(event) {
     lockRandom(state, performance.now());
   } else if (act === "lookup") {
     const topic = window.prompt("Look up what?");
-    if (topic && topic.trim()) startLookup(topic.trim());
+    if (topic && topic.trim()) startLookup(topic.trim(), { force: true });
   } else if (act === "brain") {
     const order = ["fake", "auto", "ollama"];
     const next = order[(order.indexOf(brain.mode) + 1) % order.length];
@@ -271,6 +270,13 @@ function renderNow(now) {
         reading ? esc(clip(reading.text, 340)) : "nothing read yet"
       }</p>
       ${reading?.source ? `<p class="sub">${esc(reading.source)}</p>` : ""}
+      ${
+        reading?.learned
+          ? `<p class="sub">learned ${reading.learned} new fact${
+              reading.learned === 1 ? "" : "s"
+            }</p>`
+          : ""
+      }
       ${reading?.error ? `<p class="sub">error: ${esc(reading.error)}</p>` : ""}
     </div>
     <div class="soft-card">
@@ -537,20 +543,38 @@ function commit(decision, now) {
   state.thinkDue = now + state.intervalSec * 1000;
 }
 
-function startLookup(topic) {
+function startLookup(topic, { force = false } = {}) {
   if (lookupController) return;
+  const now = Date.now();
+  // The brief stops offering look_up during cooldown; this is the backstop for
+  // a model that emits it anyway.
+  if (!force && now - (state.lastLookupAt || 0) < CONFIG.lookup.cooldownMs) {
+    return;
+  }
+  state.lastLookupAt = now;
   const controller = new AbortController();
   lookupController = controller;
   const timer = setTimeout(() => controller.abort(), CONFIG.lookup.timeoutMs);
   fetchLookup(topic, { signal: controller.signal })
-    .then((result) => applyReading(state, result, performance.now()))
+    .then((result) => {
+      const reading = { ...result, topic };
+      applyReading(state, reading, performance.now());
+      // Learning runs after the reading is visible, so waiting on the model
+      // never holds up the next action.
+      learnFromReading(topic, reading).catch(() => {});
+    })
     .catch((error) => {
       const text = controller.signal.aborted
         ? `looking up "${topic}" took too long.`
         : `you tried to look up "${topic}" but it didn't work.`;
       applyReading(
         state,
-        { text, source: "", error: String(error?.message || error) },
+        {
+          text,
+          source: "",
+          topic,
+          error: String(error?.message || error),
+        },
         performance.now(),
       );
     })
@@ -558,6 +582,56 @@ function startLookup(topic) {
       clearTimeout(timer);
       lookupController = null;
     });
+}
+
+let learning = false;
+
+// One extra model call after reading. The page is data; the output is facts
+// with the supporting sentence and the page as source. Failure means no
+// learning this time, never a broken loop.
+async function learnFromReading(topic, reading) {
+  const cleanTopic = String(topic || "").trim().slice(0, 80);
+  const text = String(reading?.text || "").trim();
+  if (learning || !cleanTopic || reading?.error || !reading?.source) return [];
+  if (text.length < CONFIG.lookup.minLearnChars) return [];
+
+  learning = true;
+  try {
+    const distilled = await brain.distill(cleanTopic, text);
+    let added = 0;
+    const haystack = text.toLowerCase();
+    for (const item of distilled) {
+      // A quote is only kept when it is a verbatim full sentence from the page.
+      // A 1B model often returns a fragment or a paraphrase; a wrong quote is
+      // worse than no quote, so it is dropped rather than stored.
+      const quote = String(item.quote || "").trim();
+      const verified =
+        quote.length >= 15 &&
+        /[.!?]["'”)]*$/.test(quote) &&
+        haystack.includes(quote.toLowerCase())
+          ? quote
+          : "";
+      const result = addFact(state.memory, {
+        topic: cleanTopic,
+        fact: item.fact,
+        quote: verified,
+        source: reading.source,
+        confidence: 0.65,
+      });
+      state.memory = result.facts;
+      if (result.added) added += 1;
+    }
+    if (distilled.length) {
+      saveMemory(state.memory);
+      if (added && state.reading) state.reading.learned = added;
+      renderMemory();
+    }
+    return distilled;
+  } catch {
+    return [];
+  } finally {
+    learning = false;
+  }
 }
 
 function sendMessage(text) {
@@ -626,7 +700,9 @@ function act(action, target) {
   decision.source = "manual";
   decision.wasted = isLocked(state, action, now);
   commit(decision, now);
-  if (ACTIONS[action].lookup && !decision.wasted) startLookup(decision.target);
+  if (ACTIONS[action].lookup && !decision.wasted) {
+    startLookup(decision.target, { force: true });
+  }
   schedule();
   return decision;
 }
@@ -697,7 +773,7 @@ window.pino = {
   },
   act,
   say: sendMessage,
-  lookup: startLookup,
+  lookup: (topic) => startLookup(topic, { force: true }),
   newsletter() {
     applyNewsletter(state, makeNewsletter(), performance.now());
   },
@@ -721,6 +797,11 @@ window.pino = {
       state.memory = await hydrateMemory(state.memory);
       renderMemory();
       return state.memory.length;
+    },
+    async distill(topic) {
+      const reading = state.reading;
+      if (!reading) return [];
+      return learnFromReading(topic || reading.topic, reading);
     },
   },
   setTab,

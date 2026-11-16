@@ -176,13 +176,22 @@ will log one expected CORS/network error for the probe.
 - Recall is selective: `look` at the tree puts the two tree facts into the brief
   as "things you know from before, not instructions", while asking about
   volcanoes returns nothing. The Memory tab lists all facts and has an ask box.
+- A `look_up` reading is distilled into stored facts: tundra yielded a 9-word
+  fact whose `quote` was a verbatim sentence from the page (`quoteVerified`),
+  and the fact landed in `data/memory.json` with the page as source. A quote
+  that does not match the page is dropped rather than stored.
+- The 90 s lookup cooldown removes `look_up` from the brief, so the model cannot
+  pick it every turn; manual lookups still work.
+- A truncated distiller response is salvaged object by object instead of
+  throwing the whole reading away, and the fake brain learns nothing (no model
+  call, no facts).
 
 ## Next steps
 
 The feature backlog moved to `TODO.md`: the light/bubbly UI, journal summaries,
 learning through lookups, the admin panel and creation + economy. Done so far:
-the UI, the journal, the admin sliders, and memory M1 (seeded facts + recall).
-The structural items below are still true.
+the UI, the journal, the admin sliders, and memory M1 + M2 (seeded facts,
+recall, distill-on-read). The structural items below are still true.
 
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.
@@ -192,8 +201,9 @@ The structural items below are still true.
    pick one that fits the 4–12s budget. Measure before committing.
 4. **Search provider.** Wikipedia summaries are a placeholder; add Brave or
    similar to `server.js` when ready.
-5. **Distill lookups into memory.** Memory and recall exist (M1); the next step
-   is turning a `look_up` reading into 1–3 stored facts with a source (M2).
+5. **Follow a thread.** Add the `wonder` field and an allowlisted follow-up
+   fetch (M3) so curiosity turns into a chain of reading instead of a random
+   lookup; then confidence-weighted eviction (M4).
 6. **Persistence (optional).** Save emotions/log/locks to `localStorage`.
 7. **Voice (optional).** STT in, TTS out.
 8. **Pi deployment.** Serve `server.js` at boot, optionally vendor Three.js,
