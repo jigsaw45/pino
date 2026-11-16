@@ -174,9 +174,12 @@ export function buildBrief(state, now) {
   if (conversation.length) {
     lines.push(`conversation: ${conversation.join("; ")}`);
   }
+  if (messageNeedsReply(state)) {
+    lines.push('they are waiting for an answer: put a short reply in "say"');
+  }
   lines.push(`you can: ${[...actions, ...lookups].join(", ")}`);
   lines.push(
-    'answer with one json object: {"action":"...","target":"...","feeling":"...","thought":"one short sentence on why","say":"short reply or empty"}',
+    'answer with only one json object, no other text: {"action":"one action word from the list above","target":"one of that action\'s targets","feeling":"one word","thought":"one short sentence on why","say":"short reply or empty"}',
   );
   return lines.join("\n");
 }
@@ -202,27 +205,66 @@ export function validateDecision(data, state, now) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("the model did not return a json object");
   }
-  const action = String(data.action || "").trim();
+  let action = String(data.action || "").trim().toLowerCase();
+  let rawTarget = data.target;
+  // Small models sometimes merge action and target into one string, as in
+  // "walk path" or "look at the sky". Split off a known action word and keep
+  // the rest as the target instead of throwing the whole decision away.
+  if (!ACTIONS[action]) {
+    const words = action.split(/[\s,]+/).filter(Boolean);
+    const head = words[0];
+    if (ACTIONS[head]) {
+      action = head;
+      if (rawTarget == null || String(rawTarget).trim() === "") {
+        const rest = words.slice(1).join(" ");
+        const hit = ACTIONS[head].targets.find((t) =>
+          new RegExp(`(^|\\s)${t}(\\s|$)`).test(rest),
+        );
+        rawTarget = hit || rest.replace(/^(?:to|at|towards?|the)\s+/g, "");
+      }
+    }
+  }
   const spec = ACTIONS[action];
   if (!spec) throw new Error(`unknown action: ${action}`);
 
+  const wanted = String(rawTarget ?? "").trim().toLowerCase();
   let target;
   if (spec.lookup) {
-    target = String(data.target ?? "").trim().slice(0, 120) || "something interesting";
+    target = String(rawTarget ?? "").trim().slice(0, 120) || "something interesting";
   } else if (spec.targets.length === 0) {
     target = "";
-  } else if (spec.targets.includes(data.target)) {
-    target = data.target;
+  } else if (spec.targets.includes(wanted)) {
+    target = wanted;
   } else {
     target = pick(spec.targets);
   }
 
-  const feeling =
-    String(data.feeling ?? "").trim().slice(0, 40) ||
-    feelingFrom(state.emotions, state.energy);
-  const thought = String(data.thought ?? "").trim().slice(0, 180);
-  const say = String(data.say ?? "").trim().slice(0, 180);
+  // Small models sometimes put a number here. A number is not a feeling
+  // word, so fall back to the computed one instead of showing "0.66".
+  const rawFeeling =
+    typeof data.feeling === "string" ? data.feeling.trim().slice(0, 40) : "";
+  const feeling = rawFeeling || feelingFrom(state.emotions, state.energy);
+  let thought = String(data.thought ?? "").trim().slice(0, 180);
+  // A bare number ("0.32") is not an explanation; drop it rather than print it.
+  if (/^[\d.,\s%-]+$/.test(thought)) thought = "";
+  let say = String(data.say ?? "").trim().slice(0, 180);
+  // Some runs copy the thought into the reply. Saying the same thing twice in
+  // one turn is worse than saying nothing, and it blocks the real reply call.
+  if (say && thought && say.toLowerCase() === thought.toLowerCase()) say = "";
+  if (!messageNeedsReply(state) && say && !/^[A-Z"'].*[.!?]$/.test(say)) {
+    // Nobody asked anything. Spontaneous speech is fine, but small models
+    // often leak a fragment like "to explore the unknown" into this field.
+    say = "";
+  }
   return { action, target, feeling, thought, say };
+}
+
+// Marks "the server is not there" as opposed to "the model said something
+// odd". Only the first is a reason to give up on the real brain.
+function transportError(message) {
+  const error = new Error(message);
+  error.transport = true;
+  return error;
 }
 
 class OllamaBrain {
@@ -244,25 +286,78 @@ class OllamaBrain {
     }
   }
 
+  // Answering is its own small request. Asking one json object for both a
+  // decision and a reply is where a 1B model usually drops the reply ("say":
+  // null); a separate plain-text call is far more reliable and reads better.
+  async reply(state) {
+    const last = [...state.messages].reverse().find((m) => m.from === "you");
+    if (!last) return "";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.config.timeoutMs);
+    const prompt = [
+      `someone said to you: "${last.text}"`,
+      CREATURE.persona,
+      `you are feeling ${feelingFrom(state.emotions, state.energy)}.`,
+      "answer what they said in one short spoken sentence, in character. no quotes, no explanation.",
+    ].join("\n");
+    try {
+      let res;
+      try {
+        res = await fetch(`${this.url}/api/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: this.config.model,
+            prompt,
+            stream: false,
+            keep_alive: this.config.keepAlive,
+            options: { num_predict: 60, temperature: 0.8 },
+          }),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        throw transportError(`could not reach ollama: ${error.message}`);
+      }
+      if (!res.ok) throw transportError(`ollama responded ${res.status}`);
+      const data = await res.json();
+      return String(data.response || "")
+        .replace(/^["'\s]+|["'\s]+$/g, "")
+        .split("\n")[0]
+        .slice(0, 180);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async decide(brief) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.config.timeoutMs);
     try {
-      const res = await fetch(`${this.url}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: this.config.model,
-          prompt: brief,
-          stream: false,
-          options: {
-            num_predict: this.config.maxTokens,
-            temperature: this.config.temperature,
-          },
-        }),
-        signal: controller.signal,
-      });
-      if (!res.ok) throw new Error(`ollama responded ${res.status}`);
+      let res;
+      try {
+        res = await fetch(`${this.url}/api/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: this.config.model,
+            prompt: brief,
+            stream: false,
+            // A 1B model will happily answer this with prose or with JSON cut
+            // short by the token limit. json mode constrains it to a syntactically
+            // valid object, so the decision never depends on prompt luck.
+            format: "json",
+            keep_alive: this.config.keepAlive,
+            options: {
+              num_predict: this.config.maxTokens,
+              temperature: this.config.temperature,
+            },
+          }),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        throw transportError(`could not reach ollama: ${error.message}`);
+      }
+      if (!res.ok) throw transportError(`ollama responded ${res.status}`);
       const data = await res.json();
       return parseDecision(data.response || "");
     } finally {
@@ -280,6 +375,7 @@ export function createBrain(config = CONFIG) {
   const ollama = new OllamaBrain(config.brain);
   let mode = "fake";
   let lastError = null;
+  let lastRaw = null;
 
   async function decide(state, now, brief) {
     if (mode === "fake") {
@@ -287,16 +383,27 @@ export function createBrain(config = CONFIG) {
     }
     try {
       const raw = await ollama.decide(brief);
+      lastRaw = raw;
       const decision = validateDecision(raw, state, now);
       lastError = null;
+      // A reply is generated separately, and a failed reply must never cost
+      // the whole turn: the action is already good.
+      if (!decision.say && messageNeedsReply(state)) {
+        try {
+          decision.say = await ollama.reply(state);
+        } catch {
+          decision.say = "";
+        }
+        if (!decision.say) decision.say = replyFor(state);
+      }
       return { ...decision, source: "ollama" };
     } catch (error) {
       lastError = error;
       if (!config.brain.fakeFallback) throw error;
-      // Auto means "use Ollama if it is there". If it was there at startup
-      // but a request fails, drop to fake instead of paying the timeout
-      // on every single think.
-      if (mode === "auto") mode = "fake";
+      // Auto means "use Ollama if it is there". Only an unreachable server is
+      // worth giving up on; a model that answered badly just gets another try
+      // on the next think instead of being abandoned for the session.
+      if (mode === "auto" && error.transport) mode = "fake";
       return { ...fakeDecide(state, now), source: "fake", fallback: true };
     }
   }
@@ -313,6 +420,11 @@ export function createBrain(config = CONFIG) {
     },
     get lastError() {
       return lastError;
+    },
+    // The last unvalidated object the model returned. Debugging aid: it shows
+    // what the brain actually said before any coercion.
+    get lastRaw() {
+      return lastRaw;
     },
     setMode(next) {
       if (!["auto", "fake", "ollama"].includes(next)) {

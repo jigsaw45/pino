@@ -58,10 +58,16 @@ All of it is in `src/config.js` (`boost`, `repeatMultiplier`, `moodCap`,
 - `ollama` — Ollama only.
 
 The page starts on `fake`, probes `localhost:11434` once, and switches to
-`auto` only if Ollama answers. A failed request in `auto` drops back to `fake`
-so a dead Ollama never makes every think wait for the timeout. Model output is
-parsed leniently and validated: unknown actions are rejected, bad targets are
-coerced, locked actions are accepted and marked wasted.
+`auto` only if Ollama answers. In `auto`, only an unreachable server drops the
+brain back to `fake`; a sloppy answer just falls back for that one turn and the
+next think tries the model again. Model output is parsed leniently and
+validated: unknown actions are rejected, merged action/targets like
+`"walk path"` are split, bad targets are coerced, locked actions are accepted
+and marked wasted.
+
+Ollama is asked with `format: "json"`, so the reply is always one valid object
+instead of prose, and with `keep_alive` so the model stays loaded between
+thinks (a cold load costs ~30s; a warm think is under a second).
 
 Force a mode with `?brain=fake|auto|ollama` or the HUD button.
 
@@ -74,6 +80,10 @@ Force a mode with `?brain=fake|auto|ollama` or the HUD button.
   `{"action","target","feeling","thought","say"}`. `thought` is shown in the
   **Thinking** panel and on each Recent entry; `say` becomes a chat line from
   the creature.
+- A 1B model often leaves `say` empty when it also has to choose an action, so
+  when someone is waiting the brain makes one extra plain-text request just for
+  the reply. If that fails, a local canned reply is used, so the chat never goes
+  silent.
 - The fake brain generates a thought from the strongest emotion and a simple
   reply, so the panel means something without Ollama.
 - `window.pino.say("...")` sends a message from the console.
@@ -115,9 +125,24 @@ unless you vendor `three.module.js`.
 1. Install Ollama and pull a small model (start with 1B–3B):
    `ollama pull llama3.2:1b`
 2. Allow the browser origin:
-   `OLLAMA_ORIGINS=http://localhost:8080 ollama serve`
+   `OLLAMA_ORIGINS=http://localhost:8080,http://127.0.0.1:8080 ollama serve`
 3. Set `CONFIG.brain.model` to the model you pulled.
 4. Open `http://localhost:8080/?brain=auto`.
+
+On Windows the Inno installer (`OllamaSetup.exe`) requires elevation. If UAC is
+not available, use the standalone zip from the GitHub release instead:
+
+```powershell
+# ollama-windows-amd64.zip → D:\Ollama
+[Environment]::SetEnvironmentVariable("OLLAMA_MODELS", "D:\Ollama\models", "User")
+[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080", "User")
+D:\Ollama\ollama.exe serve
+D:\Ollama\ollama.exe pull llama3.2:1b
+```
+
+The zip layout is `ollama.exe` plus `lib\ollama\...`, so it runs in place with
+no service and no registry entries. The model store goes wherever
+`OLLAMA_MODELS` points.
 
 If Ollama is not running, the page still works on the fake brain. The browser
 will log one expected CORS/network error for the probe.
@@ -132,6 +157,9 @@ will log one expected CORS/network error for the probe.
 - `?body=blob` renders and animates the alternate body.
 - Typing a message in the Talk box produces a reply, adds the conversation to
   the next brief, and updates the Thinking panel.
+- Ollama 0.40.16 runs from `D:\Ollama` (standalone zip, no admin) with
+  `llama3.2:1b`; `?brain=auto` shows `· ollama` in Now and model-written
+  thoughts in Thinking. A chat message gets a model-written reply.
 - `selfCheck()` passes (run on every load).
 
 ## Next steps

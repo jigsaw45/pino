@@ -309,7 +309,9 @@ function renderHud(now) {
     .slice(0, 2)
     .map(([name, value]) => `${name} ${value.toFixed(2)}`)
     .join(", ");
-  const thought = current?.thought || "waiting for the first thought";
+  const thought =
+    current?.thought ||
+    (current ? "no explanation for this one" : "waiting for the first thought");
   parts.thinking.innerHTML = `
     <p class="now">“${esc(thought)}”</p>
     <p class="sub">because ${esc(top)} · energy ${state.energy.toFixed(2)} · mood ${mood.toFixed(2)}</p>

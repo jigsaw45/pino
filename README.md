@@ -44,9 +44,31 @@ and loads Three.js from a CDN.
 
 ```powershell
 ollama pull llama3.2:1b
-$env:OLLAMA_ORIGINS = "http://localhost:8080"
+$env:OLLAMA_ORIGINS = "http://localhost:8080,http://127.0.0.1:8080"
+$env:OLLAMA_MODELS = "D:\Ollama\models"   # optional, keeps models off C:
 ollama serve
 ```
 
 Then open `http://localhost:8080/?brain=auto` and set `CONFIG.brain.model` to
 your model. Without Ollama the page runs on the fake brain.
+
+On Windows the `OllamaSetup.exe` installer needs admin rights. This machine runs
+Ollama from the standalone zip instead, no elevation needed:
+
+```
+D:\Ollama\ollama.exe          # extracted from ollama-windows-amd64.zip
+D:\Ollama\models\             # OLLAMA_MODELS
+```
+
+Both `OLLAMA_ORIGINS` and `OLLAMA_MODELS` are set as user environment
+variables, and `D:\Ollama` is on the user PATH.
+
+Because it is not a service, `ollama serve` has to be running before the page
+can use it. Start it in a terminal and leave it open:
+
+```powershell
+ollama serve
+```
+
+The page stays on the fake brain if it is not running, and the HUD switches to
+`· ollama` once it is.

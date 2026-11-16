@@ -35,10 +35,16 @@ export const CONFIG = {
   brain: {
     ollamaUrl: "http://localhost:11434",
     model: "llama3.2:1b",
-    timeoutMs: 8000,
+    // A cold model has to be loaded into memory before the first token, which
+    // takes ~30s on this machine. keepAlive holds it there so later thinks are
+    // sub-second; the timeout only has to cover the cold start.
+    timeoutMs: 45000,
     probeMs: 1500,
-    maxTokens: 48,
+    // Generous enough that the object always closes: json mode stops at the
+    // closing brace, but a rambling thought used to hit 120 and truncate.
+    maxTokens: 200,
     temperature: 0.7,
+    keepAlive: "1h",
     fakeFallback: true,
   },
 
