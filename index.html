@@ -98,6 +98,21 @@
       }
       button:hover { background: #2c3946; }
       button:active { transform: translateY(1px); }
+      .chat-form { display: flex; gap: 6px; margin-top: 8px; }
+      .chat-form input {
+        flex: 1;
+        min-width: 0;
+        background: #243140;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 13px;
+        font-family: inherit;
+      }
+      .chat-form input:focus { outline: 1px solid #3d5568; }
+      ul.chat li.pino strong { color: var(--joy); }
+      .thought { color: var(--muted); font-size: 12px; }
       pre {
         margin: 0;
         white-space: pre-wrap;

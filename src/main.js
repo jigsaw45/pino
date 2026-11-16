@@ -20,6 +20,8 @@ import {
   isLocked,
   lockRandom,
   makeNewsletter,
+  pinoSay,
+  receiveMessage,
   tickDrift,
   tickLocks,
   tickNewsletter,
@@ -69,6 +71,10 @@ function initHud() {
       <div data-part="now"></div>
     </section>
     <section>
+      <h2>Thinking</h2>
+      <div data-part="thinking"></div>
+    </section>
+    <section>
       <h2>Vitals</h2>
       <div data-part="vitals"></div>
     </section>
@@ -89,6 +95,20 @@ function initHud() {
       <div data-part="reading"></div>
     </section>
     <section>
+      <h2>Talk</h2>
+      <div data-part="chat"></div>
+      <form id="chat-form" class="chat-form">
+        <input
+          id="chat-input"
+          type="text"
+          maxlength="200"
+          placeholder="Say something to Pino…"
+          autocomplete="off"
+        />
+        <button type="submit" data-act="send">Send</button>
+      </form>
+    </section>
+    <section>
       <h2>Brief</h2>
       <div data-part="brief"></div>
     </section>
@@ -107,6 +127,16 @@ function initHud() {
     parts[el.dataset.part] = el;
   }
   parts.brainButton = hud.querySelector('[data-act="brain"]');
+  const form = hud.querySelector("#chat-form");
+  const input = hud.querySelector("#chat-input");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    sendMessage(text);
+    input.value = "";
+    input.focus();
+  });
   hud.addEventListener("click", onControl);
 }
 
@@ -139,6 +169,7 @@ function commit(decision, now) {
     action: decision.action,
     target: decision.target,
     feeling: decision.feeling,
+    thought: decision.thought || "",
     wasted: decision.wasted,
     repeat: scored.entry.repeat,
     pattern: scored.entry.pattern,
@@ -176,6 +207,16 @@ function startLookup(topic) {
     });
 }
 
+function sendMessage(text) {
+  const clean = String(text || "").trim();
+  if (!clean) return;
+  receiveMessage(state, clean, performance.now());
+  // Answer soon instead of waiting out the current think timer.
+  clearTimeout(thinkTimer);
+  state.thinkDue = performance.now() + CONFIG.replyQuickMs;
+  schedule();
+}
+
 async function runThink() {
   if (thinking) {
     queuedThink = true;
@@ -189,6 +230,7 @@ async function runThink() {
     const decision = await brain.decide(state, now, brief);
     decision.wasted = isLocked(state, decision.action, now);
     commit(decision, now);
+    if (decision.say) pinoSay(state, decision.say, performance.now());
     if (ACTIONS[decision.action]?.lookup && !decision.wasted) {
       startLookup(decision.target);
     }
@@ -223,7 +265,11 @@ function act(action, target) {
   if (!ACTIONS[action]) return null;
   clearTimeout(thinkTimer);
   const now = performance.now();
-  const decision = validateDecision({ action, target, feeling: "calm" }, state, now);
+  const decision = validateDecision(
+    { action, target, feeling: "calm", thought: "you told me to." },
+    state,
+    now,
+  );
   decision.source = "manual";
   decision.wasted = isLocked(state, action, now);
   commit(decision, now);
@@ -258,6 +304,17 @@ function renderHud(now) {
     <p class="sub">thinks every ${state.intervalSec.toFixed(1)}s · next in ${countdown.toFixed(1)}s</p>
   `;
 
+  const top = Object.entries(state.emotions)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([name, value]) => `${name} ${value.toFixed(2)}`)
+    .join(", ");
+  const thought = current?.thought || "waiting for the first thought";
+  parts.thinking.innerHTML = `
+    <p class="now">“${esc(thought)}”</p>
+    <p class="sub">because ${esc(top)} · energy ${state.energy.toFixed(2)} · mood ${mood.toFixed(2)}</p>
+  `;
+
   const bars = EMOTIONS.map((name) => {
     const value = state.emotions[name];
     return `<div class="meter">
@@ -290,7 +347,10 @@ function renderHud(now) {
             entry.pattern ? "pattern" : "",
             !entry.wasted && !entry.repeat && !entry.pattern ? "new" : "",
           ].filter(Boolean);
-          return `<li>${esc(entry.action)} → ${esc(entry.target)} <em>${tags.join(", ")}</em> ${signed(entry.moodDelta)}</li>`;
+          const thought = entry.thought
+            ? `<br><span class="thought">“${esc(entry.thought)}”</span>`
+            : "";
+          return `<li>${esc(entry.action)} → ${esc(entry.target)} <em>${tags.join(", ")}</em> ${signed(entry.moodDelta)}${thought}</li>`;
         })
         .join("")}</ul>`
     : "<p class='quiet'>no actions yet</p>";
@@ -320,6 +380,18 @@ function renderHud(now) {
           : ""
       }`
     : "<p class='quiet'>nothing read yet</p>";
+
+  parts.chat.innerHTML = state.messages.length
+    ? `<ul class="chat">${[...state.messages]
+        .reverse()
+        .map(
+          (message) =>
+            `<li class="${message.from}"><strong>${
+              message.from === "you" ? "you" : esc(CREATURE.name)
+            }:</strong> ${esc(message.text)}</li>`,
+        )
+        .join("")}</ul>`
+    : "<p class='quiet'>no messages yet</p>";
 
   parts.brief.innerHTML = `<pre>${esc(state.brief || "…")}</pre>`;
   if (parts.brainButton) {
@@ -356,6 +428,7 @@ window.pino = {
     state.thinkDue = performance.now() + ms;
   },
   act,
+  say: sendMessage,
   lookup: startLookup,
   newsletter() {
     applyNewsletter(state, makeNewsletter(), performance.now());

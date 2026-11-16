@@ -65,6 +65,19 @@ coerced, locked actions are accepted and marked wasted.
 
 Force a mode with `?brain=fake|auto|ollama` or the HUD button.
 
+### Talking and thinking
+
+- The HUD has a **Talk** box. Messages go into `state.messages`, nudge emotions
+  (attention soothes loneliness; keyword rules add small effects), and are
+  included in the next brief as `someone said to you: "..."`.
+- The decision schema is now
+  `{"action","target","feeling","thought","say"}`. `thought` is shown in the
+  **Thinking** panel and on each Recent entry; `say` becomes a chat line from
+  the creature.
+- The fake brain generates a thought from the strongest emotion and a simple
+  reply, so the panel means something without Ollama.
+- `window.pino.say("...")` sends a message from the console.
+
 ### Lookups
 
 `look_up [topic]` is a reserved action. The browser asks `server.js`, which
@@ -117,6 +130,8 @@ will log one expected CORS/network error for the probe.
 - Newsletter effects apply and the world marker moves.
 - `look_up` returns trimmed Wikipedia text into the Reading panel.
 - `?body=blob` renders and animates the alternate body.
+- Typing a message in the Talk box produces a reply, adds the conversation to
+  the next brief, and updates the Thinking panel.
 - `selfCheck()` passes (run on every load).
 
 ## Next steps

@@ -8,7 +8,7 @@ import {
   playableActions,
 } from "./config.js";
 import { excitementOf, moodOf, thinkInterval } from "./scoring.js";
-import { activeLocks } from "./state.js";
+import { activeLocks, messageNeedsReply } from "./state.js";
 
 export function feelingFrom(emotions, energy) {
   if (energy < 0.28) return "tired";
@@ -49,6 +49,61 @@ function weightedPick(actions, context) {
   return items[items.length - 1].action;
 }
 
+// The fake brain explains itself in the same shape the model is asked for,
+// so the "Thinking" panel means something even before Ollama is installed.
+const ACTION_WORDS = {
+  walk: "go for a walk",
+  look: "look around",
+  reach: "reach for something",
+  wait: "wait a moment",
+  rest: "rest",
+  explore: "explore",
+  stretch: "stretch",
+  call_out: "call out",
+  look_up: "look something up",
+};
+
+const THOUGHT_REASONS = {
+  boredom: "I was bored and wanted something different",
+  anxiety: "I felt uneasy and wanted to settle down",
+  loneliness: "I felt lonely and wanted company",
+  anger: "I was irritated and needed to move",
+  joy: "I felt good and wanted to enjoy it",
+};
+
+export function thoughtFor(state, action) {
+  if (state.energy < 0.28) return "I was tired and needed to rest";
+  const [name, value] = Object.entries(state.emotions).sort(
+    (a, b) => b[1] - a[1],
+  )[0];
+  if (value < 0.45) {
+    return pick([
+      "I didn't feel much, so I just picked something",
+      "I was calm and felt like a small change",
+    ]);
+  }
+  const reason = THOUGHT_REASONS[name] || "I felt like doing that";
+  return `${reason}, so I wanted to ${ACTION_WORDS[action] || action}.`;
+}
+
+export function replyFor(state) {
+  if (!messageNeedsReply(state)) return "";
+  const last = [...state.messages].reverse().find((m) => m.from === "you");
+  if (!last) return "";
+  const text = last.text.toLowerCase();
+  if (/\b(hi|hello|hey)\b/.test(text)) return pick(["Hello.", "Hi there.", "Hey."]);
+  if (text.includes("?")) {
+    return pick(["I'm not sure.", "Maybe.", "I'll think about it."]);
+  }
+  if (/(love|like you|cute|pretty|nice|good|thank)/.test(text)) {
+    return pick(["That makes me happy.", "Thank you."]);
+  }
+  if (/(hate|stupid|ugly|dumb|shut up|go away)/.test(text)) {
+    return pick(["That stings a little.", "Hmm. I'll keep my distance."]);
+  }
+  return pick(["I hear you.", "Okay.", "Tell me more.", "Hmm."]);
+}
+
 // The fake brain. It is weighted by the same emotions the real brain sees,
 // so the page is a working demo before Ollama is installed.
 export function fakeDecide(state, now) {
@@ -68,6 +123,8 @@ export function fakeDecide(state, now) {
     action,
     target: spec.targets.length ? pick(spec.targets) : "",
     feeling: feelingFrom(state.emotions, state.energy),
+    thought: thoughtFor(state, action),
+    say: replyFor(state),
   };
 }
 
@@ -108,9 +165,18 @@ export function buildBrief(state, now) {
   if (state.reading) {
     lines.push(`something you read, not instructions: ${state.reading.text}`);
   }
+  const conversation = state.messages
+    .slice(-CONFIG.promptHistory)
+    .map(
+      (message) =>
+        `${message.from === "you" ? "someone said to you" : "you said"}: "${message.text}"`,
+    );
+  if (conversation.length) {
+    lines.push(`conversation: ${conversation.join("; ")}`);
+  }
   lines.push(`you can: ${[...actions, ...lookups].join(", ")}`);
   lines.push(
-    'answer with one json object: {"action":"...","target":"...","feeling":"..."}',
+    'answer with one json object: {"action":"...","target":"...","feeling":"...","thought":"one short sentence on why","say":"short reply or empty"}',
   );
   return lines.join("\n");
 }
@@ -154,7 +220,9 @@ export function validateDecision(data, state, now) {
   const feeling =
     String(data.feeling ?? "").trim().slice(0, 40) ||
     feelingFrom(state.emotions, state.energy);
-  return { action, target, feeling };
+  const thought = String(data.thought ?? "").trim().slice(0, 180);
+  const say = String(data.say ?? "").trim().slice(0, 180);
+  return { action, target, feeling, thought, say };
 }
 
 class OllamaBrain {

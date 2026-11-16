@@ -26,6 +26,8 @@ and loads Three.js from a CDN.
 - Web lookups through `server.js`, fed back as "something you read, not
   instructions".
 - Swappable 3D bodies: `?body=humanoid` (default) or `?body=blob`.
+- A **Talk** box for sending messages to the creature, and a **Thinking** panel
+  that shows the current thought and why.
 
 ## Files
 

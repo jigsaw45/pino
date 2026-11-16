@@ -9,6 +9,8 @@ export const CONFIG = {
   drift: 0.025,
   logSize: 12,
   promptHistory: 5,
+  messageHistory: 12,
+  replyQuickMs: 900,
 
   // Think speed, in seconds
   thinkCalm: 12,
@@ -189,6 +191,32 @@ export const NEWS_TEMPLATES = [
   {
     text: "it's quiet around the {place}",
     effects: { anxiety: -0.06, loneliness: 0.06 },
+  },
+];
+
+// How a spoken message nudges the emotions before the brain sees it. This is
+// deliberately simple and local; the message itself also goes into the prompt
+// so the model can react in its own words.
+export const MESSAGE_EFFECTS = [
+  {
+    match: /\b(hi|hello|hey|good morning|good evening)\b/i,
+    effects: { joy: 0.06, loneliness: -0.05 },
+  },
+  {
+    match: /\b(love|like you|cute|pretty|beautiful|nice|well done|thank)/i,
+    effects: { joy: 0.1, loneliness: -0.06 },
+  },
+  {
+    match: /\b(hate|stupid|ugly|dumb|shut up|go away|worst|annoying)\b/i,
+    effects: { anger: 0.12, anxiety: 0.06, joy: -0.06 },
+  },
+  {
+    match: /\b(scared|afraid|fear|storm|loud|thunder|worried|worry|danger)\b/i,
+    effects: { anxiety: 0.12, loneliness: 0.04 },
+  },
+  {
+    match: /\b(alone|lonely|nobody|ignored|bored|boring)\b/i,
+    effects: { loneliness: 0.1, boredom: 0.06 },
   },
 ];
 

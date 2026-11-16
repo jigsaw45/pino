@@ -3,6 +3,7 @@ import {
   CONFIG,
   EMOTIONS,
   LOCK_REASONS,
+  MESSAGE_EFFECTS,
   NEWS_TEMPLATES,
   PLACES,
   clamp01,
@@ -26,6 +27,9 @@ export function createState(now) {
     locks: [],
     newsletter: null,
     reading: null,
+    messages: [],
+    lastUserMessageAt: 0,
+    lastPinoMessageAt: 0,
     current: null,
     brief: "",
     nextLockAt: now + rand(CONFIG.lockEveryMin, CONFIG.lockEveryMax) * 1000,
@@ -133,6 +137,39 @@ export function applyReading(state, reading, now) {
     error: reading.error || null,
     at: now,
   };
+}
+
+export function pushMessage(state, message) {
+  state.messages = [...state.messages, message].slice(-CONFIG.messageHistory);
+  if (message.from === "you") state.lastUserMessageAt = message.at;
+  else state.lastPinoMessageAt = message.at;
+}
+
+// A message from the person watching. Attention soothes loneliness a little
+// no matter what was said; the keyword rules add a nudge on top.
+export function receiveMessage(state, text, now) {
+  const message = { from: "you", text: String(text).slice(0, 200), at: now };
+  pushMessage(state, message);
+  state.emotions.loneliness = clamp01(state.emotions.loneliness - 0.03);
+  for (const rule of MESSAGE_EFFECTS) {
+    if (!rule.match.test(message.text)) continue;
+    for (const [name, amount] of Object.entries(rule.effects)) {
+      if (!EMOTIONS.includes(name)) continue;
+      state.emotions[name] = clamp01(state.emotions[name] + amount);
+    }
+  }
+}
+
+export function pinoSay(state, text, now) {
+  const clean = String(text || "").trim();
+  if (!clean) return null;
+  const message = { from: "pino", text: clean.slice(0, 200), at: now };
+  pushMessage(state, message);
+  return message;
+}
+
+export function messageNeedsReply(state) {
+  return state.lastUserMessageAt > state.lastPinoMessageAt;
 }
 
 export function tickDrift(state, dt) {

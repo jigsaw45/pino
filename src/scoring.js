@@ -110,6 +110,7 @@ export function scoreDecision(state, decision, now) {
     action: decision.action,
     target: decision.target,
     feeling: decision.feeling,
+    thought: decision.thought || "",
     key,
     wasted,
     repeat: !wasted && priorCount > 0,
