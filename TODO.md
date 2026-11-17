@@ -12,7 +12,7 @@ what to build next. Order is roughly the order I would do it in.
 2. **Journal** — replaces per-thought output and gives the log a home.
 3. **Admin panel** — much easier once the journal and memory files exist.
 4. **Learning** — memory, distill, recall.
-5. **Creation + economy** — tools, ledger, shop.
+5. **Creation + economy** — tools, ledger, shop (done in M6).
 
 ---
 
@@ -230,7 +230,10 @@ For you, not for the creature. Same page, extra tab, no build step.
 
 ## 5. Creation + economy (how 3EYES did it)
 
-Next milestone after the memory work (M6).
+Done in M6. The ledger is fake: no payment credential, no real money. The
+enabling idea is kept: a finite tool catalog with preconditions and a budget,
+so the model chooses from `create`, `sell` and `buy` instead of inventing an
+economy.
 
 Reference: **Pino by 3EYES** (`pinos.world`), the project this one is based on.
 Public write-up: his X article *"Pino - An autonomous AI bird living in a small
@@ -254,25 +257,38 @@ His three machines, kept separate on purpose:
       `src/sim.js` on a 1 Hz tick, pushes snapshots to the browser over SSE,
       and persists world/journal/memory/config to `data/`. The browser is a
       renderer only; closing every tab does not pause anything.
-- [ ] **Tool catalog.** Replace the flat `ACTIONS` list with tools carrying
-      preconditions (cooldown, need, cost, location) and a hard budget. If it
-      is not in the catalog it cannot happen.
-- [ ] **Ledger.** `balance`, `income`, `expenses`, `savingsGoal` in state, with
-      a per-purchase cap. Fake money first: "saving for a train ticket" is
-      legible behavior even with no real currency behind it.
-- [ ] **`create` tool.** Programmatic art first (canvas, no GPU); store assets
-      in `data/created/` with a title, a price and a one-line "why I made it".
-- [ ] **`sell` tool.** List created items in an in-world market visitors can
-      buy from. Real money only later, through a print-on-demand API under a
-      human-owned merchant account: the creature picks design and price, the
-      shop handles payment, tax and fulfilment.
-- [ ] **`buy` tool.** Spend from the ledger on in-world things (coffee, a
-      ticket, a gift for a visitor). Costs have to bite: no reward at all when
-      it does not need the thing.
-- [ ] **Approval queue.** Anything irreversible (charge, publish, send) lands in
-      the admin panel for approval first. Loosen one tool at a time.
-- [ ] **Spending caps.** Per-purchase, per-day and lifetime. A hot key with a
-      cap is a budget; a hot key without one is a liability.
+- [x] **Tool catalog.** `create`, `sell` and `buy` are reserved entries in
+      `ACTIONS` with an `economy` family. `src/economy.js` checks cooldown,
+      energy, materials, balance and caps in `economyOffer()` before a tool is
+      offered in the brief; a tool that is not offered never runs. The flat
+      movement actions stay in `ACTIONS` because they have no preconditions.
+- [x] **Ledger.** `balance`, `income`, `expenses`, `spentToday`,
+      `lifetimeSpent` and `savingsGoal` live in state and persist in
+      `world.json`. Every spend goes through one `spendReason()` check, and
+      sales credit the balance. Fake money first: "saving for a train ticket"
+      is legible behavior even with no real currency behind it.
+- [x] **`create` tool.** Programmatic SVG art (no GPU, no canvas dependency)
+      generated from a stored seed, saved under `data/created/` and served only
+      through `/api/created/<id>.svg`. Each piece has a kind, a title, a price
+      and a one-line "why I made it", plus a supply cost and a four-minute
+      cooldown.
+- [x] **`sell` tool.** Selling queues an approval instead of listing directly.
+      Approval moves the piece into the in-world market, where a simulated
+      buyer arrives after 45–240 seconds, or a visitor can press Buy. A sale is
+      its own journal card with the buyer and the amount. Real money only later,
+      through a print-on-demand API under a human-owned merchant account.
+- [x] **`buy` tool.** Spends from the ledger on a berry, ribbon, stamp or
+      scarf. A good only rewards mood or energy when it answers a real need
+      (tired, lonely, bored, uneasy); buying it at the wrong moment still costs
+      money. This is the "costs have to bite" rule.
+- [x] **Approval queue.** Any listing waits in the Admin tab until a person
+      approves or rejects it, with a cap of two pending requests. Approval,
+      rejection and a visitor's Buy button are all explicit routes; a simulated
+      buyer can also close a listing on its own schedule, so the market lives
+      while no tab is open.
+- [x] **Spending caps.** Per-purchase `$2`, per-day `$6` and lifetime `$200`,
+      checked before every spend. A hot tool with a cap is a budget; a hot tool
+      without one is a liability.
 
 His loop detail worth keeping: *"VALIDATE comes after THINK, not inside the
 prompt, because asking a model not to repeat itself doesn't work whereas

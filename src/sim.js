@@ -38,6 +38,7 @@ import {
 } from "./memory.js";
 import {
   addSummary,
+  addSaleEntry,
   buildSummaryPrompt,
   makeWindow,
   recordEntry,
@@ -46,6 +47,17 @@ import {
 import { lookupTopic } from "./fetch-page.js";
 import { readJson, writeJson, writeJsonSync } from "./persist.js";
 import { applyTuning, resetTuning, tuningValues } from "./tuning.js";
+import {
+  applyApproval,
+  applyEconomyIntent,
+  creationArt,
+  economySnapshot,
+  hydrateEconomyState,
+  isEconomyAction,
+  saveCreationArt,
+  sellListing,
+  tickMarket,
+} from "./economy.js";
 
 const DAY_MS = 86400000;
 const TICK_MS = 1000;
@@ -103,6 +115,7 @@ function hydrateState(saved, now) {
     nextNewsAt: finite(saved.nextNewsAt, base.nextNewsAt),
     thinkDue: finite(saved.thinkDue, now),
     intervalSec: Math.max(1, finite(saved.intervalSec, base.intervalSec)),
+    ...hydrateEconomyState(saved, now),
   };
 }
 
@@ -204,6 +217,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         lastAt: state.journal.at(-1)?.at || 0,
       },
       memory: memoryStats(),
+      economy: economySnapshot(state),
       config: tuningValues(),
     };
   }
@@ -247,6 +261,29 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   }
 
   function commit(decision, at) {
+    // Economy tools check and mutate before scoring: an unavailable tool must
+    // never spend money, and a successful purchase can hand the scorer a
+    // conditional reward (a berry helps when tired, not when it is not).
+    let economyResult = null;
+    if (isEconomyAction(decision.action) && !decision.wasted) {
+      economyResult = applyEconomyIntent(state, decision, at);
+      if (!economyResult.ok) {
+        decision.wasted = true;
+        decision.blockedReason =
+          economyResult.reason || "that tool is not available";
+      } else if (economyResult.reward === false) {
+        decision.reward = false;
+      } else if (economyResult.effects) {
+        decision.effects = economyResult.effects;
+        decision.energyBonus = economyResult.energyBonus || 0;
+      }
+      if (economyResult.creation) {
+        saveCreationArt(economyResult.creation, economyResult.svg).catch((error) => {
+          log.warn?.("could not save creation art:", error?.message || error);
+        });
+      }
+    }
+
     const scored = scoreDecision(state, decision, at);
     state.emotions = scored.emotions;
     state.energy = scored.energy;
@@ -257,12 +294,19 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       feeling: decision.feeling,
       thought: decision.thought || "",
       wasted: decision.wasted,
+      blocked: decision.blockedReason || "",
       repeat: scored.entry.repeat,
       pattern: scored.entry.pattern,
       rawMoodDelta: scored.entry.rawMoodDelta,
       moodDelta: scored.entry.moodDelta,
       source: decision.source || "unknown",
       fallback: Boolean(decision.fallback),
+      needed:
+        economyResult && typeof economyResult.needed === "boolean"
+          ? economyResult.needed
+          : null,
+      product: economyResult?.good || "",
+      approval: economyResult?.approval?.title || "",
     };
     // A new question replaces the open one. A plain think leaves it in the HUD;
     // a reading is what actually follows up on it.
@@ -509,6 +553,20 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     sweepMemory();
   }
 
+  // A sale is its own journal card, saved immediately. A browser purchase and
+  // a simulated buyer both come through here, so the two paths cannot drift.
+  function recordSale(sale) {
+    if (!sale?.ok) return false;
+    addSaleEntry(state, sale);
+    journalDirty = true;
+    markDirty();
+    saveJournal();
+    saveWorld();
+    notify("journal");
+    notify("state");
+    return true;
+  }
+
   async function flushJournal({ force = false } = {}) {
     if (!ready || flushing) return false;
     const at = Date.now();
@@ -563,6 +621,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       tickLocks(state, at);
       tickNewsletter(state, at);
       tickWonder(state, at);
+      const sale = tickMarket(state, at);
+      if (sale) recordSale(sale);
       maybeSweep(at);
       if (at >= state.thinkDue && !thinking) think();
       if (at >= journal.nextAt) flushJournal();
@@ -745,6 +805,39 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     return hits;
   }
 
+  function decideApproval(id, decision) {
+    const result = applyApproval(
+      state,
+      String(id || "").trim().toLowerCase(),
+      String(decision || "").trim().toLowerCase(),
+      Date.now(),
+    );
+    if (result.ok) {
+      markDirty();
+      saveWorld();
+      notify("state");
+    }
+    return result;
+  }
+
+  function buyFromMarket(id) {
+    const sale = sellListing(state, String(id || "").trim().toLowerCase(), {
+      buyer: "a visitor",
+      at: Date.now(),
+    });
+    if (!sale.ok) return sale;
+    recordSale(sale);
+    return sale;
+  }
+
+  async function artFor(id) {
+    const creation = state.creations.find(
+      (entry) => entry.id === String(id || "").trim().toLowerCase(),
+    );
+    if (!creation) return null;
+    return creationArt(creation);
+  }
+
   return {
     init,
     start,
@@ -763,6 +856,9 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     resetTuning: resetTuningValues,
     setBrainMode,
     ask,
+    decideApproval,
+    buyFromMarket,
+    artFor,
     saveNowSync,
     get state() {
       return state;

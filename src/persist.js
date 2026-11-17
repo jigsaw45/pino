@@ -48,3 +48,22 @@ export function readJsonSync(name, fallback = null) {
     return fallback;
   }
 }
+
+// Small text assets (currently the generated SVGs) use the same atomic write
+// as JSON. They live under data/ too, so the static handler still refuses
+// them; the API route is the only way out.
+export async function writeText(name, text) {
+  const file = dataPath(name);
+  const tmp = `${file}.tmp`;
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(tmp, String(text));
+  await rename(tmp, file);
+}
+
+export async function readText(name, fallback = null) {
+  try {
+    return await readFile(dataPath(name), "utf8");
+  } catch {
+    return fallback;
+  }
+}

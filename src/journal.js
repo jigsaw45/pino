@@ -15,6 +15,9 @@ const ACTION_PHRASES = {
   stretch: "stretching",
   call_out: "calling out",
   look_up: "reading about something",
+  create: "making something",
+  sell: "getting something ready to sell",
+  buy: "buying something small",
 };
 
 function phrase(action) {
@@ -131,6 +134,50 @@ export function addSummary(state, summary) {
   return entry;
 }
 
+// A sale is an event, not a thought, so it gets its own journal card instead
+// of waiting for the next fifteen-minute window to mention it. The fake ledger
+// is shown in the text because "I sold something" is more legible with a
+// number attached.
+export function addSaleEntry(state, sale, at = sale.at) {
+  const mood = moodOf(state.emotions);
+  const strongest =
+    Object.entries(state.emotions).sort((a, b) => b[1] - a[1])[0]?.[0] ||
+    "calm";
+  const balance = `${CONFIG.economy.currency}${Number(
+    state.ledger?.balance || 0,
+  ).toFixed(2)}`;
+  const entry = {
+    at,
+    from: at,
+    to: at,
+    count: 1,
+    text: `${sale.text}. That leaves ${balance} in the ledger.`,
+    source: "market",
+    kind: "sale",
+    stats: {
+      count: 1,
+      top: [{ action: `sold ${sale.kind}`, count: 1 }],
+      wasted: 0,
+      repeats: 0,
+      moodStart: mood,
+      moodEnd: mood,
+      avgMood: mood,
+      avgEnergy: state.energy,
+      strongest,
+      minutes: 0,
+    },
+    points: [mood],
+    sale: {
+      title: sale.title,
+      amount: sale.price,
+      buyer: sale.buyer,
+      creationId: sale.creationId,
+    },
+  };
+  state.journal = [...state.journal, entry].slice(-CONFIG.journal.maxEntries);
+  return entry;
+}
+
 // Used when the real brain is off or the summary call fails, so the Journal
 // still fills instead of going silent.
 export function templateSummary(state, span) {
@@ -160,6 +207,9 @@ export function templateSummary(state, span) {
 
   if (state.newsletter?.text) {
     sentences.push(`The news said ${state.newsletter.text}.`);
+  }
+  if (state.marketEvent?.text) {
+    sentences.push(`At the market, ${state.marketEvent.text}.`);
   }
   if (span.wonder) {
     const question = span.wonder.replace(/[?.!]+$/, "");

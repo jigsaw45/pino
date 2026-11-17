@@ -24,6 +24,7 @@ let shownAction = null;
 let source = null;
 let pendingTuning = {};
 let tuningTimer = 0;
+let lastEconomyKey = "";
 
 // A render-only copy of the server snapshot. Nothing here is authoritative.
 const state = {
@@ -41,6 +42,7 @@ const state = {
   intervalSec: 8,
   thinkDue: 0,
   config: { ...DEFAULT_TUNING },
+  economy: null,
   mode: "connecting",
   lastError: "",
 };
@@ -62,6 +64,11 @@ function signed(value) {
 function clip(text, limit) {
   const clean = String(text || "").trim();
   return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
+}
+
+function money(value) {
+  const currency = state.economy?.currency || "$";
+  return `${currency}${Number(value || 0).toFixed(2)}`;
 }
 
 function strongestEmotion() {
@@ -151,6 +158,30 @@ function setTab(name) {
 }
 
 function onControl(event) {
+  const buyButton = event.target?.closest?.("[data-buy]");
+  if (buyButton) {
+    buyButton.disabled = true;
+    postJson("/api/market/buy", { id: buyButton.dataset.buy })
+      .catch((error) => {
+        buyButton.disabled = false;
+        console.warn(error);
+      });
+    return;
+  }
+
+  const approvalButton = event.target?.closest?.("[data-approval]");
+  if (approvalButton) {
+    approvalButton.disabled = true;
+    postJson("/api/admin/approval", {
+      id: approvalButton.dataset.approval,
+      decision: approvalButton.dataset.decision,
+    }).catch((error) => {
+      approvalButton.disabled = false;
+      console.warn(error);
+    });
+    return;
+  }
+
   const act = event.target?.closest?.("[data-act]")?.dataset.act;
   if (!act) return;
   if (act === "think") {
@@ -354,6 +385,152 @@ function renderNow(now) {
   if (parts.brief && tab === "admin") {
     parts.brief.innerHTML = `<pre>${esc(state.brief || "…")}</pre>`;
   }
+  renderEconomy();
+}
+
+/* -------------------------------------------------------------- economy -- */
+
+function economyKey(economy) {
+  if (!economy) return "";
+  // nextMarketAt changes on the server's clock, not because anything visible
+  // changed, so it stays out of the repaint key.
+  const { nextMarketAt: _next, ...rest } = economy;
+  return JSON.stringify(rest);
+}
+
+function renderEconomy() {
+  if (!parts.market) return;
+  const economy = state.economy;
+  const key = economyKey(economy);
+  if (key === lastEconomyKey) return;
+  lastEconomyKey = key;
+
+  if (!economy) {
+    parts.market.innerHTML =
+      "<p class='quiet'>The market is waking up.</p>";
+    if (parts.approvals) {
+      parts.approvals.innerHTML = "<p class='quiet'>Nothing waiting.</p>";
+    }
+    if (parts.ledger) parts.ledger.innerHTML = "<p class='quiet'>No ledger yet.</p>";
+    return;
+  }
+  renderMarket(economy);
+  renderApprovals(economy);
+  renderLedger(economy);
+}
+
+function marketItem(creation) {
+  return `<div class="market-item">
+    <img class="thumb" src="${esc(creation.svgUrl)}" alt="" loading="lazy" />
+    <div class="mi-body">
+      <b>${esc(creation.title)}</b>
+      <span class="chip">${esc(creation.kind)}</span>
+      <p class="sub">${esc(creation.why || "made in the yard")}</p>
+    </div>
+    <div class="mi-buy">
+      <b>${money(creation.price)}</b>
+      <button class="btn primary" type="button" data-buy="${esc(creation.id)}">Buy</button>
+    </div>
+  </div>`;
+}
+
+function renderMarket(economy) {
+  const ledger = economy.ledger || {};
+  const caps = economy.caps || {};
+  const market = economy.market || [];
+  const creations = economy.creations || [];
+  const drafts = creations.filter((item) => item.status === "draft").length;
+  const listed = market.length;
+  const sold = creations.filter((item) => item.status === "sold").length;
+  const pending = economy.pending || 0;
+  const goal = Math.max(1, Number(ledger.savingsGoal) || 1);
+  const percent = Math.max(
+    0,
+    Math.min(100, (Number(ledger.balance || 0) / goal) * 100),
+  );
+  const latest = economy.marketEvent;
+
+  parts.market.innerHTML = `
+    <div class="soft-card">
+      <div class="wallet">
+        <b>${money(ledger.balance)}</b>
+        <span>${money(ledger.savingsGoal)} goal</span>
+      </div>
+      <div class="progress"><span style="width:${percent.toFixed(1)}%"></span></div>
+      <p class="sub">earned ${money(ledger.income)} · spent ${money(
+        ledger.expenses,
+      )} · today ${money(ledger.spentToday)}/${money(caps.maxDaily)}</p>
+      <p class="sub">${drafts} draft${drafts === 1 ? "" : "s"} · ${pending} waiting · ${listed} for sale · ${sold} sold</p>
+    </div>
+    ${latest?.text ? `<p class="market-note">${esc(latest.text)}</p>` : ""}
+    ${
+      market.length
+        ? market.map(marketItem).join("")
+        : "<p class='quiet' style='margin-top:8px'>Nothing is listed right now.</p>"
+    }
+  `;
+}
+
+function renderApprovals(economy) {
+  if (!parts.approvals) return;
+  const pending = (economy.approvals || []).filter(
+    (approval) => approval.status === "pending",
+  );
+  parts.approvals.innerHTML = pending.length
+    ? pending
+        .map(
+          (approval) => `<div class="approval">
+            <div>
+              <b>${esc(approval.title)}</b>
+              <p class="sub">list for ${money(approval.price)}</p>
+            </div>
+            <div class="row">
+              <button class="btn primary" type="button" data-approval="${esc(
+                approval.id,
+              )}" data-decision="approve">Approve</button>
+              <button class="btn ghost" type="button" data-approval="${esc(
+                approval.id,
+              )}" data-decision="reject">Reject</button>
+            </div>
+          </div>`,
+        )
+        .join("")
+    : "<p class='quiet'>Nothing waiting. New listings stop here before they reach the market.</p>";
+}
+
+function renderLedger(economy) {
+  if (!parts.ledger) return;
+  const ledger = economy.ledger || {};
+  const caps = economy.caps || {};
+  const sold = (economy.creations || [])
+    .filter((item) => item.status === "sold")
+    .sort((a, b) => b.soldAt - a.soldAt)
+    .slice(0, 4);
+  parts.ledger.innerHTML = `<div class="soft-card">
+    <div class="ledger-grid">
+      <div class="stat"><b>${money(ledger.balance)}</b><span>balance</span></div>
+      <div class="stat"><b>${money(ledger.income)}</b><span>earned</span></div>
+      <div class="stat"><b>${money(ledger.expenses)}</b><span>spent</span></div>
+      <div class="stat"><b>${money(ledger.spentToday)}</b><span>today / ${money(
+        caps.maxDaily,
+      )}</span></div>
+    </div>
+    <p class="sub">per purchase ${money(caps.maxPurchase)} · lifetime ${money(
+      ledger.lifetimeSpent,
+    )} / ${money(caps.maxLifetime)} · goal ${money(ledger.savingsGoal)}</p>
+    ${
+      sold.length
+        ? `<ul class="list">${sold
+            .map(
+              (item) =>
+                `<li>${esc(item.title)} <em>${esc(
+                  item.buyer || "a buyer",
+                )}</em><span class="delta up">${money(item.price)}</span></li>`,
+            )
+            .join("")}</ul>`
+        : ""
+    }
+  </div>`;
 }
 
 function sparkline(values) {
@@ -395,6 +572,30 @@ function dayLabel(at) {
 }
 
 function entryCard(entry) {
+  const time = new Date(entry.at).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  if (entry.kind === "sale") {
+    const sale = entry.sale || {};
+    return `<article class="entry">
+      <div class="entry-head">
+        <time>${esc(time)}</time>
+        <span class="chip joy">sold</span>
+      </div>
+      ${
+        sale.creationId
+          ? `<img class="thumb" src="/api/created/${esc(
+              sale.creationId,
+            )}.svg" alt="" loading="lazy" />`
+          : ""
+      }
+      <p style="margin-top:8px">${esc(entry.text)}</p>
+      <p class="stats">${esc(sale.buyer || "a buyer")} · ${money(
+        sale.amount,
+      )}</p>
+    </article>`;
+  }
   const stats = entry.stats || {};
   const top = (stats.top || [])
     .slice(0, 2)
@@ -403,10 +604,6 @@ function entryCard(entry) {
   const from = Number(stats.moodStart || 0);
   const to = Number(stats.moodEnd || 0);
   const arrow = to - from > 0.01 ? "↑" : to - from < -0.01 ? "↓" : "→";
-  const time = new Date(entry.at).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
   return `<article class="entry">
     <div class="entry-head">
       <time>${esc(time)}</time>
@@ -593,6 +790,7 @@ function applyConfig(config) {
 
 function renderAdmin() {
   parts.brief.innerHTML = `<pre>${esc(state.brief || "…")}</pre>`;
+  renderEconomy();
 }
 
 /* --------------------------------------------------------------- stream -- */
@@ -614,6 +812,7 @@ function applySnapshot(snapshot) {
   state.thinkDue = Number(snapshot.thinkDue) || 0;
   state.mode = snapshot.mode || "fake";
   state.lastError = snapshot.lastError || "";
+  state.economy = snapshot.economy || state.economy;
   if (snapshot.memory) {
     // The snapshot carries counts; the fact list arrives from /api/memory.
     memoryMeta = { ...memoryMeta, ...snapshot.memory };

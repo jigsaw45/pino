@@ -25,6 +25,7 @@ Runtime files are created on first run under `data/` (gitignored):
   locks, wonder, the current action.
 - `journal.json` — finished summaries plus the raw window not yet summarized.
 - `memory.json` — every fact, plus the decay sweep time and forgotten count.
+- `created/` — generated SVG art, one file per piece.
 - `config.json` — slider overrides.
 
 World state is written when it changes, at most every 30 seconds, and once on
@@ -68,6 +69,12 @@ buffer, never a finished summary or a fact.
   has a 90-second cooldown, so a lookup is a decision rather than a habit. The
   distiller can name one follow-up page; a thread stops at three pages and never
   revisits.
+- **Creation and a fake economy.** The creature can `create` a small SVG piece,
+  `sell` it (which queues an approval in the Admin tab) and `buy` a berry,
+  ribbon, stamp or scarf. A ledger with per-purchase, per-day and lifetime caps
+  backs every spend. Prices are simulated: there is no payment credential in
+  the server. A listed piece can be bought by a visitor in the Now tab or by a
+  simulated buyer, and a sale becomes its own journal card.
 - Swappable 3D bodies: `?body=humanoid` (default) or `?body=blob`.
 - A **Talk** box for sending messages to the creature, and a one-line "right
   now" status instead of one thought per decision.
@@ -86,9 +93,13 @@ The viewer uses these; they are also the debug surface (there is no
 - `POST /api/memory/ask` `{q}` — recall and reinforce matching facts.
 - `GET /api/memory/recall?q=…&limit=3`.
 - `POST /api/world/lookup` `{topic}` — read a page now.
+- `GET /api/created/<id>.svg` — the generated art for one creation.
+- `POST /api/market/buy` `{id}` — a visitor buys one listed piece (fake money).
+- `POST /api/admin/approval` `{id, decision}` — `approve` or `reject` a listing.
 - `GET|POST /api/config` — read or patch the live sliders.
 - `POST /api/admin/action` `{action}` — `think`, `flush-journal`, `news`,
-  `lock`, `age-memory`, `clear-journal`, `reset-tuning`, `act`.
+  `lock`, `age-memory`, `clear-journal`, `reset-tuning`, `act`. `act` takes
+  `{act, target}`, so `create` / `sell` / `buy` can be forced for testing.
 - `POST /api/admin/brain` `{mode}`.
 
 ## Files
@@ -101,6 +112,8 @@ The viewer uses these; they are also the debug surface (there is no
   template fallback.
 - `src/memory.js` — fact store, dedupe, topic matching, recall, decay and caps.
 - `src/memory-seed.js` — the hand-written starting facts about the yard.
+- `src/economy.js` — ledger, goods, creations, approvals, fake market and SVG
+  art.
 - `src/sim.js` — the server-owned loop: tick, think, read, learn, journal,
   decay, autosave, snapshot.
 - `src/persist.js` — atomic JSON files under `data/`.

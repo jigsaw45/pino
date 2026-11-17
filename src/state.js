@@ -38,6 +38,23 @@ export function createState(now) {
     lastPinoMessageAt: 0,
     current: null,
     brief: "",
+    // Creation and economy. The ledger is a fake budget: balance, income,
+    // expenses and the three spending caps. Creations are drafts until a
+    // person approves the listing, and the market is server-owned.
+    ledger: {
+      balance: CONFIG.economy.startingBalance,
+      income: 0,
+      expenses: 0,
+      spentToday: 0,
+      day: "",
+      lifetimeSpent: 0,
+      savingsGoal: CONFIG.economy.savingsGoal,
+    },
+    creations: [],
+    approvals: [],
+    marketEvent: null,
+    nextMarketAt: 0,
+    lastCreateAt: 0,
     // Journal and memory are filled in later; the shape lives here so every
     // module can assume the fields exist.
     journal: [],

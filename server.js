@@ -279,6 +279,52 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    // Generated art is stored under data/created/. It is the one thing under
+    // data/ that is served, and only by id through this route.
+    const artMatch = url.pathname.match(/^\/api\/created\/([^/]+)\.svg$/);
+    if (artMatch) {
+      if (req.method !== "GET") {
+        sendJson(res, 405, { ok: false, error: "use GET" });
+        return;
+      }
+      const svg = await sim.artFor(decodeURIComponent(artMatch[1]));
+      if (!svg) {
+        sendJson(res, 404, { ok: false, error: "no such creation" });
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": "image/svg+xml; charset=utf-8",
+        "Content-Length": Buffer.byteLength(svg),
+        "Cache-Control": "public, max-age=3600",
+      });
+      res.end(svg);
+      return;
+    }
+
+    // A visitor buying from the market. This is still fake money: it credits
+    // the creature's ledger and marks the piece sold, nothing else.
+    if (url.pathname === "/api/market/buy") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
+        return;
+      }
+      const body = await readBody(req);
+      const result = sim.buyFromMarket(String(body?.id || ""));
+      sendJson(res, result.ok ? 200 : 400, result);
+      return;
+    }
+
+    if (url.pathname === "/api/admin/approval") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
+        return;
+      }
+      const body = await readBody(req);
+      const result = sim.decideApproval(body?.id, body?.decision);
+      sendJson(res, result.ok ? 200 : 400, result);
+      return;
+    }
+
     if (url.pathname === "/api/config") {
       if (req.method === "GET") {
         sendJson(res, 200, { ok: true, config: sim.snapshot().config });

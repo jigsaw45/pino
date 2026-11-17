@@ -102,6 +102,80 @@ export const CONFIG = {
     // so an hourly sweep is only about how often the numbers are rewritten.
     sweepEveryMin: 60,
   },
+
+  // A fake ledger and a finite tool catalog. The model can only pick from
+  // `create`, `sell` and `buy` when their preconditions pass, and every spend
+  // is checked against a per-purchase, per-day and lifetime cap. Money is
+  // simulated: nothing here touches a real account.
+  economy: {
+    currency: "$",
+    startingBalance: 6,
+    savingsGoal: 20,
+    // Materials for one piece. Kept small so a few sales fund the next one.
+    supplyCost: 0.25,
+    // Creation is mainly gated by cooldown, materials and approval. This
+    // floor can be raised once the energy economy is less punishing; 0 disables
+    // it. A tool still costs energy in ACTIONS.create.
+    createEnergyMin: 0,
+    createCooldownMs: 4 * 60 * 1000,
+    maxCreations: 24,
+    maxPendingApprovals: 2,
+    // A hot tool with no cap is a liability. These are deliberate.
+    maxPurchase: 2,
+    maxDaily: 6,
+    maxLifetime: 200,
+    prices: {
+      postcard: [2.5, 3.5],
+      study: [3.5, 5],
+      pattern: [2, 3],
+    },
+    // A simulated buyer turns up a little while after something is listed.
+    buyer: {
+      firstMs: 45 * 1000,
+      minMs: 90 * 1000,
+      maxMs: 240 * 1000,
+    },
+    buyerNames: [
+      "a visitor",
+      "someone by the fence",
+      "a passing stranger",
+      "a quiet collector",
+      "someone who was just looking",
+    ],
+    // A good only earns a reward when it answers a real need. Buying one at
+    // the wrong moment still costs money.
+    goods: {
+      berry: {
+        label: "berry",
+        price: 0.35,
+        energyBonus: 0.12,
+        effects: { joy: 0.03 },
+        need: { energyBelow: 0.5 },
+        reason: "you are tired",
+      },
+      ribbon: {
+        label: "ribbon",
+        price: 0.6,
+        effects: { loneliness: -0.12, joy: 0.03 },
+        need: { emotion: "loneliness", above: 0.45 },
+        reason: "you feel lonely",
+      },
+      stamp: {
+        label: "stamp",
+        price: 0.25,
+        effects: { boredom: -0.08 },
+        need: { emotion: "boredom", above: 0.55 },
+        reason: "you are bored",
+      },
+      scarf: {
+        label: "scarf",
+        price: 1.1,
+        effects: { anxiety: -0.1, joy: 0.02 },
+        need: { emotion: "anxiety", above: 0.45 },
+        reason: "you feel uneasy",
+      },
+    },
+  },
 };
 
 // The creature is deliberately data-driven. Change `body` to swap the 3D
@@ -212,6 +286,36 @@ export const ACTIONS = {
     effects: { boredom: -0.03 },
     urge: {},
   },
+  // Economy tools. They are reserved in the same sense as look_up: never in
+  // the random lock pool. `economy` marks the precondition family checked in
+  // src/economy.js before the tool is offered or allowed to run.
+  create: {
+    reserved: true,
+    economy: "create",
+    targets: ["postcard", "study", "pattern"],
+    travel: false,
+    energy: -0.05,
+    effects: { joy: 0.05, boredom: -0.06 },
+    urge: { boredom: 1.5, joy: 0.8 },
+  },
+  sell: {
+    reserved: true,
+    economy: "sell",
+    targets: ["newest"],
+    travel: false,
+    energy: -0.01,
+    effects: { joy: 0.02, anxiety: -0.02 },
+    urge: { anxiety: 0.4 },
+  },
+  buy: {
+    reserved: true,
+    economy: "buy",
+    targets: ["berry", "ribbon", "stamp", "scarf"],
+    travel: false,
+    energy: 0,
+    effects: {},
+    urge: { tired: 0.8, boredom: 0.5, loneliness: 0.4, anxiety: 0.4 },
+  },
 };
 
 export const LOCK_REASONS = {
@@ -282,6 +386,10 @@ export function lookupActions() {
   return Object.keys(ACTIONS).filter((name) => ACTIONS[name].lookup);
 }
 
+export function economyActions() {
+  return Object.keys(ACTIONS).filter((name) => ACTIONS[name].economy);
+}
+
 export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -329,6 +437,37 @@ export function validateConfig() {
     if (ACTIONS[name].reserved !== true) {
       problems.push(`lookup action ${name} should be reserved`);
     }
+  }
+  for (const name of economyActions()) {
+    const spec = ACTIONS[name];
+    if (spec.reserved !== true) {
+      problems.push(`economy action ${name} should be reserved`);
+    }
+    if (!Array.isArray(spec.targets) || spec.targets.length === 0) {
+      problems.push(`${name} has no targets`);
+    }
+    if (typeof spec.energy !== "number" || !Number.isFinite(spec.energy)) {
+      problems.push(`${name} has a bad energy cost`);
+    }
+    for (const [emotion, amount] of Object.entries(spec.effects || {})) {
+      if (!EMOTIONS.includes(emotion)) {
+        problems.push(`${name} affects unknown emotion ${emotion}`);
+      }
+      if (typeof amount !== "number" || !Number.isFinite(amount)) {
+        problems.push(`${name} has a bad effect on ${emotion}`);
+      }
+    }
+  }
+  for (const name of Object.keys(CONFIG.economy.goods)) {
+    if (!ACTIONS.buy.targets.includes(name)) {
+      problems.push(`good ${name} is not a buy target`);
+    }
+    if (!(CONFIG.economy.goods[name].price <= CONFIG.economy.maxPurchase)) {
+      problems.push(`good ${name} costs more than the per-purchase cap`);
+    }
+  }
+  if (!(CONFIG.economy.supplyCost <= CONFIG.economy.maxPurchase)) {
+    problems.push("supplyCost is above the per-purchase cap");
   }
   const weightSum = Object.values(MOOD_WEIGHTS).reduce((sum, value) => sum + value, 0);
   if (Math.abs(weightSum - 1) > 1e-6) {

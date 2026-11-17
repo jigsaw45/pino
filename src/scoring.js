@@ -81,22 +81,31 @@ export function scoreDecision(state, decision, now) {
   const keys = [...state.log.map((entry) => entry.key), key];
   const pattern = isAbab(keys);
   const wasted = decision.wasted === true;
+  // A tool can succeed and still earn nothing. Buying a ribbon when it is not
+  // lonely spends the money without moving the mood; it is not a wasted turn,
+  // so it does not take the locked-action penalty either.
+  const reward = decision.reward !== false;
 
   let rawMoodDelta = wasted
     ? -CONFIG.wastedPenalty
-    : priorCount === 0
-      ? CONFIG.boost
-      : -CONFIG.repeatMultiplier * CONFIG.boost * priorCount;
-  if (!wasted && pattern) rawMoodDelta -= CONFIG.ababExtra;
+    : !reward
+      ? 0
+      : priorCount === 0
+        ? CONFIG.boost
+        : -CONFIG.repeatMultiplier * CONFIG.boost * priorCount;
+  if (!wasted && reward && pattern) rawMoodDelta -= CONFIG.ababExtra;
 
   // Energy follows the same reward signal (repeats hurt 7x), plus the
-  // action's own running cost.
+  // action's own running cost and any conditional bonus from the economy.
   let energyDelta = clamp(rawMoodDelta, -CONFIG.energyCap, CONFIG.energyCap);
-  if (!wasted) energyDelta += spec.energy;
+  if (!wasted) {
+    energyDelta += spec.energy + (reward ? decision.energyBonus || 0 : 0);
+  }
 
   let emotions = { ...state.emotions };
-  if (!wasted) {
-    for (const [name, amount] of Object.entries(spec.effects || {})) {
+  const effects = decision.effects || spec.effects || {};
+  if (!wasted && reward) {
+    for (const [name, amount] of Object.entries(effects)) {
       if (!EMOTIONS.includes(name)) continue;
       emotions[name] = clamp01(emotions[name] + amount);
     }

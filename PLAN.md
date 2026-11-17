@@ -24,6 +24,7 @@ The framework is complete and runnable. The page works with or without Ollama.
 | Server-owned loop | `src/sim.js` | Done, 1 Hz tick + async thought |
 | Durable files | `src/persist.js` | Done, atomic JSON under `data/` |
 | Page fetching | `src/fetch-page.js` | Done, allowlist + redirect checks |
+| Creation, ledger, market | `src/economy.js` | Done, fake money + SVG art |
 | Live tuning | `src/tuning.js` | Done, shared with the viewer |
 | 3D world + swappable bodies | `src/world.js` | Done (`humanoid`, `blob`) |
 | Viewer (HUD, SSE, controls) | `src/viewer.js` | Done, render-only |
@@ -130,6 +131,48 @@ at most four memories, one word pair at most two, and a new fact must beat the
 weakest fact in that subject to replace it. When the store hits its overall cap,
 the lowest confidence × recency × use fact is evicted, and seeds are only
 evicted when nothing else is left.
+
+### Creation and economy
+
+Money is fake on purpose. There is no payment credential anywhere in the
+server, and the first version of the economy is meant to make "saving for a
+train ticket" legible, not to earn real currency.
+
+`create`, `sell` and `buy` are in the same `ACTIONS` catalog as walking and
+resting, but each carries an `economy` family that `src/economy.js` checks
+before the tool is offered. `economyOffer(state, now)` answers one question per
+tool: can this run now, and if not, why? A create needs a finished cooldown, a
+little energy, room for another piece and `$0.25` of materials. A sell needs a
+draft and fewer than two pending approvals. A buy needs an affordable good.
+Only the tools that pass appear in the brief, so the model cannot pick a tool
+that is not there. A tool that passes the brief but still fails at commit time
+is marked a wasted turn and never spends anything.
+
+The ledger (`balance`, `income`, `expenses`, `spentToday`, `lifetimeSpent`,
+`savingsGoal`) lives in state and persists in `world.json`. Every spend goes
+through `spendReason()`, which enforces the per-purchase (`$2`), per-day (`$6`)
+and lifetime (`$200`) caps and the balance. Sales credit the balance, and a
+simulated buyer arrives 45–240 seconds after a listing, so a piece can sell
+with no tab open.
+
+Creating makes a deterministic SVG from a stored seed (a postcard, a study or a
+pattern, each with a small palette). The file is written to `data/created/` and
+is the only thing under `data/` served: `GET /api/created/<id>.svg` checks the
+id against the creation list, so a path cannot escape. Losing the file is not
+fatal, because the seed regenerates it.
+
+Selling does not list directly. It creates an approval request, visible in the
+Admin tab, and a person approves or rejects it. Approval puts the piece in the
+market and schedules the buyer; rejection returns it to draft. That is the
+"anything irreversible lands in the admin panel" rule from the 3EYES write-up,
+applied to the first irreversible-ish action this creature has. A sale becomes
+its own journal card with the title, buyer and amount, instead of waiting for
+the next 15-minute summary to mention it.
+
+Buying a good only rewards mood or energy when it answers a real need: a berry
+when energy is low, a ribbon when lonely, a stamp when bored, a scarf when
+anxious. Buying at the wrong moment still deducts the money and earns nothing,
+so purchases have a cost even when they are not useful.
 
 ### Bodies
 
@@ -241,6 +284,18 @@ probe from the page any more, so the browser console stays clean.
 - `GET /api/memory/recall?q=tree&limit=3` returns matching facts with the same
   matcher the browser uses, and `/api/lookup?url=https://example.com` is
   refused by the allowlist.
+- **M6.** A forced `create` spent `$0.25`, wrote a draft with a seeded SVG, and
+  the second create was refused by the cooldown without spending anything. A
+  forced `sell` created a pending approval instead of listing, the Admin tab
+  showed Approve/Reject, and approving put the piece in the market. A visitor
+  Buy credited the ledger (`$3.19` for "The long way home"), emptied the
+  market, and wrote a sale journal card with its thumbnail. Buying a berry at
+  energy `0.1` rewarded mood; buying one at `0.95` spent the money and earned
+  nothing. The per-purchase, daily and lifetime caps refused spends at their
+  limits, a restart restored the ledger, sold creation and sale card, and the
+  page rendered the market, ledger and approvals with no console errors.
+  `/api/created/<id>.svg` served `image/svg+xml`, and a traversing id returned
+  404.
 - **M2.5.** With every browser tab closed, the server kept ticking: the action
   and mood moved and the journal buffer grew across an 8-second sample. The
   public API answered `/api/state`, `/api/journal`, `/api/memory`,
@@ -263,8 +318,9 @@ probe from the page any more, so the browser console stays clean.
 The feature backlog moved to `TODO.md`: the light/bubbly UI, journal summaries,
 learning through lookups, the admin panel and creation + economy. Done so far:
 the UI, the journal, the admin sliders, memory M1–M5 (seeded facts, recall,
-distill-on-read, curiosity threads, decay/forgetting, recall endpoint), and the
-server-owned loop (M2.5). The structural items below are still true.
+distill-on-read, curiosity threads, decay/forgetting, recall endpoint), the
+server-owned loop (M2.5) and creation + economy (M6). The structural items
+below are still true.
 
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.
@@ -274,8 +330,11 @@ server-owned loop (M2.5). The structural items below are still true.
    pick one that fits the 4–12s budget. Measure before committing.
 4. **Search provider.** Wikipedia summaries are a placeholder; add Brave or
    similar to `fetch-page.js` when ready.
-5. **Creation + economy (M6).** Fake ledger first, then `create` / `sell` /
-   `buy` tools with caps and an approval queue; see `TODO.md` section 5.
+5. **Creation + economy (M6).** Done: `create` / `sell` / `buy` behind
+   `economyOffer()`, a fake ledger with three caps, an approval queue, SVG art
+   and a simulated market. Next is loosening one tool at a time toward real
+   money, which still runs through a human-owned merchant account; see
+   `TODO.md` section 5.
 6. **Voice (optional).** STT in, TTS out.
 7. **Pi deployment.** Serve `server.js` at boot, optionally vendor Three.js,
    and test heat/RAM.

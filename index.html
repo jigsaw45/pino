@@ -471,6 +471,81 @@
       }
       .reading { font-size: 13px; line-height: 1.5; }
 
+      /* ---- market / ledger ---- */
+      .wallet {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .wallet b { font-size: 26px; letter-spacing: -0.01em; }
+      .wallet span { font-size: 12px; color: var(--muted); font-weight: 800; }
+      .progress {
+        height: 8px;
+        border-radius: 999px;
+        background: var(--soft-2);
+        overflow: hidden;
+        margin-top: 10px;
+      }
+      .progress span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--mood), var(--energy));
+        transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      .market-item {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        background: var(--soft);
+        border-radius: var(--radius-sm);
+        padding: 10px;
+        margin-top: 8px;
+      }
+      .thumb {
+        width: 64px;
+        height: 48px;
+        flex: none;
+        border-radius: 10px;
+        object-fit: cover;
+        background: var(--soft-2);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .mi-body { min-width: 0; flex: 1; }
+      .mi-body b { display: block; font-size: 13px; line-height: 1.25; }
+      .mi-body .sub { margin-top: 2px; }
+      .mi-buy {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        align-items: flex-end;
+        text-align: right;
+      }
+      .mi-buy b { font-size: 14px; }
+      .mi-buy .btn { padding: 6px 12px; font-size: 12px; }
+      .approval {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--soft);
+        border-radius: var(--radius-sm);
+        padding: 10px 12px;
+      }
+      .approval + .approval { margin-top: 8px; }
+      .approval b { font-size: 13px; }
+      .approval .row { margin-top: 6px; }
+      .ledger-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .ledger-grid .stat { text-align: left; }
+      .ledger-grid .stat b { font-size: 15px; }
+      .market-note { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+
       @media (max-width: 900px) {
         #app {
           grid-template-columns: 1fr;
@@ -535,6 +610,8 @@
             <div data-part="recent"></div>
             <h3>World</h3>
             <div data-part="world"></div>
+            <h3>Market</h3>
+            <div data-part="market"></div>
           </section>
 
           <section class="panel" data-panel="journal" hidden>
@@ -573,6 +650,10 @@
               <button class="btn" type="button" data-act="lookup">Look up</button>
               <button class="btn ghost" type="button" data-act="age-memory">Age memory 2 weeks</button>
             </div>
+            <h3>Approvals</h3>
+            <div data-part="approvals"></div>
+            <h3>Ledger</h3>
+            <div data-part="ledger"></div>
             <h3>Brief</h3>
             <div data-part="brief"></div>
           </section>
