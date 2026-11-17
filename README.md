@@ -31,12 +31,18 @@ when the server is not running.
   summary every 15 minutes (written by the model, or from a template when the
   model is off), with stats and a mood sparkline. Stored in `localStorage` for
   now.
-- **Memory** as its own store: facts with a topic, source and confidence, kept
-  in `data/memory.json` and mirrored to `localStorage`. It starts with a dozen
-  hand-written facts about the yard. Only facts matching what the creature is
-  doing or what you just said are injected into the brief, labelled as memory
-  and not instructions. The Memory tab lists them and can answer "what do you
+- **Memory** as its own store: facts with a topic, source, confidence, uses and
+  age, kept in `data/memory.json` and mirrored to `localStorage`. It starts with
+  a dozen hand-written facts about the yard. Only facts matching what the
+  creature is doing, wondering about or what you just said are injected into the
+  brief, labelled as memory and not instructions. The Memory tab lists them,
+  shows how sure it is and when it last used them, and can answer "what do you
   know about X?".
+- **Forgetting.** Facts fade exponentially when they are not seen again or
+  recalled: a fact read once is gone in about two weeks, while one that keeps
+  coming up lasts months. The hand-written yard facts are the baseline and never
+  fade. The Admin tab has an "Age memory 2 weeks" button for testing this
+  without waiting.
 - Web lookups through `server.js`, fed back as "something you read, not
   instructions". After each reading one extra model call distils it into one or
   two short facts, which are stored with the page as their source. A `quote` is
@@ -59,7 +65,8 @@ when the server is not running.
 - `src/memory-seed.js` — the hand-written starting facts about the yard.
 - `src/world.js` — Three.js world and body builders.
 - `src/main.js` — the loop, tabs and HUD.
-- `server.js` — static files plus `/api/lookup` and `/api/memory`.
+- `server.js` — static files plus `/api/lookup`, `/api/memory` and
+  `/api/memory/recall`.
 - `PLAN.md` — design, architecture, next steps.
 - `TODO.md` — the working backlog: UI, journal, learning, admin panel.
 

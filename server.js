@@ -2,8 +2,9 @@ import { createServer } from "node:http";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeFact } from "./src/memory.js";
+import { normalizeFact, recall } from "./src/memory.js";
 import { SEED_FACTS } from "./src/memory-seed.js";
+import { CONFIG } from "./src/config.js";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const PORT = Number(process.env.PORT || 8080);
@@ -15,6 +16,21 @@ const DATA_DIR = join(ROOT, "data");
 const MEMORY_FILE = join(DATA_DIR, "memory.json");
 const MAX_BODY_BYTES = 512 * 1024;
 const MAX_MEMORY_FACTS = 500;
+const ALLOWED_DOMAINS = CONFIG.learn.allowDomains;
+const REDIRECT_CODES = new Set([301, 302, 303, 307, 308]);
+
+// A follow-up may name a page, so the host has to be on the allowlist. This is
+// the security boundary: the browser never decides what the server fetches.
+// Redirects are checked hop by hop, otherwise one hop would escape the list.
+function isAllowedHost(hostname) {
+  const host = String(hostname || "")
+    .toLowerCase()
+    .replace(/\.$/, "");
+  if (!host) return false;
+  return ALLOWED_DOMAINS.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
+}
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -113,23 +129,50 @@ async function writeMemoryFile(facts) {
   await rename(tmp, MEMORY_FILE);
 }
 
+const READABLE_TYPES = [
+  "text/html",
+  "application/xhtml+xml",
+  "application/json",
+  "text/plain",
+];
+
+// Every hop is checked against the allowlist, so a redirect cannot walk out of
+// it. Only readable content types are accepted; a PDF or an image is not text
+// the distiller could use.
 async function fetchText(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      redirect: "follow",
-      headers: {
-        "User-Agent":
-          "PinoLookup/1.0 (local autonomous-creature toy; contact: local user)",
-        Accept: "text/html, application/json, */*",
-      },
-    });
-    if (!res.ok) throw new Error(`fetch responded ${res.status}`);
-    const text = await res.text();
-    if (text.length > MAX_BYTES) throw new Error("page is too large");
-    return text;
+    let current = new URL(url);
+    for (let hop = 0; hop <= 3; hop += 1) {
+      if (!isAllowedHost(current.hostname)) {
+        throw new Error(`${current.hostname} is not a site it is allowed to read`);
+      }
+      const res = await fetch(current, {
+        signal: controller.signal,
+        redirect: "manual",
+        headers: {
+          "User-Agent":
+            "PinoLookup/1.0 (local autonomous-creature toy; contact: local user)",
+          Accept: "text/html, application/json, text/plain",
+        },
+      });
+      if (REDIRECT_CODES.has(res.status)) {
+        const location = res.headers.get("location");
+        if (!location) throw new Error(`fetch responded ${res.status} with no location`);
+        current = new URL(location, current);
+        continue;
+      }
+      if (!res.ok) throw new Error(`fetch responded ${res.status}`);
+      const type = String(res.headers.get("content-type") || "").toLowerCase();
+      if (type && !READABLE_TYPES.some((entry) => type.includes(entry))) {
+        throw new Error(`it cannot read ${type.split(";")[0]}`);
+      }
+      const text = await res.text();
+      if (text.length > MAX_BYTES) throw new Error("page is too large");
+      return text;
+    }
+    throw new Error("too many redirects");
   } finally {
     clearTimeout(timer);
   }
@@ -154,6 +197,9 @@ async function lookupUrl(target, max) {
   const parsed = new URL(target);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("only http and https urls are allowed");
+  }
+  if (!isAllowedHost(parsed.hostname)) {
+    throw new Error(`${parsed.hostname} is not a site it is allowed to read`);
   }
   const raw = await fetchText(parsed.href);
   const text = trimWords(stripHtml(raw), max);
@@ -218,6 +264,24 @@ const server = createServer(async (req, res) => {
     }
 
     sendJson(res, 405, { ok: false, error: "use GET or POST" });
+    return;
+  }
+
+  // Read-only recall for a future server-side loop. It uses the same matcher
+  // as the browser, so the two cannot disagree about what the creature knows.
+  if (url.pathname === "/api/memory/recall") {
+    const query = (url.searchParams.get("q") || "").trim();
+    const limit = Math.max(
+      1,
+      Math.min(10, Number(url.searchParams.get("limit")) || 3),
+    );
+    try {
+      const facts = (await readMemoryFile()) || [];
+      const hits = recall(facts, query, { limit });
+      sendJson(res, 200, { ok: true, query, count: hits.length, facts: hits });
+    } catch (error) {
+      sendJson(res, 500, { ok: false, error: String(error?.message || error) });
+    }
     return;
   }
 

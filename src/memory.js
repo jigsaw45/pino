@@ -1,3 +1,4 @@
+import { CONFIG } from "./config.js";
 import { SEED_FACTS } from "./memory-seed.js";
 
 // Memory is its own store, not prompt text. A fact is plain data:
@@ -5,9 +6,11 @@ import { SEED_FACTS } from "./memory-seed.js";
 // creature trusts it. Recall is the only thing that ever puts facts in a
 // prompt, and only when the current situation matches the topic.
 const STORAGE_KEY = "pino.memory.v1";
+const META_KEY = "pino.memory.meta.v1";
 const ENDPOINT = "/api/memory";
 const MAX_FACTS = 200;
 const SAVE_DELAY_MS = 1500;
+const DAY_MS = 86400000;
 
 const STOPWORDS = new Set([
   "the", "a", "an", "and", "or", "of", "to", "in", "on", "at", "is", "are",
@@ -106,6 +109,28 @@ export function loadMemory() {
   return seeds;
 }
 
+// Counters that belong to the store rather than to a single fact: when the
+// last decay sweep ran, and how many facts have been forgotten in total.
+export function loadMemoryMeta() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(META_KEY) || "{}");
+    return {
+      sweepAt: Number(parsed?.sweepAt) || 0,
+      forgotten: Math.max(0, Math.floor(Number(parsed?.forgotten) || 0)),
+    };
+  } catch {
+    return { sweepAt: 0, forgotten: 0 };
+  }
+}
+
+export function saveMemoryMeta(meta) {
+  try {
+    localStorage.setItem(META_KEY, JSON.stringify(meta));
+  } catch {
+    // Losing the counter is better than breaking the store.
+  }
+}
+
 let saveTimer = 0;
 
 // localStorage is the immediate cache; the server owns data/memory.json. The
@@ -152,6 +177,91 @@ export async function hydrateMemory(localFacts) {
   }
 }
 
+// How strongly a fact is held. Seeing the same fact again, or recalling it,
+// makes it fade slower: this is the "memorable" part of the 3EYES idea.
+function memorability(fact) {
+  return (
+    1 +
+    Math.max(0, Number(fact.uses) || 0) * 0.9 +
+    Math.max(0, (Number(fact.timesSeen) || 1) - 1) * 0.6
+  );
+}
+
+// Exponential forgetting since the fact was last reinforced. A fact that was
+// read once and never touched again drops under `forgetBelow` in about two
+// weeks; a fact that keeps being recalled can last months. Seeds are the
+// baseline and never decay.
+export function decayFacts(
+  facts,
+  {
+    now = Date.now(),
+    halfLifeDays = CONFIG.memory.halfLifeDays,
+    forgetBelow = CONFIG.memory.forgetBelow,
+  } = {},
+) {
+  const kept = [];
+  const forgotten = [];
+  const decayed = [];
+  for (const fact of facts) {
+    if (fact.seed) {
+      kept.push(fact);
+      continue;
+    }
+    const last = Math.max(Number(fact.lastUsedAt) || 0, Number(fact.addedAt) || 0);
+    if (!last) {
+      kept.push(fact);
+      continue;
+    }
+    const idleDays = Math.max(0, now - last) / DAY_MS;
+    const effectiveIdle = idleDays / memorability(fact);
+    const next = fact.confidence * Math.pow(0.5, effectiveIdle / halfLifeDays);
+    if (next < forgetBelow) {
+      forgotten.push(fact);
+      continue;
+    }
+    if (next < fact.confidence - 1e-6) {
+      fact.confidence = Number(next.toFixed(4));
+      decayed.push(fact);
+    }
+    kept.push(fact);
+  }
+  return { facts: kept, forgotten, decayed };
+}
+
+// Being reminded of a fact keeps it alive: recency is refreshed, use is
+// counted, and the confidence recovers a little without ever reaching 1.
+export function reinforceFact(fact, now = Date.now()) {
+  fact.lastUsedAt = now;
+  fact.uses = Math.max(0, Number(fact.uses) || 0) + 1;
+  fact.confidence = Math.min(
+    CONFIG.memory.maxConfidence,
+    fact.confidence + CONFIG.memory.recallBoost,
+  );
+  return fact;
+}
+
+// What to drop first when the store is at its cap: low confidence, unused and
+// old. Seeds are only evicted when there is nothing else left.
+function keepScore(fact, now) {
+  const last = Math.max(Number(fact.lastUsedAt) || 0, Number(fact.addedAt) || 0);
+  const idleDays = last ? Math.max(0, now - last) / DAY_MS : 365;
+  return (
+    ((fact.confidence + 0.05) * (1 + Math.min(3, Number(fact.uses) || 0) * 0.3)) /
+    (1 + idleDays / 14)
+  );
+}
+
+function evictLowest(facts, now) {
+  const next = [...facts];
+  while (next.length > MAX_FACTS) {
+    const learned = next.filter((fact) => !fact.seed);
+    const pool = learned.length ? learned : next;
+    pool.sort((a, b) => keepScore(a, now) - keepScore(b, now));
+    next.splice(next.indexOf(pool[0]), 1);
+  }
+  return next;
+}
+
 // Store a new fact. Seeing the same topic + fact again raises confidence
 // instead of duplicating the line.
 export function addFact(facts, incoming) {
@@ -173,10 +283,7 @@ export function addFact(facts, incoming) {
     return { facts, added: false, fact: existing };
   }
 
-  const next = [...facts, fact];
-  // M1 keeps the newest facts when the cap is hit; M4 replaces this with a
-  // confidence x recency x use eviction score.
-  return { facts: next.slice(-MAX_FACTS), added: true, fact };
+  return { facts: evictLowest([...facts, fact], Date.now()), added: true, fact };
 }
 
 export function queryTokens(query) {
@@ -187,7 +294,9 @@ export function queryTokens(query) {
 
 // Topic match only. A fact about the tree is not relevant to a chat message
 // that merely contains the word "warm". Nothing matching means nothing is
-// returned, so the prompt is not padded with noise.
+// returned, so the prompt is not padded with noise. Candidates are ranked by
+// match, confidence, use and recency: a fact recalled yesterday is easier to
+// reach than one nobody has touched in a month.
 export function recall(facts, query, { now = Date.now(), limit = 3 } = {}) {
   const tokens = queryTokens(query);
   if (!tokens.length || !Array.isArray(facts) || !facts.length) return [];
@@ -200,21 +309,20 @@ export function recall(facts, query, { now = Date.now(), limit = 3 } = {}) {
       if (tokens.includes(token)) score += 1;
     }
     if (!score) continue;
-    score += fact.confidence * 0.2;
-    // Mildly prefer facts that have not just been used.
+    score += fact.confidence * 0.5;
+    score += Math.min(0.4, Math.log1p(fact.uses) * 0.12);
     const idleDays = fact.lastUsedAt
-      ? Math.max(0, now - fact.lastUsedAt) / 86400000
-      : 30;
-    score += Math.min(0.15, idleDays * 0.01);
+      ? Math.max(0, now - fact.lastUsedAt) / DAY_MS
+      : 365;
+    // Top of mind: recent use decays over about two weeks.
+    score += 0.3 * Math.exp(-idleDays / 14);
     scored.push({ fact, score });
   }
 
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, Math.max(1, limit)).map(({ fact }) => {
-    fact.lastUsedAt = now;
-    fact.uses += 1;
-    return fact;
-  });
+  return scored
+    .slice(0, Math.max(1, limit))
+    .map(({ fact }) => reinforceFact(fact, now));
 }
 
 // The only shape memory may take inside a prompt. It is labelled as memory and

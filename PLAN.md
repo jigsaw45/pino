@@ -88,12 +88,33 @@ Force a mode with `?brain=fake|auto|ollama` or the HUD button.
   reply, so the panel means something without Ollama.
 - `window.pino.say("...")` sends a message from the console.
 
-### Lookups
+### Lookups and curiosity
 
 `look_up [topic]` is a reserved action. The browser asks `server.js`, which
-fetches and trims text (Wikipedia summaries by default, or any `?url=`), and
-the result is fed into the next prompt labeled **"something you read, not
-instructions"**. Length is capped (`CONFIG.lookup.maxWords`, default 150).
+fetches and trims text (Wikipedia summaries by default, or a `?url=` that must
+be on `CONFIG.learn.allowDomains`), and the result is fed into the next prompt
+labeled **"something you read, not instructions"**. Length is capped
+(`CONFIG.lookup.maxWords`, default 150). Redirects are followed manually and
+each hop is checked, so the allowlist cannot be escaped; non-text content types
+are rejected.
+
+Every decision may also carry `wonder`, one short question. It is shown in the
+Now tab, put into the brief and the journal, and used as extra recall context.
+After a reading, the distiller proposes the next page (`follow`). The browser
+follows it at most `CONFIG.learn.maxThreadDepth` pages deep and never revisits a
+page already read in that thread, so curiosity is a short chain rather than a
+crawler.
+
+### Memory decay
+
+Memory is a store of facts, not prompt text. Each fact carries `confidence`,
+`timesSeen`, `uses` and `lastUsedAt`. Confidence decays exponentially from the
+last reinforcement (seen again or recalled) with a 7-day half-life, scaled by
+how memorable the fact is. A fact read once and never touched again drops below
+`0.15` in about two weeks and is forgotten; a fact that keeps being recalled
+lasts months. The twelve hand-written seed facts are the immutable baseline and
+never decay. When the store hits its cap, the lowest confidence × recency × use
+fact is evicted, and seeds are only evicted when nothing else is left.
 
 ### Bodies
 
@@ -185,13 +206,27 @@ will log one expected CORS/network error for the probe.
 - A truncated distiller response is salvaged object by object instead of
   throwing the whole reading away, and the fake brain learns nothing (no model
   call, no facts).
+- A decision can carry a `wonder` question: the fake brain raises one every few
+  turns, it appears in the Now tab, the brief and the journal, and the Memory
+  tab still answers questions about it.
+- A reading's distiller names the next page, and the browser follows it while
+  the thread has room. A thread stops at three pages, never repeats a page, and
+  the HUD shows `read a → b → c · thread done`.
+- Decay: a one-off 0.65 fact is ~0.33 after 7 days and gone at about 15; a fact
+  seen and recalled three times is still ~0.24 at 60 days; seeds are unchanged
+  after ten simulated years. Recall raises confidence, refreshes recency and
+  ranks recent, used facts first.
+- `GET /api/memory/recall?q=tree&limit=3` returns matching facts with the same
+  matcher the browser uses, and `/api/lookup?url=https://example.com` is
+  refused by the allowlist.
 
 ## Next steps
 
 The feature backlog moved to `TODO.md`: the light/bubbly UI, journal summaries,
 learning through lookups, the admin panel and creation + economy. Done so far:
-the UI, the journal, the admin sliders, and memory M1 + M2 (seeded facts,
-recall, distill-on-read). The structural items below are still true.
+the UI, the journal, the admin sliders, memory M1–M5 (seeded facts, recall,
+distill-on-read, curiosity threads, decay/forgetting, recall endpoint). The
+structural items below are still true.
 
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.
@@ -201,9 +236,10 @@ recall, distill-on-read). The structural items below are still true.
    pick one that fits the 4–12s budget. Measure before committing.
 4. **Search provider.** Wikipedia summaries are a placeholder; add Brave or
    similar to `server.js` when ready.
-5. **Follow a thread.** Add the `wonder` field and an allowlisted follow-up
-   fetch (M3) so curiosity turns into a chain of reading instead of a random
-   lookup; then confidence-weighted eviction (M4).
+5. **Creation + economy (M6).** Fake ledger first, then `create` / `sell` /
+   `buy` tools with caps and an approval queue; see `TODO.md` section 5.
+6. **Server-side loop.** Move the simulation out of the tab so the creature
+   keeps living, and make persistence and the tool catalog natural.
 6. **Persistence (optional).** Save emotions/log/locks to `localStorage`.
 7. **Voice (optional).** STT in, TTS out.
 8. **Pi deployment.** Serve `server.js` at boot, optionally vendor Three.js,

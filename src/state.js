@@ -11,6 +11,7 @@ import {
   playableActions,
   rand,
 } from "./config.js";
+import { normalizeTopic } from "./memory.js";
 import { driftEmotions } from "./scoring.js";
 
 export function createState(now) {
@@ -28,6 +29,10 @@ export function createState(now) {
     newsletter: null,
     reading: null,
     lastLookupAt: 0,
+    // Curiosity: one open question, and the chain of pages that led to it.
+    // Both are state, not a log of thoughts.
+    wonder: null,
+    thread: null,
     messages: [],
     lastUserMessageAt: 0,
     lastPinoMessageAt: 0,
@@ -146,6 +151,66 @@ export function applyReading(state, reading, now) {
     learned: 0,
     at: now,
   };
+}
+
+// --------------------------------------------------------------- curiosity --
+// A wonder is one open question, not a feed of thoughts. It is shown in the
+// HUD, put into the brief, and can lead to at most a couple of follow-up reads.
+
+export function setWonder(state, { text, follow = "", source = "thought" }, now) {
+  const clean = String(text || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 140);
+  if (!clean) return null;
+  state.wonder = {
+    text: clean,
+    follow: String(follow || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60),
+    source,
+    at: now,
+  };
+  return state.wonder;
+}
+
+// An old question stops being interesting. Dropping it keeps the HUD and the
+// prompt honest instead of showing a week-old curiosity forever.
+export function tickWonder(state, now) {
+  if (!state.wonder) return;
+  if (now - state.wonder.at > CONFIG.learn.wonderTtlMs) state.wonder = null;
+}
+
+export function startThread(state, topic, now) {
+  const clean = String(topic || "").trim().slice(0, 80);
+  state.thread = { root: clean, depth: 0, topics: [clean], startedAt: now };
+  return state.thread;
+}
+
+export function threadHasRead(state, topic) {
+  if (!state.thread) return false;
+  const key = normalizeTopic(topic);
+  if (!key) return false;
+  return state.thread.topics.some((entry) => normalizeTopic(entry) === key);
+}
+
+export function followThread(state, topic, now) {
+  const clean = String(topic || "").trim().slice(0, 80);
+  if (!state.thread) return startThread(state, clean, now);
+  state.thread.depth += 1;
+  state.thread.topics.push(clean);
+  state.thread.updatedAt = now;
+  return state.thread;
+}
+
+// The cap that keeps a thread finite: root page plus maxThreadDepth follow-ups,
+// and only while the thread is fresh.
+export function canFollow(state, now) {
+  const thread = state.thread;
+  if (!thread) return false;
+  if (now - thread.startedAt > CONFIG.learn.wonderTtlMs) return false;
+  return thread.depth < CONFIG.learn.maxThreadDepth;
 }
 
 export function pushMessage(state, message) {

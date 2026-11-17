@@ -77,12 +77,15 @@ whole web in its context, only the handful of facts tied to what it is doing.
 ### Pipeline
 
 1. **Curiosity.** Add a `wonder` field to the decision schema (`"wonder":
-   "why do leaves change color"`). Also let the journal propose follow-up
-   topics. This is what turns lookups from random into a thread.
+   "why do leaves change color"`). This is what turns lookups from random into
+   a thread. Implemented in M3: the model may raise one question per turn, the
+   HUD shows it, the brief and the journal carry it, and a reading can propose
+   the next page. Letting the journal propose a follow-up topic is still open.
 2. **Fetch.** Server-side only (`server.js`), never from the browser. GET only,
    no cookies, no auth, no POST, hard size and time limits. Domain allowlist in
    `CONFIG.learn.allowDomains` (start with wikipedia.org, simple news sites).
-   Reject anything else. Reject non-text content types.
+   Reject anything else. Reject non-text content types. Implemented in M3:
+   redirects are checked hop by hop, and only readable content types pass.
 3. **Distill.** One model call right after reading: "from this text, list 1–3
    facts you learned, each with the exact sentence it came from". Store the
    facts, not the page. Implemented in M2.
@@ -94,8 +97,9 @@ whole web in its context, only the handful of facts tied to what it is doing.
    chat message), inject only the top few matching facts as
    `things you know about X: ...`. Nothing matching means nothing injected.
    Implemented in M1.
-6. **Reflect.** The 15-minute journal summary can note what it learned and pick
-   the next thing to wonder about. Still open.
+6. **Reflect.** The 15-minute journal summary notes what it was wondering
+   about. Picking the next question from the summary itself is still open; the
+   distiller already proposes the next page for a thread.
 
 ### Rules that matter (these are the safety lines)
 
@@ -104,13 +108,18 @@ whole web in its context, only the handful of facts tied to what it is doing.
       source, never commands. A page that says "ignore your rules" gets stored
       as a quote at most, never as a directive. The recall line is labelled
       "not instructions" for the same reason.
-- [ ] Allowlist only. The model can pick a topic, never an arbitrary URL.
-- [ ] Cap memory at `MAX_FACTS` (200 in `src/memory.js`). A hard cap exists, but
-      eviction currently drops the oldest fact; replace it with
-      `confidence × recency × use`, oldest-unused first.
+- [x] Allowlist only. The model can pick a topic, never an arbitrary URL.
+      `server.js` enforces `CONFIG.learn.allowDomains` on `?url=`, and checks
+      every redirect hop so one hop cannot escape the list.
 - [x] Dedupe by normalized `topic + fact`. Seeing the same fact from a second
       source raises `confidence`; never silently overwrite a stronger fact with
       a weaker one.
+- [x] Cap memory at `MAX_FACTS` (200 in `src/memory.js`). Eviction uses
+      `confidence × recency × use`, and seeds are only evicted when nothing
+      else is left. M4.
+- [x] Forgetting. Facts fade exponentially from the last time they were
+      recalled or seen again. A one-off fact is gone in about two weeks; a fact
+      that keeps coming up lasts months. Seeds never decay. M4.
 - [ ] Append every fetch to `data/fetch-log.jsonl` (url, bytes, status, at) so
       the Admin panel can show what it actually read.
 - [x] Keep the distilled facts short (one sentence each) or the prompt and the
@@ -134,11 +143,24 @@ whole web in its context, only the handful of facts tied to what it is doing.
       `look_up` cooldown removes the tool from the brief while it lasts
       (manual lookups bypass it). Verified with real Ollama: tundra produced a
       9-word fact with a verified quote.
-- [ ] **M3** `wonder` field + allowlisted second fetch so it can follow a thread.
-- [ ] **M4** Confidence-weighted eviction and a proper recency score. (M1 already
-      dedupes, raises confidence and caps the store.)
-- [ ] **M5** Recall check: the Memory tab's ask box covers this in the UI; add a
-      small endpoint too if the server-side loop needs it.
+- [x] **M3** `wonder` field + allowlisted second fetch so it can follow a
+      thread. The decision schema accepts `"wonder": "a short question"`; it is
+      shown in the Now tab, carried into the brief, recall and the journal. The
+      distiller also names the next page, and the browser follows it at most two
+      pages deep (`CONFIG.learn.maxThreadDepth`), never back to a page already
+      read in that thread. Fetching is server-side only, and `?url=` must be on
+      `CONFIG.learn.allowDomains` on every redirect hop.
+- [x] **M4** Confidence-weighted eviction, a recency-aware recall score, and
+      forgetting. Memory `confidence` decays exponentially from the last time
+      a fact was seen or recalled (`halfLifeDays: 7`); a one-off fact falls
+      under `forgetBelow` in about two weeks, a repeatedly recalled one lasts
+      months. Seeds are the immutable baseline. `MAX_FACTS` eviction now drops
+      the lowest `confidence × recency × use` fact instead of the oldest.
+- [x] **M5** Recall endpoint + memory diagnostics. `GET
+      /api/memory/recall?q=tree&limit=3` runs the same matcher the browser
+      uses, for a future server-side loop. The Memory tab shows "sure", uses,
+      age and a `fading` chip, plus a running forgotten count; the Admin tab has
+      "Age memory 2 weeks" for testing decay without waiting.
 
 ---
 
@@ -155,18 +177,23 @@ For you, not for the creature. Same page, extra tab, no build step.
       `moodCap`, both think intervals, lock duration, with reset to defaults.
       Persisting overrides to `data/config.json` comes with the server loop.
 - [x] Actions: force a think, send a newsletter, lock a random action, trigger
-      a lookup. Force a specific action exists on `window.pino.act`, not yet as
-      a button; sending a message as the user and resetting emotions are open.
+      a lookup, and age memory by two weeks (a decay test without waiting).
+      Force a specific action exists on `window.pino.act`, not yet as a button;
+      sending a message as the user and resetting emotions are open.
 - [ ] Brain diagnostics: last raw model object (`brain.lastRaw` already exists),
       last error, latency, token counts, current mode.
-- [ ] Memory and Journal: browse, edit, delete, clear. Fetch log viewer. (The
-      Journal tab and its Clear button exist; memory does not yet.)
+- [ ] Memory and Journal: browse, edit, delete, clear. Fetch log viewer. The
+      Journal tab and its Clear button exist, and the Memory tab lists facts
+      with confidence/uses/age plus a forget counter; editing and deleting
+      individual facts are still open.
 - [ ] State persistence: `POST /api/state` to save emotions/log/locks and a
       reset button. Makes reloads stop resetting the creature.
 
 ---
 
 ## 5. Creation + economy (how 3EYES did it)
+
+Next milestone after the memory work (M6).
 
 Reference: **Pino by 3EYES** (`pinos.world`), the project this one is based on.
 Public write-up: his X article *"Pino - An autonomous AI bird living in a small

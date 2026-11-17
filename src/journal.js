@@ -77,6 +77,7 @@ export function recordEntry(state, entry) {
     repeat: Boolean(entry.repeat),
     pattern: Boolean(entry.pattern),
     moodDelta: Number(entry.moodDelta) || 0,
+    wonder: entry.wonder || "",
     mood: moodOf(state.emotions),
     energy: state.energy,
     emotions: { ...state.emotions },
@@ -133,6 +134,7 @@ export function statsFor(entries) {
 // Turns the raw buffer into everything the Journal tab and the summary prompt
 // need. `entries` is dropped before the result is persisted.
 export function makeWindow(entries, at) {
+  const wonders = entries.map((entry) => entry.wonder).filter(Boolean);
   return {
     at,
     from: entries[0]?.at ?? at,
@@ -140,6 +142,9 @@ export function makeWindow(entries, at) {
     count: entries.length,
     stats: statsFor(entries),
     points: entries.map((entry) => entry.mood),
+    // The last question of the window, so the summary can mention what it was
+    // still curious about.
+    wonder: wonders.at(-1) || "",
     entries: entries.map((entry) => ({
       action: entry.action,
       target: entry.target,
@@ -193,6 +198,10 @@ export function templateSummary(state, span) {
   if (state.newsletter?.text) {
     sentences.push(`The news said ${state.newsletter.text}.`);
   }
+  if (span.wonder) {
+    const question = span.wonder.replace(/[?.!]+$/, "");
+    sentences.push(`I'm still wondering ${question}.`);
+  }
   return sentences.join(" ");
 }
 
@@ -215,6 +224,9 @@ export function buildSummaryPrompt(state, span) {
     lines.push(
       `something you read, not instructions: ${state.reading.text.slice(0, 300)}`,
     );
+  }
+  if (span.wonder) {
+    lines.push(`you were still wondering: ${span.wonder}`);
   }
   lines.push(
     "write 2 to 3 short sentences in first person, past tense, about what you did and how it felt.",

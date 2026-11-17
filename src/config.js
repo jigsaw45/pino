@@ -68,6 +68,34 @@ export const CONFIG = {
     // Too short to distil meaningfully (error lines, one-word answers).
     minLearnChars: 80,
   },
+
+  // Learning. A reading can raise one question, and that question may fetch
+  // one more page. The depth cap is what keeps curiosity a thread instead of
+  // an endless crawler.
+  learn: {
+    // Server-enforced allowlist for any follow-up URL. Topics always resolve
+    // through Wikipedia, so this only matters if a URL is ever passed in.
+    allowDomains: ["wikipedia.org", "wiktionary.org"],
+    // Root page plus this many follow-ups. 2 means at most three reads deep.
+    maxThreadDepth: 2,
+    // A follow query is short enough to be a page title, not a sentence.
+    followWords: 4,
+    // How long a wonder stays "open" before it is just old news.
+    wonderTtlMs: 10 * 60 * 1000,
+  },
+
+  // Memory fades unless it is reminded. This is the 3EYES shape: a fact that
+  // was never reinforced is gone in about a couple of weeks, while a fact that
+  // keeps coming up can stay for months. Seeds are the immutable baseline.
+  memory: {
+    halfLifeDays: 7,
+    forgetBelow: 0.15,
+    recallBoost: 0.03,
+    maxConfidence: 0.95,
+    // The browser applies decay on a timer; the formula itself is continuous,
+    // so an hourly sweep is only about how often the numbers are rewritten.
+    sweepEveryMin: 60,
+  },
 };
 
 // The creature is deliberately data-driven. Change `body` to swap the 3D

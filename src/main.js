@@ -16,19 +16,35 @@ import {
   activeLocks,
   applyNewsletter,
   applyReading,
+  canFollow,
   createState,
+  followThread,
   isLocked,
   lockRandom,
   makeNewsletter,
   pinoSay,
   receiveMessage,
+  setWonder,
+  startThread,
+  threadHasRead,
   tickDrift,
   tickLocks,
   tickNewsletter,
+  tickWonder,
 } from "./state.js";
 import { createWorld } from "./world.js";
 import { fetchLookup } from "./lookup.js";
-import { addFact, hydrateMemory, loadMemory, recall, saveMemory } from "./memory.js";import {
+import {
+  addFact,
+  decayFacts,
+  hydrateMemory,
+  loadMemory,
+  loadMemoryMeta,
+  recall,
+  saveMemory,
+  saveMemoryMeta,
+} from "./memory.js";
+import {
   addSummary,
   buildSummaryPrompt,
   clearJournal,
@@ -50,6 +66,7 @@ state.journal = loadJournal();
 state.journalBuffer = [];
 state.journalNextAt = Date.now() + CONFIG.journal.everyMin * 60000;
 state.memory = loadMemory();
+state.memoryMeta = loadMemoryMeta();
 
 const brain = createBrain(CONFIG);
 const forcedBrain = params.get("brain");
@@ -64,6 +81,7 @@ let lookupController = null;
 let flushing = false;
 let lastHudAt = 0;
 let tab = "now";
+let memoryReady = false;
 
 const parts = {};
 
@@ -171,6 +189,16 @@ function onControl(event) {
       clearJournal(state);
       renderJournal();
     }
+  } else if (act === "age-memory") {
+    if (
+      window.confirm(
+        "Age memory by two weeks? Facts that have not been recalled may be forgotten.",
+      )
+    ) {
+      const result = sweepMemory({ ageDays: 14 });
+      if (tab === "memory") renderMemory();
+      return result;
+    }
   } else if (act === "reset-tuning") {
     resetTuning();
   }
@@ -259,6 +287,14 @@ function renderNow(now) {
 
   const locks = activeLocks(state, now);
   const reading = state.reading;
+  const wonder = state.wonder;
+  const thread = state.thread;
+  const nextFollow =
+    wonder?.follow &&
+    canFollow(state, Date.now()) &&
+    !threadHasRead(state, wonder.follow)
+      ? wonder.follow
+      : "";
   parts.world.innerHTML = `
     <div class="soft-card">
       <div class="kicker">Newsletter</div>
@@ -278,6 +314,20 @@ function renderNow(now) {
           : ""
       }
       ${reading?.error ? `<p class="sub">error: ${esc(reading.error)}</p>` : ""}
+    </div>
+    <div class="soft-card">
+      <div class="kicker">Wondering</div>
+      <p>${wonder ? esc(wonder.text) : "nothing on its mind right now"}</p>
+      ${
+        thread
+          ? `<p class="sub">read ${esc(thread.topics.join(" → "))} · ${
+              thread.topics.length
+            } page${thread.topics.length === 1 ? "" : "s"}${
+              canFollow(state, Date.now()) ? "" : " · thread done"
+            }</p>`
+          : ""
+      }
+      ${nextFollow ? `<p class="sub">next: ${esc(nextFollow)}</p>` : ""}
     </div>
     <div class="soft-card">
       <div class="kicker">Blocked</div>
@@ -384,10 +434,29 @@ function renderJournal() {
     .join("");
 }
 
+function ageLabel(at) {
+  if (!at) return "unknown";
+  const days = (Date.now() - at) / 86400000;
+  if (days < 1) return `${Math.max(1, Math.round(days * 24))}h`;
+  if (days < 60) return `${Math.round(days)}d`;
+  return `${Math.round(days / 30)}mo`;
+}
+
 function factRow(fact) {
-  const meta = [fact.source || "no source", `sure ${fact.confidence.toFixed(2)}`]
-    .join(" · ");
-  return `<li>${esc(fact.fact)}<br><em>${esc(meta)}</em></li>`;
+  const meta = [
+    fact.source || "no source",
+    `sure ${fact.confidence.toFixed(2)}`,
+    fact.uses ? `used ${fact.uses}×` : "not recalled yet",
+    `learned ${ageLabel(fact.addedAt)} ago`,
+  ].join(" · ");
+  // A chip says why the fact is still there. Seeds are the baseline; anything
+  // under 0.30 is close to being forgotten on the next sweeps.
+  const chip = fact.seed
+    ? '<span class="chip">given</span>'
+    : fact.confidence < 0.3
+      ? '<span class="chip">fading</span>'
+      : "";
+  return `<li>${esc(fact.fact)} ${chip}<br><em>${esc(meta)}</em></li>`;
 }
 
 function showRecall(query) {
@@ -422,11 +491,15 @@ function renderMemory() {
   const topics = [...groups.entries()].sort((a, b) =>
     a[0].localeCompare(b[0]),
   );
+  const fading = facts.filter(
+    (fact) => !fact.seed && fact.confidence < 0.3,
+  ).length;
+  const forgotten = state.memoryMeta?.forgotten || 0;
 
   parts.memory.innerHTML =
     `<p class="quiet">${facts.length} fact${facts.length === 1 ? "" : "s"} across ${
       topics.length
-    } topic${topics.length === 1 ? "" : "s"}.</p>` +
+    } topic${topics.length === 1 ? "" : "s"} · ${fading} fading · ${forgotten} forgotten so far</p>` +
     topics
       .map(
         ([topic, list]) => `<h3>${esc(topic)}</h3>
@@ -527,6 +600,11 @@ function commit(decision, now) {
     fallback: Boolean(decision.fallback),
   };
   world.setAction(state.current);
+  // A new question replaces the open one. A plain think just leaves it in the
+  // HUD; a reading is what actually follows up on it.
+  if (decision.wonder) {
+    setWonder(state, { text: decision.wonder, source: "thinking" }, Date.now());
+  }
   recordEntry(state, {
     at: Date.now(),
     action: decision.action,
@@ -537,19 +615,29 @@ function commit(decision, now) {
     repeat: scored.entry.repeat,
     pattern: scored.entry.pattern,
     moodDelta: scored.entry.moodDelta,
+    wonder: decision.wonder || "",
   });
   const excitement = excitementOf(state.emotions, state.energy);
   state.intervalSec = thinkInterval(excitement);
   state.thinkDue = now + state.intervalSec * 1000;
 }
 
-function startLookup(topic, { force = false } = {}) {
+function startLookup(topic, { force = false, follow = false } = {}) {
   if (lookupController) return;
   const now = Date.now();
-  // The brief stops offering look_up during cooldown; this is the backstop for
-  // a model that emits it anyway.
-  if (!force && now - (state.lastLookupAt || 0) < CONFIG.lookup.cooldownMs) {
-    return;
+  if (follow) {
+    // A follow-up is not the look_up tool: it is the rest of a thread it is
+    // already in. Depth and repeat checks keep that thread finite.
+    if (!state.thread) startThread(state, topic, now);
+    else if (!canFollow(state, now) || threadHasRead(state, topic)) return;
+    else followThread(state, topic, now);
+  } else {
+    if (!force && now - (state.lastLookupAt || 0) < CONFIG.lookup.cooldownMs) {
+      // The brief stops offering look_up during cooldown; this is the backstop
+      // for a model that emits it anyway.
+      return;
+    }
+    startThread(state, topic, now);
   }
   state.lastLookupAt = now;
   const controller = new AbortController();
@@ -560,8 +648,11 @@ function startLookup(topic, { force = false } = {}) {
       const reading = { ...result, topic };
       applyReading(state, reading, performance.now());
       // Learning runs after the reading is visible, so waiting on the model
-      // never holds up the next action.
-      learnFromReading(topic, reading).catch(() => {});
+      // never holds up the next action. The question it raises is what decides
+      // whether the thread continues.
+      learnFromReading(topic, reading)
+        .then((learned) => followUp(learned?.follow, learned?.wonder))
+        .catch(() => {});
     })
     .catch((error) => {
       const text = controller.signal.aborted
@@ -586,21 +677,33 @@ function startLookup(topic, { force = false } = {}) {
 
 let learning = false;
 
+// Quote marks are style, not content: the page may use straight quotes and the
+// model curly ones. Strip them from both sides before deciding whether a
+// sentence is really on the page.
+function normalizeQuote(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[“”‘’"']/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 // One extra model call after reading. The page is data; the output is facts
-// with the supporting sentence and the page as source. Failure means no
-// learning this time, never a broken loop.
+// with the supporting sentence and the page as source, plus one question the
+// text raised. Failure means no learning this time, never a broken loop.
 async function learnFromReading(topic, reading) {
   const cleanTopic = String(topic || "").trim().slice(0, 80);
   const text = String(reading?.text || "").trim();
-  if (learning || !cleanTopic || reading?.error || !reading?.source) return [];
-  if (text.length < CONFIG.lookup.minLearnChars) return [];
+  const empty = { facts: [], wonder: "", follow: "", added: 0 };
+  if (learning || !cleanTopic || reading?.error || !reading?.source) return empty;
+  if (text.length < CONFIG.lookup.minLearnChars) return empty;
 
   learning = true;
   try {
     const distilled = await brain.distill(cleanTopic, text);
     let added = 0;
-    const haystack = text.toLowerCase();
-    for (const item of distilled) {
+    const haystack = normalizeQuote(text);
+    for (const item of distilled.facts) {
       // A quote is only kept when it is a verbatim full sentence from the page.
       // A 1B model often returns a fragment or a paraphrase; a wrong quote is
       // worse than no quote, so it is dropped rather than stored.
@@ -608,7 +711,7 @@ async function learnFromReading(topic, reading) {
       const verified =
         quote.length >= 15 &&
         /[.!?]["'”)]*$/.test(quote) &&
-        haystack.includes(quote.toLowerCase())
+        haystack.includes(normalizeQuote(quote))
           ? quote
           : "";
       const result = addFact(state.memory, {
@@ -621,17 +724,59 @@ async function learnFromReading(topic, reading) {
       state.memory = result.facts;
       if (result.added) added += 1;
     }
-    if (distilled.length) {
+    if (distilled.facts.length) {
       saveMemory(state.memory);
       if (added && state.reading) state.reading.learned = added;
       renderMemory();
     }
-    return distilled;
+    // The question is kept even when no facts survived: "this made me wonder
+    // about X" is still a real thing to have learned.
+    if (distilled.wonder) {
+      setWonder(
+        state,
+        {
+          text: distilled.wonder,
+          follow: distilled.follow,
+          source: "reading",
+        },
+        Date.now(),
+      );
+    }
+    return { ...distilled, added };
   } catch {
-    return [];
+    return empty;
   } finally {
     learning = false;
   }
+}
+
+// Follow the question the reading raised, at most maxThreadDepth pages deep
+// and never back to a page already read in this thread.
+function followUp(follow, wonder) {
+  if (!follow) return false;
+  const now = Date.now();
+  if (!canFollow(state, now) || threadHasRead(state, follow)) return false;
+  if (wonder) setWonder(state, { text: wonder, follow, source: "reading" }, now);
+  startLookup(follow, { follow: true });
+  return true;
+}
+
+// Decay is continuous, so a sweep only rewrites the numbers. `ageDays` lets the
+// admin (and tests) simulate time without waiting two weeks.
+function sweepMemory({ ageDays = 0 } = {}) {
+  const now = Date.now() + ageDays * 86400000;
+  const result = decayFacts(state.memory, { now });
+  state.memory = result.facts;
+  state.memoryMeta = {
+    sweepAt: Date.now(),
+    forgotten: (state.memoryMeta?.forgotten || 0) + result.forgotten.length,
+  };
+  saveMemoryMeta(state.memoryMeta);
+  if (result.decayed.length || result.forgotten.length) {
+    saveMemory(state.memory);
+    renderMemory();
+  }
+  return result;
 }
 
 function sendMessage(text) {
@@ -719,6 +864,9 @@ async function flushJournal() {
 
   flushing = true;
   const span = makeWindow(entries, now);
+  // A question raised by a reading is not tied to a single decision, so fall
+  // back to the question that is open right now.
+  if (!span.wonder) span.wonder = state.wonder?.text || "";
   let text = "";
   let source = "template";
   try {
@@ -734,6 +882,9 @@ async function flushJournal() {
   addSummary(state, { ...span, text, source });
   flushing = false;
   saveJournal(state);
+  // Recall mutates lastUsedAt/uses; persisting once per window keeps decay
+  // honest without a write every think.
+  saveMemory(state.memory);
   renderJournal();
 }
 
@@ -743,6 +894,7 @@ function frame(now) {
   tickDrift(state, dt);
   tickLocks(state, now);
   tickNewsletter(state, now);
+  tickWonder(state, Date.now());
   const news = state.newsletter?.text || "";
   if (news !== shownNews) {
     shownNews = news;
@@ -756,6 +908,14 @@ function frame(now) {
     renderNow(now);
   }
   if (Date.now() >= state.journalNextAt) flushJournal();
+  // Forgetting is checked hourly. It is a cheap compare until it is due.
+  if (
+    memoryReady &&
+    Date.now() - (state.memoryMeta?.sweepAt || 0) >=
+      CONFIG.memory.sweepEveryMin * 60000
+  ) {
+    sweepMemory();
+  }
   requestAnimationFrame(frame);
 }
 
@@ -786,6 +946,12 @@ window.pino = {
     flush: flushJournal,
     render: renderJournal,
   },
+  wonder: () => state.wonder,
+  thread: () => state.thread,
+  follow: (topic) => {
+    startLookup(topic, { follow: true });
+    return state.thread;
+  },
   memory: {
     facts: () => state.memory,
     recall: (text) => recall(state.memory, text, { limit: 5 }),
@@ -803,6 +969,9 @@ window.pino = {
       if (!reading) return [];
       return learnFromReading(topic || reading.topic, reading);
     },
+    sweep: (days = 0) => sweepMemory({ ageDays: days }),
+    forgotten: () => state.memoryMeta?.forgotten || 0,
+    meta: () => state.memoryMeta,
   },
   setTab,
   brain,
@@ -812,11 +981,22 @@ window.pino = {
 initHud();
 hydrateMemory(state.memory)
   .then((facts) => {
-    if (!Array.isArray(facts) || !facts.length) return;
-    state.memory = facts;
-    if (tab === "memory") renderMemory();
+    if (Array.isArray(facts) && facts.length) {
+      state.memory = facts;
+      if (tab === "memory") renderMemory();
+    }
+    memoryReady = true;
+    // Catch up on time that passed while the tab was closed.
+    if (
+      Date.now() - (state.memoryMeta?.sweepAt || 0) >=
+      CONFIG.memory.sweepEveryMin * 60000
+    ) {
+      sweepMemory();
+    }
   })
-  .catch(() => {});
+  .catch(() => {
+    memoryReady = true;
+  });
 window.addEventListener("resize", () => world.resize());
 // An explicit ?brain=... is a request to use that mode, so do not let the
 // probe quietly switch a forced "fake" back to "auto".
