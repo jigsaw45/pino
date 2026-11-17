@@ -12,6 +12,7 @@ import { recallLine, recallMemories } from "./memory.js";
 import { parseConsolidation } from "./mind.js";
 import { needsLine } from "./needs.js";
 import { normalizeWant, wantFor, wantLine } from "./wants.js";
+import { knownTagNames } from "./perception.js";
 import {
   availableEconomyActions,
   economyBrief,
@@ -41,6 +42,17 @@ function urgeContext(state) {
     rest: state.needs?.rest || 0,
     curiosity: state.needs?.curiosity || 0,
   };
+}
+
+function observationTargets(state) {
+  const tags = knownTagNames(state).filter(
+    (tag) => tag && !["here", "ground", "sky"].includes(tag),
+  );
+  return [...(tags.length ? tags : []), "sky", "around"];
+}
+
+function targetsFor(state, spec) {
+  return spec.observation ? observationTargets(state) : spec.targets;
 }
 
 function weightFor(action, context, justMoved = false) {
@@ -169,6 +181,15 @@ export function fakeDecide(state, now) {
     action = pick(playable);
   }
   const spec = ACTIONS[action];
+  const targetOptions = targetsFor(state, spec);
+  const recentTargets = state.log
+    .filter((entry) => entry.action === action)
+    .slice(-3)
+    .map((entry) => entry.target);
+  const freshTargets =
+    spec.observation && recentTargets.length
+      ? targetOptions.filter((target) => !recentTargets.includes(target))
+      : targetOptions;
   const wants = Array.isArray(state.wants) ? state.wants : [];
   const requestedWant =
     wants.length < CONFIG.want.maxActive &&
@@ -181,9 +202,11 @@ export function fakeDecide(state, now) {
       ? state.wonder?.follow || pick(WEB_TOPICS)
       : spec.economy
         ? economyTargetFor(state, action, now)
-        : spec.targets.length
-          ? pick(spec.targets)
-          : "",
+        : freshTargets.length
+          ? pick(freshTargets)
+          : spec.targets.length
+            ? pick(spec.targets)
+            : "",
     feeling: feelingFrom(state.emotions, state.energy),
     thought: thoughtFor(state, action),
     want: requestedWant?.text || "",
@@ -215,7 +238,7 @@ export function buildBrief(state, now) {
     (lock) => `${lock.action}: ${lock.reason}`,
   );
   const actions = playableActions().map(
-    (name) => `${name} [${ACTIONS[name].targets.join(", ")}]`,
+    (name) => `${name} [${targetsFor(state, ACTIONS[name]).join(", ")}]`,
   );
   const offer = economyOffer(state, now);
   for (const name of ["create", "sell", "buy"]) {
@@ -565,6 +588,9 @@ export function validateDecision(data, state, now) {
     const options = state.dynamicTargets?.[action] || [];
     target = options.includes(wanted) ? wanted : options[0] || "";
     if (!target) throw new Error(`${action} has nothing to target right now`);
+  } else if (spec.observation) {
+    const options = observationTargets(state);
+    target = options.includes(wanted) ? wanted : pick(options);
   } else if (spec.targets.length === 0) {
     target = "";
   } else if (spec.targets.includes(wanted)) {

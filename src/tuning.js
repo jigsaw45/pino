@@ -5,7 +5,10 @@ import { CONFIG } from "./config.js";
 
 export const TUNING = [
   { key: "boost", label: "New-action boost", min: 0.005, max: 0.05, step: 0.005, digits: 3 },
-  { key: "repeatMultiplier", label: "Repeat penalty", min: 1, max: 12, step: 0.5, digits: 1, suffix: "×" },
+  { key: "repeatMultiplier", label: "Rut penalty", min: 1, max: 12, step: 0.5, digits: 1, suffix: "×" },
+  { key: "setbackWeight", label: "Setback weight", min: 1, max: 15, step: 0.5, digits: 1, suffix: "×" },
+  { key: "actionFatigue", label: "Action fatigue", min: 0, max: 1, step: 0.05, digits: 2 },
+  { key: "energyRecovery", label: "Energy recovery", min: 0, max: 0.1, step: 0.005, digits: 3 },
   { key: "drift", label: "Emotion drift", min: 0, max: 0.1, step: 0.005, digits: 3 },
   { key: "moodCap", label: "Mood cap / turn", min: 0.02, max: 0.3, step: 0.01, digits: 2 },
   { key: "thinkCalm", label: "Think · calm", min: 4, max: 40, step: 1, digits: 0, suffix: "s" },

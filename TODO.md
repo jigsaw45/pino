@@ -244,9 +244,10 @@ For you, not for the creature. Same page, extra tab, no build step.
 - [x] Server endpoints under `/api/admin/*`, bound to loopback, guarded by
       `PINO_ADMIN_TOKEN` when it is set and required on every mutating call.
       Explicitly not real auth: local tool only, and said so in the README.
-- [x] Live config sliders: `boost`, `repeatMultiplier`, `drift`, `moodCap`,
-      both think intervals, lock duration, with reset to defaults. Overrides
-      persist to `data/config.json` and the server clamps every value.
+- [x] Live config sliders: `boost`, `repeatMultiplier`, `setbackWeight`,
+      `actionFatigue`, `energyRecovery`, `drift`, `moodCap`, both think
+      intervals, lock duration, with reset to defaults. Overrides persist to
+      `data/config.json` and the server clamps every value.
 - [x] Actions: force a think, send a newsletter, lock a random action, trigger
       a lookup, age memory by two weeks and reset the creature. Forcing a
       specific action exists as a route (`/api/admin/action`). Resetting
@@ -509,7 +510,7 @@ world exists to carry.
 
 ## 8. Foundations this exposes
 
-- [x] A full test suite (`node --test`) for what must not regress: 76 tests
+- [x] A full test suite (`node --test`) for what must not regress: 82 tests
       cover manifest validation, movement/collisions, tag targets, the offering
       state machine, standing caps, judge fallback, the clock, editor payloads,
       wants/fulfilment and the talk-removal migration.

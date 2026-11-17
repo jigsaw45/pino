@@ -143,13 +143,17 @@ function rightNow(state) {
     return "Wamdarius is looking at something a visitor left.";
   }
   if (current.action === "look") {
-    return "Wamdarius is looking around the yard.";
+    return current.target && current.target !== "around"
+      ? `Wamdarius is looking at ${placeOf(current.target)}.`
+      : "Wamdarius is looking around the yard.";
   }
   if (current.action === "call_out") {
     return "Wamdarius is calling out across the yard.";
   }
   if (current.action === "reach") {
-    return "Wamdarius is reaching for something nearby.";
+    return current.target && current.target !== "around"
+      ? `Wamdarius is reaching toward ${placeOf(current.target)}.`
+      : "Wamdarius is reaching for something nearby.";
   }
   const activity = ACTIVITY[current.action] || clean(current.action).replaceAll("_", " ");
   const place = placeOf(current.target);

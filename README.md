@@ -96,9 +96,15 @@ draw calls, triangles, phase and the in-world clock.
 - An optional Ollama brain with output validation and fake fallback. The mode
   comes from `PINO_BRAIN=fake|auto|ollama` at startup, or the chip in the HUD
   (`POST /api/admin/brain`). By default the server probes Ollama once.
-- Emotion, mood, energy, repetition penalty, action lockouts, newsletters, and
-  a live HUD in movable windows for **Now**, **Offerings**, **Journal**,
-  **Memory**, **Preferences** and **Admin**.
+- **A Pino-style felt model.** A new move gives a small lift; a setback weighs
+  7.5× more. Repeating the *same exact thing* with nothing changed earns
+  nothing, then turns into a rut and lowers mood. Looking at different things,
+  walking in different directions, or doing the same thing after the world has
+  changed is variety, not repetition: it may tire the action a little but never
+  takes mood away. Energy fades toward a baseline instead of only draining.
+- Emotion, mood, energy, action lockouts, newsletters, and a live HUD in movable
+  windows for **Now**, **Offerings**, **Journal**, **Memory**,
+  **Preferences** and **Admin**.
 - **Preferences, earned not assigned.** The Preferences window ranks the
   memories he holds most strongly and returns to most often, plus the actions he
   actually chooses most. Both lists start empty and fill only as he lives.

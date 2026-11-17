@@ -1,11 +1,19 @@
 export const CONFIG = {
-  // Reward / repetition
+  // Reward / repetition. Pino's felt model: a win is small, a setback is 7.5x
+  // heavier, and repetition only turns negative when it is the same exact thing
+  // again with nothing changed. A varied run (looking at different things) only
+  // tires the action, it does not punish it.
   boost: 0.015,
-  repeatMultiplier: 7,
+  repeatMultiplier: 7.5,
   ababExtra: 0.06,
   moodCap: 0.12,
   energyCap: 0.1,
-  wastedPenalty: 0.04,
+  setbackWeight: 7.5,
+  rutGrace: 1,
+  actionFatigue: 0.35,
+  actionFatigueFloor: 0.3,
+  energyBaseline: 0.55,
+  energyRecovery: 0.02,
   drift: 0.025,
   logSize: 12,
   promptHistory: 5,
@@ -336,6 +344,7 @@ export const ACTIONS = {
   look: {
     targets: ["around"],
     travel: false,
+    observation: true,
     energy: -0.01,
     effects: { boredom: -0.04, anxiety: -0.02 },
     needEffects: { curiosity: -0.03 },
@@ -344,6 +353,7 @@ export const ACTIONS = {
   reach: {
     targets: ["around"],
     travel: false,
+    observation: true,
     energy: -0.02,
     effects: { joy: 0.04, boredom: -0.03 },
     needEffects: { curiosity: -0.02 },
@@ -399,6 +409,7 @@ export const ACTIONS = {
   call_out: {
     targets: ["around"],
     travel: false,
+    observation: true,
     energy: -0.03,
     effects: { loneliness: -0.08, joy: 0.02 },
     urge: { loneliness: 3.2 },

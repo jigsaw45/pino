@@ -28,14 +28,33 @@ export function canSee(state, prop, config = CONFIG.world) {
 // the caller can mark the state dirty once instead of on every world step.
 export function markSeen(state, world, now = Date.now()) {
   if (!state.seen || typeof state.seen !== "object") state.seen = {};
+  if (!state.knownTags || typeof state.knownTags !== "object") {
+    state.knownTags = {};
+  }
   let changed = false;
   for (const prop of world?.props || []) {
     if (state.seen[prop.id]) continue;
     if (!canSee(state, prop)) continue;
     state.seen[prop.id] = now;
+    for (const tag of prop.tags || []) state.knownTags[tag] = now;
     changed = true;
   }
   return changed;
+}
+
+export function rebuildKnownTags(state, world) {
+  const tags = {};
+  const seen = state?.seen || {};
+  for (const prop of world?.props || []) {
+    if (!seen[prop.id]) continue;
+    for (const tag of prop.tags || []) tags[tag] = seen[prop.id];
+  }
+  state.knownTags = tags;
+  return tags;
+}
+
+export function knownTagNames(state) {
+  return Object.keys(state?.knownTags || {});
 }
 
 export function seenProps(state, world) {
@@ -64,12 +83,10 @@ export function nearestSeenProp(state, world, tag) {
 }
 
 export function pruneSeen(state, world) {
-  if (!state.seen || typeof state.seen !== "object") {
-    state.seen = {};
-    return;
-  }
+  if (!state.seen || typeof state.seen !== "object") state.seen = {};
   const ids = new Set((world?.props || []).map((prop) => prop.id));
   for (const id of Object.keys(state.seen)) {
     if (!ids.has(id)) delete state.seen[id];
   }
+  rebuildKnownTags(state, world);
 }

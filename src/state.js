@@ -32,6 +32,7 @@ export function createState(now) {
     harvest: {},
     // Props he has actually seen. Discovery is permanent until a reset.
     seen: {},
+    knownTags: {},
     // Lifetime counts of what he has actually done. Used by the Preferences
     // window; it is a habit counter, not a reward.
     actionCounts: {},
@@ -135,30 +136,33 @@ export function lockRandom(state, now) {
 }
 
 export function lockOverused(state, now) {
+  // A rut is the same action at the same target, not the same verb. Looking at
+  // four different things is variety, so it must not earn a lock.
   const counts = new Map();
   for (const entry of state.log) {
     if (entry.wasted || ACTIONS[entry.action]?.reserved) continue;
-    counts.set(entry.action, (counts.get(entry.action) || 0) + 1);
+    const key = entry.key || `${entry.action}|${entry.target || ""}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
   }
-  let top = null;
+  let topKey = null;
   let topCount = 0;
-  for (const [action, count] of counts) {
+  for (const [key, count] of counts) {
     if (count > topCount) {
-      top = action;
+      topKey = key;
       topCount = count;
     }
   }
-  if (!top || topCount < CONFIG.overuseCount) return null;
-  const reason = "you've been doing that a lot, so it's blocked for now";
-  return addLock(state, top, reason, now) ? top : null;
+  if (!topKey || topCount < CONFIG.overuseCount) return null;
+  const action = topKey.split("|")[0];
+  const reason = "you keep doing that same thing, so it is blocked for now";
+  return addLock(state, action, reason, now) ? action : null;
 }
 
 export function tickLocks(state, now) {
+  // Pino's restrictions come from rules, needs and the repetition guard, not
+  // from a random action lockout. Automatic locks are off; the Admin "Lock
+  // random" button still exists for testing the lock plumbing.
   state.locks = activeLocks(state, now);
-  if (now < state.nextLockAt) return;
-  lockRandom(state, now);
-  lockOverused(state, now);
-  state.nextLockAt = now + rand(CONFIG.lockEveryMin, CONFIG.lockEveryMax) * 1000;
 }
 
 export function makeNewsletter(places = []) {

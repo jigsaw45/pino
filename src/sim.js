@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { ACTIONS, CONFIG, clamp01, validateConfig } from "./config.js";
 import { buildBrief, createBrain, fakeDecide, feelingFrom, validateDecision } from "./brain.js";
 import {
+  driftEnergy,
   excitementOf,
   scoreDecision,
   selfCheck,
@@ -61,7 +62,7 @@ import { lookupTopic } from "./fetch-page.js";
 import { ROOT, appendText, readJson, readText, writeJson, writeJsonSync } from "./persist.js";
 import { clampToWorld } from "./physics.js";
 import { advanceClock, formatClock } from "./clock.js";
-import { beginTravel, motionFrame, motionKey, stepBody } from "./movement.js";
+import { beginTravel, motionFrame, motionKey, stepBody, wanderPoint } from "./movement.js";
 import { markSeen, pruneSeen } from "./perception.js";
 import {
   placesOf,
@@ -188,6 +189,12 @@ function hydrateState(saved, now, world) {
     seen:
       saved.seen && typeof saved.seen === "object" && !Array.isArray(saved.seen)
         ? { ...saved.seen }
+        : {},
+    knownTags:
+      saved.knownTags &&
+      typeof saved.knownTags === "object" &&
+      !Array.isArray(saved.knownTags)
+        ? { ...saved.knownTags }
         : {},
     actionCounts:
       saved.actionCounts &&
@@ -502,6 +509,22 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       }
     }
 
+    // A wander has no named target, so its repetition key comes from the
+    // destination, not the word "somewhere". That way ten walks in ten
+    // directions are variety, while circling the same spot is a rut.
+    let plannedPoint = null;
+    const actionSpec = ACTIONS[decision.action];
+    if (actionSpec?.wander && !decision.wasted) {
+      plannedPoint = wanderPoint(world, state.body, {
+        action: decision.action,
+      });
+      if (plannedPoint) {
+        decision.rutKey = `${decision.action}|${Math.round(
+          plannedPoint.x / 2,
+        )},${Math.round(plannedPoint.z / 2)}`;
+      }
+    }
+
     const scored = scoreDecision(state, decision, at);
     state.emotions = scored.emotions;
     state.energy = scored.energy;
@@ -560,7 +583,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         if (!goal) state.inspecting = null;
       }
     } else {
-      goal = beginTravel(state, world, decision);
+      goal = beginTravel(state, world, decision, plannedPoint);
     }
     if (!goal) {
       state.goal = null;
@@ -1070,6 +1093,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     if (!ready || !world) return;
     const dt = 1 / CONFIG.world.hz;
     tickDrift(state, dt);
+    state.energy = driftEnergy(state.energy, dt);
     const beforeClock = state.clockMinutes;
     const nextClock = advanceClock(beforeClock, dt);
     if (nextClock < beforeClock) {
@@ -1424,6 +1448,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.needs = { ...fresh.needs };
     state.inventory = { ...fresh.inventory };
     state.seen = {};
+    state.knownTags = {};
     markSeen(state, world, Date.now());
     state.actionCounts = {};
     state.wants = [];

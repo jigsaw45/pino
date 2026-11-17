@@ -689,11 +689,13 @@ function renderNow(now) {
         .map((entry) => {
           const mark = entry.wasted
             ? "blocked"
-            : entry.pattern
-              ? "pattern"
-              : entry.repeat
-                ? "repeat"
-                : "new";
+            : entry.rut
+              ? "rut"
+              : entry.pattern
+                ? "pattern"
+                : entry.repeat
+                  ? "repeat"
+                  : "new";
           const dir = entry.moodDelta >= 0 ? "up" : "down";
           return `<li>${esc(entry.action)} → ${esc(entry.target || "—")} <em>${mark}</em><span class="delta ${dir}">${signed(entry.moodDelta)}</span></li>`;
         })

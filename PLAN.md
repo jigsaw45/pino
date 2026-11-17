@@ -73,14 +73,23 @@ calls are async and guarded, so a slow brain delays one thought, never the tick.
 
 ### Scoring
 
-- New action: `+boost` mood/energy.
-- Repeat (same action **and** target): `-7 * boost * times` in the log window.
+- New action: `+boost`, reduced by action fatigue when the same kind of move
+  keeps coming up. Variety only earns less; it is never punished.
+- Same action **and** target with the world unchanged: the first repeat earns
+  nothing, and later ones become a rut with a negative mood delta.
+- A different target, or the same target after the world changed (movement,
+  discovery, a reading, a new want, a visitor's offering), is variety and is not
+  a rut.
 - A-B-A-B pattern: extra penalty.
-- Locked action picked anyway: wasted turn, small penalty, no crash.
-- Mood change per decision is capped, and emotions drift back toward neutral.
+- Locked action picked anyway: a wasted turn, weighted 7.5× a win, no crash.
+- Mood change per decision is capped, emotions drift back toward neutral, and
+  energy fades toward a baseline instead of only draining.
+- The repetition key for wandering is the destination, not the word
+  `somewhere`, so walking in ten directions is ten new things.
 
-All of it is in `src/config.js` (`boost`, `repeatMultiplier`, `moodCap`,
-`energyCap`, `drift`, `logSize`, ...).
+All of it is in `src/config.js` (`boost`, `repeatMultiplier`, `setbackWeight`,
+`actionFatigue`, `rutGrace`, `moodCap`, `energyCap`, `energyRecovery`, `drift`,
+`logSize`, ...).
 
 ### Brains
 
@@ -284,8 +293,10 @@ probe from the page any more, so the browser console stays clean.
 ## Verified
 
 - Page loads, world renders, HUD updates.
-- Fake brain commits decisions; repeat penalty is 7x and capped.
-- Locks expire and overused actions get locked.
+- Fake brain commits decisions; a rut earns nothing, then a capped negative
+  penalty, while varied targets stay positive.
+- Locks expire and an exact repeated action/target can be locked; variety does
+  not trip the overuse lock.
 - Newsletter effects apply and the world marker moves.
 - `look_up` returns trimmed Wikipedia text into the Reading panel.
 - `?body=blob` renders and animates the alternate body.
@@ -347,7 +358,7 @@ probe from the page any more, so the browser console stays clean.
   refused by the allowlist.
 - **Mind.** The store starts empty; there are no hand-written lines. Sleep at
   23:00 (forced with the Admin button) produced the first first-person memory
-  from the day log, and strength decayed as expected. 76 tests pass, including
+  from the day log, and strength decayed as expected. 82 tests pass, including
   section caps, revisions, associative recall, the consolidation parser and the
   markdown mirror.
 - **M8.** A real HTTP run left an offering, the creature noticed it, walked over

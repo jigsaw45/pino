@@ -10,7 +10,7 @@ Read in this order: this file → `PLAN.md` → `TODO.md` §6–§8.
 **Status 2026-11-16:** M7 and M8 are complete. Shipped: WS1 (manifest, physics,
 fallbacks, vendored three), WS2 (talk removed), WS3 (server body, 10 Hz step,
 motion SSE), WS4 (freecam, rendering, interpolation), WS5 (offerings, standing,
-judge, crystals), WS6 (in-page editor), the day clock and WS7 (76 tests, a real
+judge, crystals), WS6 (in-page editor), the day clock and WS7 (82 tests, a real
 smoke script, admin guard, debug overlay, measured performance). A post-M8 mind
 revamp replaced the factual store with three first-person sections, a daily log
 and sleep consolidation (see §14). A needs/food/action pass and a public-viewing
@@ -1021,7 +1021,7 @@ Replaced the factual memory store with a first-person mind:
 - Offerings now write a relationship memory; readings are distilled as one
   first-person thing he will remember, not a definition.
 - Admin: **Sleep now**, per-line Forget, fetch log and brain diagnostics.
-- 76 tests pass, including section caps, revisions, associative recall,
+- 82 tests pass, including section caps, revisions, associative recall,
   consolidation parsing, wants and markdown.
 
 
@@ -1095,6 +1095,7 @@ the gap list after the needs/actions pass, and what was changed now.
 | Body / place | Kiwi in a town, 24/7 | A fixed yard; body was a placeholder | **Fixed now:** rigged Hollow Walker with walk/run clips; donkey/kiwi alternates; the yard is still a template, not a town |
 | Needs | Hunger, rest, safety, curiosity | Emotions and energy only | **Fixed now:** hunger, rest, curiosity, with drift and urges |
 | Food | Forage, eat, drink, cooldown, cost when not hungry | None | **Fixed now:** forage → berry inventory → eat; drink at the puddle; sleep at night |
+| Mood / energy | Asymmetric setbacks (7.5× a win), decay, action fatigue, a repetition guard that only fires when nothing changed | Emotion bars and a fixed repeat penalty on action+target | **Fixed now:** 7.5× setbacks, diminishing reward for a tired action, exact-rut mood penalty after a grace repeat, passive energy recovery; varied targets are never punished |
 | Actions | ~12 place tools | 8 movement/act + lookup/inspect/economy | **Fixed now:** added forage, eat, drink, sleep, dance |
 | Tool catalog | Finite, preconditions, validate after think | Mostly finite, but gating split | **Partial:** needs and economy are separate offer families; a single `src/tools.js` wrapper is still M10 |
 | Memory | Three markdown files, sleep rewrite, finite slots | Fact table | **Fixed:** mind sections, daily log, sleep, revisions, markdown mirrors |
