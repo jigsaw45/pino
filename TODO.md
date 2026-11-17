@@ -510,7 +510,7 @@ world exists to carry.
 
 ## 8. Foundations this exposes
 
-- [x] A full test suite (`node --test`) for what must not regress: 82 tests
+- [x] A full test suite (`node --test`) for what must not regress: 85 tests
       cover manifest validation, movement/collisions, tag targets, the offering
       state machine, standing caps, judge fallback, the clock, editor payloads,
       wants/fulfilment and the talk-removal migration.

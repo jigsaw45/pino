@@ -38,6 +38,8 @@ export function createState(now) {
     actionCounts: {},
     lastForageAt: 0,
     lastDrinkAt: 0,
+    lastOrderAt: 0,
+    pendingMeal: null,
     toolOffers: {},
     // A list of specific things he is asking for. Starts empty.
     wants: [],
@@ -60,6 +62,7 @@ export function createState(now) {
     newsletter: null,
     reading: null,
     lastLookupAt: 0,
+    pendingLookup: null,
     // Curiosity: one open question, and the chain of pages that led to it.
     // Both are state, not a log of thoughts.
     wonder: null,

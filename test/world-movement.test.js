@@ -188,6 +188,20 @@ test("wanderPoint never returns a point outside the world", () => {
   }
 });
 
+test("browsing the web walks to the internet cafe", () => {
+  const state = createState(0);
+  atSpawn(state, world);
+  state.seen = { "internet-cafe-1": 1 };
+  const goal = beginTravel(state, world, {
+    action: "look_up",
+    target: "owls",
+    wasted: false,
+  });
+  assert.ok(goal);
+  assert.equal(goal.id, "internet-cafe-1");
+  assert.equal(goal.target, "owls");
+});
+
 test("walking never leaves the world, even after many decisions", () => {
   const state = createState(0);
   atSpawn(state, world);

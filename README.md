@@ -69,7 +69,7 @@ draw calls, triangles, phase and the in-world clock.
 - **A data-driven template.** `world/world.json` defines convex areas, props,
   tags and affordances; action targets are tags, so a new bench needs no code.
   Every prop has a procedural fallback and an optional GLB. The template is
-  32 × 32 m with 19 props (15 functional, 4 decorative), including one real
+  32 × 32 m with 21 props (17 functional, 4 decorative), including one real
   `box.glb` to prove the loader.
 - **A drone camera.** Freecam controls, clamped to the world, with a look-at key
   and a spectator mode.
@@ -79,15 +79,19 @@ draw calls, triangles, phase and the in-world clock.
   only works after he has actually seen that prop. Discovery is by sight — near
   things are noticed even behind him, farther things have to be in front — and
   the World card shows how much of the yard he has found.
+- **An internet cafe and a restaurant.** The cafe is a real building in the yard:
+  he has to find it, walk there, and then the web-reading tool starts when he
+  arrives. The restaurant works the same way; when he is hungry he can walk over
+  and order **any food he can name**, which fills him up and lifts his mood.
 - A fake brain that is weighted by the creature's emotions, so it works with no
   AI installed. It mixes travel with in-place actions (`think`, `listen`,
   `wait`, `dance`, `stretch`), reads the web, forages and sleeps; after a move
   it deliberately favours staying put for a turn.
 - **Movable windows instead of a fixed side panel.** The left side is now a slim
-  rail: **Now**, **Offerings**, **Journal**, **Memory** and **Admin** open as
-  floating windows you can drag by the header and close with the ×. Their
-  position and open/closed state survive a reload, and the rail buttons reopen
-  them. The world gets the rest of the screen.
+  rail: **Now**, **Offerings**, **Journal**, **Memory**, **Preferences** and
+  **Admin** open as floating windows you can drag by the header and close with
+  the ×. Their position and open/closed state survive a reload, and the rail
+  buttons reopen them. The world gets the rest of the screen.
 - **Wants are a list of specific requests.** He can ask for an object, a new
   world feature, a tool, an action, or anything else he can name, with a short
   reason attached. The **Wants** section in the Now window and the offerings

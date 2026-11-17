@@ -40,6 +40,7 @@ const ACTIVITY = {
   forage: "foraging",
   eat: "eating",
   drink: "drinking",
+  order_food: "ordering food",
   inspect: "inspecting",
   create: "making something",
   sell: "selling something",
@@ -131,7 +132,10 @@ function rightNow(state) {
   if (!current) return "Wamdarius is just waking up.";
   if (current.wasted) return "Wamdarius is stuck for a moment, trying again.";
   if (current.action === "look_up") {
-    return `Wamdarius is reading about ${clean(current.target) || "something"}.`;
+    const topic = clean(current.target) || "something";
+    return state.phase === "moving"
+      ? `Wamdarius is heading to the internet cafe to read about ${topic}.`
+      : `Wamdarius is reading about ${topic} at the internet cafe.`;
   }
   if (current.action === "walk") {
     return "Wamdarius is walking somewhere new.";
@@ -157,7 +161,7 @@ function rightNow(state) {
   }
   const activity = ACTIVITY[current.action] || clean(current.action).replaceAll("_", " ");
   const place = placeOf(current.target);
-  const needsPlace = ["forage", "drink", "rest", "sleep"].includes(
+  const needsPlace = ["forage", "drink", "rest", "sleep", "order_food"].includes(
     current.action,
   ) && place;
   return `Wamdarius is ${activity}${needsPlace ? ` at ${place}` : ""}.`;

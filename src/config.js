@@ -168,6 +168,8 @@ export const CONFIG = {
     sleepAbove: 0.45,
     forageCooldownMs: 60000,
     drinkCooldownMs: 30000,
+    restaurantCooldownMs: 60000,
+    orderHungerAbove: 0.35,
   },
 
   // Wants are a list of specific things he is asking for. A want can be an
@@ -426,7 +428,10 @@ export const ACTIONS = {
     reserved: true,
     lookup: true,
     targets: [],
-    travel: false,
+    travel: true,
+    // Sit at the internet cafe, then read. The topic is free text; `place` is
+    // what the body walks to first.
+    place: "internet-cafe",
     energy: -0.01,
     effects: { boredom: -0.03 },
     needEffects: { curiosity: -0.12 },
@@ -475,6 +480,19 @@ export const ACTIONS = {
     energy: -0.005,
     effects: { joy: 0.02, anxiety: -0.01 },
     urge: { hunger: 0.6 },
+  },
+  order_food: {
+    reserved: true,
+    need: "order_food",
+    targets: ["restaurant"],
+    travel: true,
+    // The dish itself is free text (`decision.food`), because a restaurant can
+    // serve anything that exists. The target is only the building.
+    freeFood: true,
+    energy: -0.01,
+    effects: { joy: 0.05 },
+    needEffects: { curiosity: -0.01 },
+    urge: { hunger: 3.4 },
   },
   sleep: {
     reserved: true,

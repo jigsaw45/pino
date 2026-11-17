@@ -26,6 +26,8 @@ export const FALLBACK_NAMES = [
   "plinth",
   "lamp",
   "bush",
+  "internet-cafe",
+  "restaurant",
   "generic",
 ];
 

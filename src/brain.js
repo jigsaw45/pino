@@ -97,8 +97,9 @@ const ACTION_WORDS = {
   forage: "forage",
   eat: "eat",
   drink: "drink",
+  order_food: "order a proper meal",
   sleep: "sleep",
-  look_up: "look something up",
+  look_up: "go online at the internet cafe",
 };
 
 const THOUGHT_REASONS = {
@@ -131,6 +132,33 @@ const WEB_TOPICS = [
   "night animals",
 ];
 
+const FOODS = [
+  "ramen",
+  "dumplings",
+  "a cheese omelette",
+  "pancakes",
+  "roast chicken",
+  "a bowl of pho",
+  "a bean burrito",
+  "fish and chips",
+  "mushroom risotto",
+  "a chocolate croissant",
+  "lentil curry",
+  "a slice of pizza",
+  "a grilled cheese sandwich",
+  "a plate of sushi",
+  "a baked potato",
+  "a warm pretzel",
+  "a fruit salad",
+  "a bowl of soup",
+  "a taco",
+  "a burger",
+  "a plate of pasta",
+  "a mango",
+  "a bowl of cereal",
+  "toast with butter",
+];
+
 export function thoughtFor(state, action) {
   if ((state.needs?.hunger || 0) > 0.72) {
     return "I was hungry, and the berries were the only thing on my mind";
@@ -159,7 +187,8 @@ export function fakeDecide(state, now) {
     .filter(([, offer]) => offer?.ok)
     .map(([name]) => name);
   const canLookUp =
-    Date.now() - (state.lastLookupAt || 0) >= CONFIG.lookup.cooldownMs;
+    Date.now() - (state.lastLookupAt || 0) >= CONFIG.lookup.cooldownMs &&
+    knownTagNames(state).includes("internet-cafe");
   const playable = [
     ...playableActions(),
     ...availableEconomyActions(state, now),
@@ -209,6 +238,7 @@ export function fakeDecide(state, now) {
             : "",
     feeling: feelingFrom(state.emotions, state.energy),
     thought: thoughtFor(state, action),
+    food: action === "order_food" ? pick(FOODS) : "",
     want: requestedWant?.text || "",
     wants: requestedWant ? [requestedWant] : [],
     // Not every turn is curious; a question every few turns keeps the HUD
@@ -250,7 +280,8 @@ export function buildBrief(state, now) {
   // No tool, no behavior: while a lookup is cooling down it is not offered at
   // all, so the model cannot pick it every turn.
   const canLookup =
-    Date.now() - (state.lastLookupAt || 0) >= CONFIG.lookup.cooldownMs;
+    Date.now() - (state.lastLookupAt || 0) >= CONFIG.lookup.cooldownMs &&
+    knownTagNames(state).includes("internet-cafe");
   const offeredLookups = canLookup ? lookups : [];
   const dynamicInspect = state.dynamicTargets?.inspect || [];
   if (dynamicInspect.length) {
@@ -273,6 +304,8 @@ export function buildBrief(state, now) {
     `you have only seen the parts of the yard you have explored (${Object.keys(state.seen || {}).length} things so far); nothing else is on your map.`,
     "you can want anything: a new feature or object in the world, a tool you could use, an action you could take, or a change to the yard. be specific. give a short reason why.",
     "you may add at most one new want per thought. do not repeat a want that is already in your list.",
+    "if you choose order_food, name any dish that exists in the food field. the restaurant can make it.",
+    "if you choose look_up, you will walk to the internet cafe first and read the page when you arrive.",
   ];
   if (!Array.isArray(state.wants) || state.wants.length === 0) {
     lines.push(
@@ -324,7 +357,7 @@ export function buildBrief(state, now) {
   }
   lines.push(`you can: ${[...actions, ...offeredLookups].join(", ")}`);
   lines.push(
-    'answer with only one json object, no other text: {"action":"one action word from the list above","target":"one of that action\'s targets","feeling":"one word","thought":"one short sentence on why","want":{"text":"a specific thing you want, starting with I want","why":"one short reason","kind":"world|tool|action|object|anything"},"wonder":"a short question you are curious about, or empty"}',
+    'answer with only one json object, no other text: {"action":"one action word from the list above","target":"one of that action\'s targets","feeling":"one word","thought":"one short sentence on why","food":"if the action is order_food, name any food you want; otherwise empty","want":{"text":"a specific thing you want, starting with I want","why":"one short reason","kind":"world|tool|action|object|anything"},"wonder":"a short question you are curious about, or empty"}',
     "a want is a request, not an action. it can be anything: a new world feature, a tool you could use, an action you could take, an object, or a change to the yard. be specific, and say why in a short phrase. use an empty object if you do not need to add one.",
   );
   return lines.join("\n");
@@ -624,11 +657,16 @@ export function validateDecision(data, state, now) {
     .slice(0, CONFIG.want.maxPerThink)
     .map((item) => normalizeWant(typeof item === "string" ? { text: item } : item, now))
     .filter(Boolean);
+  const food = String(data.food ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
   return {
     action,
     target,
     feeling,
     thought,
+    food: /^(none|null|nil|n\/a|empty|string|food)$/i.test(food) ? "" : food,
     want: wants[0]?.text || "",
     wants,
     wonder,

@@ -142,6 +142,41 @@ test("availableNeedActions mirrors the offers", () => {
   assert.ok(!actions.includes("sleep"));
 });
 
+test("the restaurant serves any food when he is hungry and has seen it", () => {
+  const state = fresh(100000);
+  state.needs.hunger = 0.82;
+  state.seen["restaurant-1"] = 1;
+  const offer = needsOffer(state, world, 100000);
+  assert.equal(offer.order_food.ok, true);
+  assert.deepEqual(offer.order_food.targets, ["restaurant"]);
+
+  const result = applyNeedAction(
+    state,
+    world,
+    { action: "order_food", food: "a bowl of ramen" },
+    100000,
+  );
+  assert.equal(result.ok, true);
+  assert.match(result.text, /ramen/);
+  assert.ok(state.needs.hunger < 0.2);
+  assert.equal(state.lastOrderAt, 100000);
+
+  const again = applyNeedAction(
+    state,
+    world,
+    { action: "order_food", food: "pancakes" },
+    110000,
+  );
+  assert.equal(again.ok, false);
+});
+
+test("the restaurant is not offered when it has not been seen", () => {
+  const state = fresh(100000);
+  state.needs.hunger = 0.9;
+  delete state.seen["restaurant-1"];
+  assert.equal(needsOffer(state, world, 100000).order_food.ok, false);
+});
+
 test("night is the dark part of the in-world clock", () => {
   assert.equal(isNight(0), true);
   assert.equal(isNight(5 * 60), true);

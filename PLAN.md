@@ -44,7 +44,7 @@ loop that will run inside that world.
 | Live tuning | `src/tuning.js` | Done, shared with the viewer |
 | 3D world + swappable bodies | `src/world.js` | Done, manifest + freecam |
 | Viewer (HUD, SSE, controls) | `src/viewer.js` | Done, render-only |
-| World data | `world/world.json` | Done, 32 × 32 m template, 19 props |
+| World data | `world/world.json` | Done, 32 × 32 m template, 21 props |
 | Static + SSE + API server | `server.js` | Done, no dependencies |
 
 ### The loop
@@ -358,7 +358,7 @@ probe from the page any more, so the browser console stays clean.
   refused by the allowlist.
 - **Mind.** The store starts empty; there are no hand-written lines. Sleep at
   23:00 (forced with the Admin button) produced the first first-person memory
-  from the day log, and strength decayed as expected. 82 tests pass, including
+  from the day log, and strength decayed as expected. 85 tests pass, including
   section caps, revisions, associative recall, the consolidation parser and the
   markdown mirror.
 - **M8.** A real HTTP run left an offering, the creature noticed it, walked over

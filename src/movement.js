@@ -90,7 +90,7 @@ export function beginTravel(state, world, decision, overridePoint = null) {
     overridePoint ||
     (spec.wander
       ? wanderPoint(world, state.body, { action: decision.action })
-      : knownTargetFor(state, world, decision.target));
+      : knownTargetFor(state, world, spec.place || decision.target));
   if (!point || point.air) return null;
 
   const goal = {

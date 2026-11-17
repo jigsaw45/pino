@@ -204,6 +204,11 @@ function hydrateState(saved, now, world) {
         : {},
     lastForageAt: finite(saved.lastForageAt, 0),
     lastDrinkAt: finite(saved.lastDrinkAt, 0),
+    lastOrderAt: finite(saved.lastOrderAt, 0),
+    pendingMeal:
+      saved.pendingMeal && typeof saved.pendingMeal === "object"
+        ? saved.pendingMeal
+        : null,
     wants: (() => {
       const raw = Array.isArray(saved.wants)
         ? saved.wants
@@ -241,6 +246,10 @@ function hydrateState(saved, now, world) {
     wonder: saved.wonder && typeof saved.wonder === "object" ? saved.wonder : null,
     thread: saved.thread && typeof saved.thread === "object" ? saved.thread : null,
     lastLookupAt: finite(saved.lastLookupAt, 0),
+    pendingLookup:
+      saved.pendingLookup && typeof saved.pendingLookup === "object"
+        ? saved.pendingLookup
+        : null,
     current: saved.current && typeof saved.current === "object" ? saved.current : null,
     brief: typeof saved.brief === "string" ? saved.brief : "",
     nextLockAt: finite(saved.nextLockAt, base.nextLockAt),
@@ -459,6 +468,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   }
 
   function commit(decision, at) {
+    state.pendingLookup = null;
+    if (decision.action !== "order_food") state.pendingMeal = null;
     // An inspect without a noticed offering is a stale action from a model that
     // saw an older brief. Count it as wasted rather than walking to a prop that
     // has nothing to do with the offer.
@@ -472,7 +483,11 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     // scoring so a stale offer is a wasted turn and an eat when full still
     // consumes the berry without earning a reward.
     let needResult = null;
-    if (NEED_ACTIONS.includes(decision.action) && !decision.wasted) {
+    if (
+      NEED_ACTIONS.includes(decision.action) &&
+      decision.action !== "order_food" &&
+      !decision.wasted
+    ) {
       needResult = applyNeedAction(state, world, decision, at);
       if (!needResult.ok) {
         decision.wasted = true;
@@ -514,6 +529,9 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     // directions are variety, while circling the same spot is a rut.
     let plannedPoint = null;
     const actionSpec = ACTIONS[decision.action];
+    if (decision.action === "order_food" && !decision.food) {
+      decision.food = "something good";
+    }
     if (actionSpec?.wander && !decision.wasted) {
       plannedPoint = wanderPoint(world, state.body, {
         action: decision.action,
@@ -543,6 +561,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.current = {
       action: decision.action,
       target: decision.target,
+      food: decision.food || "",
       feeling: decision.feeling,
       thought: decision.thought || "",
       at,
@@ -592,6 +611,25 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       state.body.speed = 0;
       state.body.stuck = 0;
     }
+    const lookupSpec = ACTIONS[decision.action];
+    if (lookupSpec?.lookup && !decision.wasted) {
+      if (lookupSpec.place && goal) {
+        // Walk to the internet cafe first. The reading starts on arrival.
+        state.pendingLookup = { topic: decision.target, at };
+      } else {
+        startLookup(decision.target);
+      }
+    }
+    if (decision.action === "order_food" && !decision.wasted && !state.pendingMeal) {
+      if (goal) {
+        state.pendingMeal = { food: decision.food || "", at };
+      } else {
+        const meal = applyNeedAction(state, world, decision, at);
+        if (meal.ok) {
+          state.energy = clamp01(state.energy + (meal.energyBonus || 0));
+        }
+      }
+    }
     // Wants are requests, not actions. A thought may add one new specific
     // want to the list; repeating an existing one refreshes it.
     const requested = Array.isArray(decision.wants)
@@ -611,6 +649,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       at,
       action: decision.action,
       target: decision.target,
+      food: decision.food || "",
       feeling: decision.feeling,
       thought: decision.thought || "",
       wasted: decision.wasted,
@@ -676,9 +715,6 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       const decision = await brain.decide(state, at, brief);
       decision.wasted = isLocked(state, decision.action, at);
       commit(decision, at);
-      if (ACTIONS[decision.action]?.lookup && !decision.wasted) {
-        startLookup(decision.target);
-      }
       notify("state");
       return true;
     } catch (error) {
@@ -1109,7 +1145,27 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     const harvestChanged = tickNeeds(state, world, dt);
     if (harvestChanged) markDirty();
     const arrived = stepBody(state, world, dt);
-    if (arrived) markDirty();
+    if (arrived) {
+      markDirty();
+      if (state.pendingLookup) {
+        const pending = state.pendingLookup;
+        state.pendingLookup = null;
+        startLookup(pending.topic);
+      }
+      if (state.pendingMeal) {
+        const meal = state.pendingMeal;
+        state.pendingMeal = null;
+        const result = applyNeedAction(
+          state,
+          world,
+          { action: "order_food", food: meal.food },
+          Date.now(),
+        );
+        if (result.ok) {
+          state.energy = clamp01(state.energy + (result.energyBonus || 0));
+        }
+      }
+    }
     if (markSeen(state, world, Date.now())) {
       markDirty();
       notify("state");
@@ -1168,7 +1224,13 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       const sale = tickMarket(state, at);
       if (sale) recordSale(sale);
       maybeSweep(at);
-      if (at >= state.thinkDue && !thinking) think();
+      // A committed trip to the cafe or restaurant runs to its end. Otherwise
+      // the next timed thought can overwrite the goal halfway there and the
+      // pending reading or meal never happens.
+      const finishingErrand =
+        state.phase === "moving" &&
+        Boolean(state.pendingMeal || state.pendingLookup);
+      if (at >= state.thinkDue && !thinking && !finishingErrand) think();
       if (at >= journal.nextAt) flushJournal();
       if (dirty && at - savedAt > AUTOSAVE_MS) saveWorld();
       if (memoryDirty && at - memorySavedAt > AUTOSAVE_MS) saveMemory();
@@ -1455,6 +1517,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.wantHistory = [];
     state.lastForageAt = 0;
     state.lastDrinkAt = 0;
+    state.lastOrderAt = 0;
+    state.pendingMeal = null;
     state.goal = null;
     state.phase = "acting";
     state.arrivedAt = Date.now();
@@ -1463,6 +1527,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.locks = [];
     state.newsletter = null;
     state.reading = null;
+    state.pendingLookup = null;
     state.wonder = null;
     state.thread = null;
     state.clockMinutes = CONFIG.world.startMinutes;
@@ -1526,6 +1591,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.inventory.berry = Math.max(2, Number(state.inventory.berry) || 0);
     state.lastForageAt = 0;
     state.lastDrinkAt = 0;
+    state.lastOrderAt = 0;
     markDirty();
     notify("state");
     return { ok: true, needs: { ...state.needs }, berries: state.inventory.berry };

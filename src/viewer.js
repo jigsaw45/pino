@@ -697,7 +697,7 @@ function renderNow(now) {
                   ? "repeat"
                   : "new";
           const dir = entry.moodDelta >= 0 ? "up" : "down";
-          return `<li>${esc(entry.action)} → ${esc(entry.target || "—")} <em>${mark}</em><span class="delta ${dir}">${signed(entry.moodDelta)}</span></li>`;
+          return `<li>${esc(entry.action)} → ${esc(entry.target || "—")}${entry.food ? ` · ${esc(entry.food)}` : ""} <em>${mark}</em><span class="delta ${dir}">${signed(entry.moodDelta)}</span></li>`;
         })
         .join("")}</ul>`
     : "<p class='quiet'>No actions yet.</p>";

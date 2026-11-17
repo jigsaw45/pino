@@ -247,6 +247,46 @@ const FALLBACK_BUILDERS = {
     group.add(a, b, c);
     return group;
   },
+  "internet-cafe"() {
+    const group = new THREE.Group();
+    const wall = box(3.2, 2.2, 2.6, mat(0xd8e1e8));
+    wall.position.y = 1.1;
+    const roof = box(3.5, 0.18, 2.9, mat(0x48525d));
+    roof.position.y = 2.3;
+    const glass = box(
+      2.4,
+      1.05,
+      0.07,
+      mat(0x7fb8de, { transparent: true, opacity: 0.62 }),
+    );
+    glass.position.set(0, 1.2, 1.33);
+    const screen = box(0.72, 0.46, 0.06, mat(0xa9e7ff, { emissive: 0x1a6d8a }));
+    screen.position.set(0.7, 1.55, 1.37);
+    const sign = box(2.1, 0.4, 0.08, mat(0x22303b));
+    sign.position.set(0, 2.02, 1.36);
+    group.add(wall, roof, glass, screen, sign);
+    return group;
+  },
+  restaurant() {
+    const group = new THREE.Group();
+    const wall = box(3.6, 2.3, 2.8, mat(0xe8dfcf));
+    wall.position.y = 1.15;
+    const roof = box(3.9, 0.2, 3.1, mat(0x6e4f43));
+    roof.position.y = 2.4;
+    const door = box(0.9, 1.7, 0.08, mat(0x5a4438));
+    door.position.set(0.8, 0.85, 1.43);
+    const awning = box(2.8, 0.12, 0.9, mat(0xb54b4b));
+    awning.position.set(-0.3, 1.95, 1.55);
+    for (let i = 0; i < 4; i += 1) {
+      const stripe = box(0.25, 0.13, 0.92, mat(0xf2e7d5));
+      stripe.position.set(-1.4 + i * 0.7, 1.96, 1.56);
+      group.add(stripe);
+    }
+    const sign = box(2.2, 0.42, 0.08, mat(0x3a2c26));
+    sign.position.set(-0.2, 2.12, 1.44);
+    group.add(wall, roof, door, awning, sign);
+    return group;
+  },
   generic() {
     const group = new THREE.Group();
     const body = box(0.6, 0.8, 0.6, mat(0x9aa3b2));

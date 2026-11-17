@@ -5,7 +5,7 @@
 import { CONFIG, clamp01 } from "./config.js";
 import { nearestSeenProp, seenProps } from "./perception.js";
 
-export const NEED_ACTIONS = ["eat", "forage", "drink", "sleep"];
+export const NEED_ACTIONS = ["eat", "forage", "drink", "sleep", "order_food"];
 
 export function isNight(clockMinutes) {
   const minutes = ((Number(clockMinutes) || 0) % 1440 + 1440) % 1440;
@@ -81,6 +81,7 @@ export function needsOffer(state, world, now = Date.now()) {
   const berries = Math.max(0, Number(state.inventory?.berry) || 0);
   const bush = nearestHarvest(state, world);
   const puddle = nearestSeenProp(state, world, "puddle");
+  const restaurant = nearestSeenProp(state, world, "restaurant");
   const canSleep =
     isNight(state.clockMinutes) || state.needs.rest > CONFIG.needs.sleepAbove;
   return {
@@ -102,6 +103,21 @@ export function needsOffer(state, world, now = Date.now()) {
         now - (state.lastDrinkAt || 0) >= CONFIG.needs.drinkCooldownMs,
       targets: ["puddle"],
       reason: puddle ? "still thirsty from the last drink" : "no water in sight",
+    },
+    order_food: {
+      ok:
+        Boolean(restaurant) &&
+        !state.pendingMeal &&
+        (state.needs.hunger || 0) > CONFIG.needs.orderHungerAbove &&
+        now - (state.lastOrderAt || 0) >= CONFIG.needs.restaurantCooldownMs,
+      targets: ["restaurant"],
+      reason: restaurant
+        ? state.pendingMeal
+          ? "already on the way to a meal"
+          : state.needs.hunger > CONFIG.needs.orderHungerAbove
+            ? "still full from the last meal"
+            : "not hungry enough to order"
+        : "no restaurant in sight",
     },
     sleep: {
       ok: canSleep,
@@ -169,6 +185,32 @@ export function applyNeedAction(state, world, decision, now = Date.now()) {
       reward: true,
       effects: { joy: 0.02, anxiety: -0.01 },
       text: "The puddle tasted like the sky and a little like dirt.",
+    };
+  }
+
+  if (action === "order_food") {
+    if (now - (state.lastOrderAt || 0) < CONFIG.needs.restaurantCooldownMs) {
+      return { ok: false, reason: "still full from the last meal" };
+    }
+    if (!nearestSeenProp(state, world, "restaurant")) {
+      return { ok: false, reason: "no restaurant in sight" };
+    }
+    if ((state.needs.hunger || 0) <= CONFIG.needs.orderHungerAbove) {
+      return { ok: false, reason: "not hungry enough to order" };
+    }
+    const food =
+      String(decision.food || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 60) || "something good";
+    state.lastOrderAt = now;
+    state.needs.hunger = clamp01(state.needs.hunger - 0.75);
+    return {
+      ok: true,
+      reward: true,
+      effects: { joy: 0.05, boredom: -0.02 },
+      energyBonus: 0.06,
+      text: `I ordered ${food} at the restaurant. It was exactly what I wanted.`,
     };
   }
 
