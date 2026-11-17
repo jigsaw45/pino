@@ -1,0 +1,408 @@
+// Manifest -> three.js scene. The only module that knows both a world manifest
+// and the renderer. Props are built from procedural fallbacks immediately and
+// upgraded in place when a GLB loads, so a missing or broken asset can never
+// empty the world.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { describeProps } from "./world-manifest.js";
+
+export { describeProps };
+
+const GROUND_COLORS = {
+  grass: 0x7ea86a,
+  stone: 0xb9b3a7,
+  dirt: 0xb58e63,
+  sand: 0xd8c79a,
+  water: 0x7aa8bf,
+};
+
+const LABEL_HEIGHT = {
+  path: 0.55,
+  puddle: 0.55,
+  bench: 1.25,
+  rock: 1.05,
+  fence: 1.35,
+  window: 2.2,
+  tree: 2.7,
+  lamp: 2.8,
+  bush: 1.6,
+  plinth: 1.15,
+  generic: 1.1,
+};
+
+function mat(color, extras = {}) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.86,
+    metalness: 0.02,
+    ...extras,
+  });
+}
+
+function box(width, height, depth, material) {
+  return new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+}
+
+function sphere(radius, material, segments = 16, rings = 12) {
+  return new THREE.Mesh(new THREE.SphereGeometry(radius, segments, rings), material);
+}
+
+function groundGeometry(walk) {
+  const points = walk.map(([x, z]) => new THREE.Vector2(x, z));
+  const faces = THREE.ShapeUtils.triangulateShape(points, []);
+  const positions = [];
+  for (const face of faces) {
+    for (const index of face) {
+      positions.push(points[index].x, 0, points[index].y);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function labelSprite(text) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+  ctx.beginPath();
+  ctx.roundRect(10, 12, 236, 40, 20);
+  ctx.fill();
+  ctx.fillStyle = "#3a4560";
+  ctx.font = "700 24px Nunito, Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 128, 33);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
+  );
+  sprite.scale.set(1.35, 0.34, 1);
+  return sprite;
+}
+
+/* -------------------------------------------------------------- fallbacks -- */
+// Each fallback is built at the origin, feet on y=0, and is never scaled beyond
+// its prop group. Add a new key here and to FALLBACK_NAMES in world-manifest.js.
+
+const FALLBACK_BUILDERS = {
+  tree() {
+    const group = new THREE.Group();
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.22, 1.15, 8),
+      mat(0x8a5a3a),
+    );
+    trunk.position.y = 0.58;
+    const leaves = sphere(0.72, mat(0x3f7d45), 18, 14);
+    leaves.position.y = 1.55;
+    const crown = sphere(0.46, mat(0x4b8c50), 14, 10);
+    crown.position.set(0.32, 1.92, 0.16);
+    group.add(trunk, leaves, crown);
+    return group;
+  },
+  bench() {
+    const group = new THREE.Group();
+    const wood = mat(0xa57b52);
+    const seat = box(1.15, 0.08, 0.38, wood);
+    seat.position.y = 0.42;
+    const back = box(1.15, 0.36, 0.08, wood);
+    back.position.set(0, 0.68, -0.16);
+    const legMat = mat(0x5e5148);
+    for (const x of [-0.46, 0.46]) {
+      const leg = box(0.08, 0.42, 0.32, legMat);
+      leg.position.set(x, 0.21, 0);
+      group.add(leg);
+    }
+    group.add(seat, back);
+    return group;
+  },
+  rock() {
+    const mesh = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.42, 0),
+      mat(0x8d8f95),
+    );
+    mesh.position.y = 0.28;
+    const group = new THREE.Group();
+    group.add(mesh);
+    return group;
+  },
+  puddle() {
+    const group = new THREE.Group();
+    const water = new THREE.Mesh(
+      new THREE.CircleGeometry(0.55, 22),
+      mat(0x6e9eb8, { roughness: 0.22, metalness: 0.18 }),
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.02;
+    group.add(water);
+    return group;
+  },
+  fence() {
+    const group = new THREE.Group();
+    const wood = mat(0xcbb48a);
+    for (let i = -1; i <= 1; i += 1) {
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.95, 8),
+        wood,
+      );
+      post.position.set(i * 1.2, 0.48, 0);
+      group.add(post);
+    }
+    for (const y of [0.35, 0.72]) {
+      const rail = box(2.8, 0.08, 0.08, wood);
+      rail.position.y = y;
+      group.add(rail);
+    }
+    return group;
+  },
+  window() {
+    const group = new THREE.Group();
+    const wall = box(0.16, 1.9, 2.3, mat(0xd9d3c8));
+    wall.position.y = 0.95;
+    const pane = box(0.06, 0.85, 0.7, mat(0x9ec7e6, { transparent: true, opacity: 0.55 }));
+    pane.position.set(0.1, 1.15, 0);
+    const frame = mat(0xf4f7fb);
+    const top = box(0.08, 0.08, 0.86, frame);
+    top.position.set(0.1, 1.62, 0);
+    const bottom = box(0.08, 0.08, 0.86, frame);
+    bottom.position.set(0.1, 0.68, 0);
+    const left = box(0.08, 1.02, 0.08, frame);
+    left.position.set(0.1, 1.15, -0.39);
+    const right = box(0.08, 1.02, 0.08, frame);
+    right.position.set(0.1, 1.15, 0.39);
+    group.add(wall, pane, top, bottom, left, right);
+    return group;
+  },
+  path() {
+    const group = new THREE.Group();
+    const strip = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 1.25),
+      mat(0xc6b59a, { roughness: 1 }),
+    );
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.y = 0.015;
+    group.add(strip);
+    return group;
+  },
+  plinth() {
+    const group = new THREE.Group();
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 0.58, 0.22, 12),
+      mat(0xc9c2b4),
+    );
+    base.position.y = 0.11;
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.34, 0.4, 0.7, 12),
+      mat(0xd8d2c6),
+    );
+    stem.position.y = 0.55;
+    const top = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.46, 0.46, 0.1, 12),
+      mat(0xe6e1d7),
+    );
+    top.position.y = 0.95;
+    group.add(base, stem, top);
+    return group;
+  },
+  lamp() {
+    const group = new THREE.Group();
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.065, 2.4, 10),
+      mat(0x4a5058),
+    );
+    pole.position.y = 1.2;
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 14, 10),
+      new THREE.MeshStandardMaterial({
+        color: 0xfff1c2,
+        emissive: 0xffd98a,
+        emissiveIntensity: 1.1,
+        roughness: 0.4,
+      }),
+    );
+    glow.position.y = 2.45;
+    group.add(pole, glow);
+    group.userData.glow = glow.material;
+    return group;
+  },
+  bush() {
+    const group = new THREE.Group();
+    const leaf = mat(0x4f8a4a);
+    const a = sphere(0.4, leaf);
+    a.position.set(0, 0.38, 0);
+    const b = sphere(0.3, leaf);
+    b.position.set(0.35, 0.3, 0.12);
+    const c = sphere(0.28, mat(0x5b9a53));
+    c.position.set(-0.3, 0.28, 0.16);
+    const berryMat = mat(0xb23b4a);
+    for (const [x, z] of [[0.12, 0.3], [-0.2, 0.22], [0.3, -0.1]]) {
+      const berry = sphere(0.045, berryMat, 8, 6);
+      berry.position.set(x, 0.5, z);
+      group.add(berry);
+    }
+    group.add(a, b, c);
+    return group;
+  },
+  generic() {
+    const group = new THREE.Group();
+    const body = box(0.6, 0.8, 0.6, mat(0x9aa3b2));
+    body.position.y = 0.4;
+    group.add(body);
+    return group;
+  },
+};
+
+export function buildFallback(kind) {
+  const builder = FALLBACK_BUILDERS[kind] || FALLBACK_BUILDERS.generic;
+  return builder();
+}
+
+function disposeObject(object) {
+  object.traverse((child) => {
+    if (child.geometry) child.geometry.dispose();
+    const materials = Array.isArray(child.material)
+      ? child.material
+      : child.material
+        ? [child.material]
+        : [];
+    for (const material of materials) {
+      if (material.map) material.map.dispose();
+      material.dispose();
+    }
+  });
+}
+
+/* ----------------------------------------------------------------- world -- */
+
+export function buildFromManifest(scene, world, options = {}) {
+  const root = new THREE.Group();
+  root.name = "world";
+  const propGroups = new Map();
+  const labels = [];
+  const glows = [];
+  const loader = options.loader || new GLTFLoader();
+  const modelCache = new Map();
+  const labelsEnabled = options.labels !== false;
+  let time = 0;
+
+  for (const area of world.areas) {
+    const geometry = groundGeometry(area.walk);
+    const material = mat(GROUND_COLORS[area.ground] ?? GROUND_COLORS.grass, {
+      roughness: 1,
+      side: THREE.DoubleSide,
+    });
+    const ground = new THREE.Mesh(geometry, material);
+    ground.position.y = area.height || 0;
+    ground.receiveShadow = false;
+    ground.name = `ground:${area.id}`;
+    root.add(ground);
+  }
+
+  for (const prop of world.props) {
+    const holder = new THREE.Group();
+    holder.position.set(prop.at.x, prop.offsetY || 0, prop.at.z);
+    holder.rotation.y = prop.rotY;
+    holder.scale.setScalar(prop.scale);
+    holder.name = prop.id;
+    holder.userData.propId = prop.id;
+
+    const fallback = buildFallback(prop.fallback);
+    holder.add(fallback);
+    if (fallback.userData?.glow) glows.push(fallback.userData.glow);
+
+    if (prop.model) {
+      const url = `/assets/world/${prop.model}`;
+      if (!modelCache.has(url)) {
+        modelCache.set(url, new Promise((resolve) => {
+          loader.load(
+            url,
+            (gltf) => resolve(gltf.scene || null),
+            undefined,
+            (error) => {
+              console.warn(`asset ${prop.model} failed; using its fallback`, error);
+              resolve(null);
+            },
+          );
+        }));
+      }
+      modelCache.get(url).then((model) => {
+        if (!model) return;
+        const instance = model.clone(true);
+        instance.traverse((child) => {
+          child.castShadow = false;
+          child.receiveShadow = false;
+          if (child.isMesh) child.frustumCulled = true;
+        });
+        disposeObject(holder);
+        holder.clear();
+        holder.add(instance);
+      });
+    }
+
+    root.add(holder);
+    propGroups.set(prop.id, holder);
+
+    if (labelsEnabled) {
+      const text =
+        prop.label === ""
+          ? ""
+          : prop.label || prop.tags[0] || prop.id;
+      if (text) {
+        const sprite = labelSprite(text);
+        sprite.position.set(
+          prop.at.x,
+          LABEL_HEIGHT[prop.fallback] ?? LABEL_HEIGHT.generic,
+          prop.at.z,
+        );
+        sprite.userData.baseY = sprite.position.y;
+        labels.push(sprite);
+        root.add(sprite);
+      }
+    }
+  }
+
+  scene.add(root);
+
+  function update(dt) {
+    time += dt;
+    for (const glow of glows) {
+      glow.emissiveIntensity = 1.05 + Math.sin(time * 2.2) * 0.18;
+    }
+  }
+
+  function updateLabels(camera, maxDistance = 20) {
+    if (!camera) return;
+    const p = camera.position;
+    for (const sprite of labels) {
+      const dx = sprite.position.x - p.x;
+      const dz = sprite.position.z - p.z;
+      sprite.visible = Math.hypot(dx, dz) < maxDistance;
+    }
+  }
+
+  function setLabelsVisible(visible) {
+    for (const sprite of labels) sprite.visible = visible;
+  }
+
+  function dispose() {
+    root.traverse((child) => {
+      if (child.geometry) child.geometry.dispose();
+      const materials = Array.isArray(child.material)
+        ? child.material
+        : child.material
+          ? [child.material]
+          : [];
+      for (const material of materials) {
+        if (material.map) material.map.dispose();
+        material.dispose();
+      }
+    });
+    scene.remove(root);
+  }
+
+  return { root, propGroups, labels, update, updateLabels, setLabelsVisible, dispose };
+}

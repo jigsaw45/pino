@@ -1,5 +1,14 @@
-# Pino: Project Context
+# Wamdarius: Project Context
 
+> **Update 2026-11-16:** the creature is now **Wamdarius**, a rigged Hollow
+> Walker model (`assets/creature/hollow-walker.glb`), not a bird. The target
+> machine is a desktop (Intel Core i5-8400, 16 GB DDR4-2666, integrated
+> graphics), not a Raspberry Pi. The world is a data-driven walkable template
+> with an offering system instead of chat. See
+> [PLAN-WORLD.md](./PLAN-WORLD.md). The Pi references and the name Pino below
+> are the original design and are kept for context only; "Pino by 3EYES" refers
+> to the separate project this one learned from.
+>
 > **Update:** the body is no longer fixed to a bird. The framework is now
 > body-agnostic with a placeholder figure, a fake/Ollama brain, and a lookup
 > server. See [PLAN.md](./PLAN.md) for the current architecture and next steps.
@@ -127,7 +136,9 @@ Web pages can hide text meant to trick an AI.
 
 ## Open questions
 
-- Should Pino talk, or only move and act?
+- Should Pino talk, or only move and act? **Answered 2026-11-16:** no two-way
+  chat. A visitor leaves offerings; the creature answers by what it keeps, and
+  by its journal.
 - Which Ollama model fits the Pi's speed budget?
 - What is the full list of actions, and what does each one do to each emotion?
 - Which search source to use for lookups?

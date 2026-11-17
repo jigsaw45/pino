@@ -1,7 +1,7 @@
 // Durable runtime files. Everything lives under data/, which the static
 // handler refuses to serve: the only way to read it is through an API route.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -66,4 +66,12 @@ export async function readText(name, fallback = null) {
   } catch {
     return fallback;
   }
+}
+
+// Append-only logs (the fetch log). Kept separate from the atomic JSON writes
+// because a log is allowed to lose its last line, and rewriting it is wasteful.
+export async function appendText(name, text) {
+  const file = dataPath(name);
+  await mkdir(dirname(file), { recursive: true });
+  await appendFile(file, String(text));
 }

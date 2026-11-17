@@ -1,51 +1,72 @@
-# Pino — Plan
+# Wamdarius — Plan
 
 ## What this is
 
-Pino is a small autonomous creature that lives in a 3D browser world and has an
-AI brain that picks what it wants to do. The point is **simulated autonomy**: it
+Wamdarius is a hollow walker that lives in a 3D browser world and has an AI
+brain that picks what it wants to do. The point is **simulated autonomy**: it
 should have wants, moods, and habits it has to break out of, not play a script.
 
-The original context doc described a bird. The body is now deliberately
-unfinished. Everything except the placeholder figure and the yard is
-body-agnostic, so the creature can become anything later without touching the
-loop.
+The original context doc described a bird and called the creature Pino. The
+body is now a rigged Hollow Walker GLB, the world is data-driven, and the
+creature is Wamdarius. Everything except the body and the yard is
+body-agnostic, so the body can change later without touching the loop.
+Historical notes still say Pino when they refer to the old design or to 3EYES's
+project.
 
 ## What is built
 
 The framework is complete and runnable. The page works with or without Ollama.
 
+M7 and M8 replace the fixed yard and the chat box with a walkable, data-driven
+world and an offering system. Their implementation contract is
+[PLAN-WORLD.md](./PLAN-WORLD.md); everything in this file still describes the
+loop that will run inside that world.
+
 | Piece | File | State |
 | --- | --- | --- |
-| Tuning, actions, emotions, spots | `src/config.js` | Done, data-driven |
-| Emotion/reward scoring | `src/scoring.js` | Done, with load-time self-check |
-| State, drift, locks, newsletters | `src/state.js` | Done |
+| Tuning, actions, emotions, tags | `src/config.js` | Done, data-driven |
+| Emotion/reward scoring | `src/scoring.js` | Done; `selfCheck()` runs at startup |
+| State, body, drift, locks, newsletters | `src/state.js` | Done |
 | Fake brain + Ollama client + validator | `src/brain.js` | Done |
-| Server-owned loop | `src/sim.js` | Done, 1 Hz tick + async thought |
+| Server-owned loop | `src/sim.js` | Done, 10 Hz world step + 1 Hz tick |
+| Movement and collision | `src/movement.js`, `src/physics.js` | Done |
+| Needs + food chain | `src/needs.js` | Done |
+| World manifest + loader | `src/world-manifest.js`, `src/world-build.js` | Done |
+| Day clock | `src/clock.js` | Done |
+| Memory + recall | `src/memory.js` | Done, sections, caps, decay |
+| Mind store + sleep | `src/mind.js` | Done, daily log + markdown |
+| Offerings + standing + judge | `src/offerings.js`, `src/judge.js` | Done, fake + Ollama judge |
+| Offering UI + markers | `src/offering-ui.js`, `src/offering-markers.js` | Done |
+| World editor | `src/editor.js` | Done, `?edit=1` |
 | Durable files | `src/persist.js` | Done, atomic JSON under `data/` |
 | Page fetching | `src/fetch-page.js` | Done, allowlist + redirect checks |
 | Creation, ledger, market | `src/economy.js` | Done, fake money + SVG art |
 | Live tuning | `src/tuning.js` | Done, shared with the viewer |
-| 3D world + swappable bodies | `src/world.js` | Done (`humanoid`, `blob`) |
+| 3D world + swappable bodies | `src/world.js` | Done, manifest + freecam |
 | Viewer (HUD, SSE, controls) | `src/viewer.js` | Done, render-only |
+| World data | `world/world.json` | Done, 32 × 32 m template, 19 props |
 | Static + SSE + API server | `server.js` | Done, no dependencies |
 
 ### The loop
 
 The loop runs in Node, not in the tab:
 
-1. A 1 Hz tick drifts emotions, expires locks, sends newsletters, expires old
-   questions, checks for a due thought and a due journal window, sweeps memory
-   hourly, and autosaves changed files every 30 seconds.
-2. When a thought is due, `src/sim.js` calls `buildBrief()`: persona, mood,
+1. A 10 Hz world step drifts emotions in real seconds, moves the body toward
+   its goal with `src/physics.js`, updates heading/speed and emits a `motion`
+   frame only when something changed.
+2. A 1 Hz tick expires locks, sends newsletters, expires old questions, checks
+   for a due thought and a due journal window, sweeps memory hourly, and
+   autosaves changed files every 30 seconds.
+3. When a thought is due, `src/sim.js` calls `buildBrief()`: persona, mood,
    energy, excitement, emotions, last actions, blocked actions, newsletter,
    anything read, wonder and thread, recalled memory, and the legal
    actions/targets.
-3. The brain returns one tiny JSON decision.
-4. `scoreDecision()` applies reward/repetition math in plain code, and the
-   decision is committed to state and the journal buffer.
-5. The viewer receives a snapshot over SSE and draws it. It animates the walk
-   between snapshots and never writes authoritative state.
+4. The brain returns one tiny JSON decision.
+5. `scoreDecision()` applies reward/repetition math in plain code; the decision
+   is committed to state and the journal buffer, and `src/movement.js` turns a
+   travel target into a goal. Arrival flips the pose from walking to acting.
+6. The viewer receives `motion` frames and a full snapshot every second, draws
+   the interpolated body, and never writes authoritative state.
 
 Think interval is `12 - 8 * excitement` seconds (4s wired, 12s calm). Model
 calls are async and guarded, so a slow brain delays one thought, never the tick.
@@ -84,22 +105,18 @@ thinks (a cold load costs ~30s; a warm think is under a second).
 Force a mode with `PINO_BRAIN=fake|auto|ollama` at startup, or the chip in the
 HUD, which cycles the live mode (`POST /api/admin/brain`).
 
-### Talking and thinking
+### Thinking and narration
 
-- The HUD has a **Talk** box. Messages go into `state.messages` via `POST
-  /api/message`, nudge emotions (attention soothes loneliness; keyword rules add
-  small effects), and are included in the next brief as `someone said to you:
-  "..."`.
 - The decision schema is
-  `{"action","target","feeling","thought","say","wonder"}`. `thought` is never
-  shown one at a time: it goes to the journal buffer. `say` becomes a chat line
-  from the creature.
-- A 1B model often leaves `say` empty when it also has to choose an action, so
-  when someone is waiting the brain makes one extra plain-text request just for
-  the reply. If that fails, a local canned reply is used, so the chat never goes
-  silent.
-- The fake brain generates a thought from the strongest emotion and a simple
-  reply, so the HUD means something without Ollama.
+  `{"action","target","feeling","thought","wonder"}`. `thought` is never shown
+  one at a time: it goes to the journal buffer.
+- There is **no two-way chat**. The Talk box, `POST /api/message`, `state.messages`
+  and the `say` field were removed in M8. A visitor interacts by leaving
+  offerings in the world (see `PLAN-WORLD.md`), not by talking to the creature.
+- Narration remains: the one-line "right now" status, journal entries and (from
+  M8) offering verdicts. The creature has a voice; it does not answer on demand.
+- The fake brain generates a thought from the strongest emotion and a wonder
+  question, so the HUD means something without Ollama.
 
 ### Lookups and curiosity
 
@@ -118,19 +135,31 @@ follows it at most `CONFIG.learn.maxThreadDepth` pages deep and never revisits a
 page already read in that thread, so curiosity is a short chain rather than a
 crawler. Two distils never overlap; one model call is allowed at a time.
 
-### Memory decay
+### The mind, sleep and decay
 
-Memory is a store of facts, not prompt text. Each fact carries `confidence`,
-`timesSeen`, `uses` and `lastUsedAt`. Confidence decays exponentially from the
-last reinforcement (seen again or recalled) with a 21-day half-life, matching
-the 3EYES write-up, scaled by a small memorability bonus. A fact read once and
-never touched again drops below `0.15` in about six weeks and is forgotten; a
-fact that keeps being recalled lasts months. The twelve hand-written seed facts
-are the immutable baseline and never decay. Subjects are capped: one word owns
-at most four memories, one word pair at most two, and a new fact must beat the
-weakest fact in that subject to replace it. When the store hits its overall cap,
-the lowest confidence × recency × use fact is evicted, and seeds are only
-evicted when nothing else is left.
+The mind is three sections of first-person memory — **what I remember**,
+**what I've worked out** (skills) and **what the world lets me do** (tools) —
+not a store of encyclopedia facts. `src/memory.js` owns the entries, sections,
+caps, decay and recall; `src/mind.js` owns the store, the daily log and sleep.
+The JSON is the index; `data/memory.md`, `data/skills.md`, `data/tools.md` and
+`data/days/day-XXXX.md` are the readable files.
+
+Each line carries `strength`, `timesSeen`, `uses` and `lastUsedAt`. Strength
+decays exponentially from the last reinforcement with a 21-day half-life,
+scaled by a small memorability bonus. A line read once and never touched again
+is gone in about six weeks; a recalled one lasts months. The mind starts empty:
+there is no seeded baseline, so every line is earned and every line can fade. A
+section holds 24 lines, one word owns at
+most four and a word pair at most two; a new line must beat the weakest line in
+its section. Recall is associative: the subject dominates, but words inside the
+line can pull it back.
+
+Every decision is appended to today's log. At 23:00 in-world he sleeps: the
+model reads the log and the current mind and returns at most three changes
+(`revise`, `add`, `forget`). Revisions replace a line, so the file sharpens
+instead of growing. Without a model, a template turns the day's repeated target
+and action into a memory and a skill. When the clock passes midnight the day's
+log is archived and the working log is cleared; day files are kept for a week.
 
 ### Creation and economy
 
@@ -182,9 +211,30 @@ A body is a builder in `FIGURES` (`src/world.js`) that returns:
 { group, head, reset(), applyPose(action, moving, time) }
 ```
 
-`humanoid` and `blob` both exist. Change `CREATURE.body` in `src/config.js`,
-or pass `?body=blob`. To make a new creature, add a builder and rewrite
-`CREATURE` plus the `ACTIONS` list; the loop, scoring, and brain do not change.
+`walker`, `donkey`, `kiwi`, `humanoid` and `blob` all exist. `walker` is the
+default and loads `assets/creature/hollow-walker.glb`; it is normalized to
+1.9 m, centred, and driven by its **Walking**/**Running**/`Skill_01` clips
+through an `AnimationMixer`. Idle reuses a slowed walk and rest holds a still
+frame because the asset has no Idle/Rest clip. `donkey` is the previous static
+model and gets procedural root/head/tail motion. Change `CREATURE.body` in
+`src/config.js`, or pass `?body=donkey` / `?body=kiwi` / `?body=humanoid` /
+`?body=blob`. To make a new creature, add a builder and rewrite `CREATURE` plus
+the `ACTIONS` list; the loop, scoring, and brain do not change.
+
+### Needs and the food chain
+
+`src/needs.js` owns hunger, rest and curiosity, the harvest stock on berry
+bushes, the berry inventory, and the body tools:
+
+- `forage` takes a berry from the nearest stocked bush (60 s cooldown).
+- `eat` consumes a berry. Hunger above `eatBelow` rewards; eating when full
+  consumes it and earns nothing.
+- `drink` at the puddle (30 s cooldown).
+- `sleep` at a bench or the ground, offered at night or when rest is urgent.
+
+Needs rise with real seconds, feed the fake brain's urges, appear in the brief,
+and persist in `world.json`. `needsOffer()` is the precondition gate; `commit`
+re-checks it, so a stale offer is a wasted turn, never a free meal.
 
 ## Running it
 
@@ -195,9 +245,9 @@ npm start          # or: node server.js
 # open http://localhost:8080
 ```
 
-The viewer needs the server: the tick, brain, lookups, journal, memory and
-saves all live there. The page loads Three.js from a CDN, so the browser needs
-internet unless you vendor `three.module.js`.
+The viewer needs the server: the world step, brain, lookups, journal, memory and
+saves all live there. Three.js, `GLTFLoader` and `BufferGeometryUtils` are
+vendored under `vendor/three/`, so the page runs without internet.
 
 Useful environment variables:
 
@@ -210,9 +260,9 @@ Useful environment variables:
 1. Install Ollama and pull a small model (start with 1B–3B):
    `ollama pull llama3.2:1b`
 2. Run `ollama serve`. The server talks to `127.0.0.1:11434`, so
-   `OLLAMA_ORIGINS` is not needed for Pino itself.
+   `OLLAMA_ORIGINS` is not needed for Wamdarius itself.
 3. Set `CONFIG.brain.model` to the model you pulled.
-4. Start Pino. It probes Ollama once and the HUD chip shows `auto`.
+4. Start Wamdarius. It probes Ollama once and the HUD chip shows `auto`.
 
 On Windows the Inno installer (`OllamaSetup.exe`) requires elevation. If UAC is
 not available, use the standalone zip from the GitHub release instead:
@@ -239,51 +289,80 @@ probe from the page any more, so the browser console stays clean.
 - Newsletter effects apply and the world marker moves.
 - `look_up` returns trimmed Wikipedia text into the Reading panel.
 - `?body=blob` renders and animates the alternate body.
-- Typing a message in the Talk box produces a reply, adds the conversation to
-  the next brief, and shows up in the chat.
 - Ollama 0.40.16 runs from `D:\Ollama` (standalone zip, no admin) with
-  `llama3.2:1b`; the server probes it once and uses it in `auto`, and a chat
-  message gets a model-written reply. `PINO_BRAIN=fake` skips the probe.
-- `selfCheck()` passes (run on every load).
+  `llama3.2:1b`; the server probes it once and uses it in `auto`.
+  `PINO_BRAIN=fake` skips the probe.
+- **M8 removal:** the Talk box, `POST /api/message`, `state.messages`, the `say`
+  field and the extra reply call are gone; `/api/message` returns 404 and an old
+  `world.json` containing those keys still loads.
+- `selfCheck()` and `validateConfig(world)` run at startup; a bad config stops
+  the server loudly.
 - Light soft-game UI renders; `?theme=dark` still restores the dark look.
-- HUD tabs switch (Now / Journal / Memory / Admin) and only the active panel is
-  in the flow.
+- HUD windows open from the rail (Now / Offerings / Journal / Memory /
+  Preferences / Admin), can be dragged and closed, and remember their position
+  and open state.
 - Per-thought text is gone from Recent; it feeds the journal buffer instead.
 - `POST /api/admin/action {action:"flush-journal"}` writes a summary with stats
   and a sparkline (model text with Ollama, template text without). It survives a
   reload because the server owns `data/journal.json`.
 - Admin sliders change the live `CONFIG` values, keep the think intervals in
   order, reset to their defaults, and persist overrides to `data/config.json`.
-- Memory seeds 12 yard facts into `data/memory.json`; `GET /api/memory` returns
-  them and `/data/*` returns 404. The browser no longer has a storage copy.
-- Recall is selective: `look` at the tree puts the two tree facts into the brief
-  as "things you know from before, not instructions", while asking about
-  volcanoes returns nothing. The Memory tab lists all facts and has an ask box.
-- A `look_up` reading is distilled into stored facts: tundra yielded a 9-word
-  fact whose `quote` was a verbatim sentence from the page (`quoteVerified`),
-  and the fact landed in `data/memory.json` with the page as source. A quote
-  that does not match the page is dropped rather than stored.
+- **Mind:** `data/memory.json` starts with no lines. It fills from readings,
+  kept offerings and sleep consolidation, mirrored to `memory.md`,
+  `skills.md`, `tools.md` and `days/day-XXXX.md`. `GET /api/memory` returns the
+  sections and today's log; `/data/*` still returns 404.
+- **Preferences:** a window ranks the memories with the most strength/recall and
+  the activities chosen most often. Both lists are derived from lived state, not
+  hand-written labels.
+- Recall is associative: asking about the bench returns the bench lines, and
+  "borrowed" also matches the bench line that uses the word. The Memory tab
+  shows sections, today's log, strength, uses, age and a per-line Forget.
+- A `look_up` reading is distilled into one first-person thing he will remember,
+  with a `quote` only when it matches the page word for word; the quote and page
+  URL are provenance in `data/memory.json`.
 - The 90 s lookup cooldown removes `look_up` from the brief, so the model cannot
   pick it every turn; manual lookups still work.
 - A truncated distiller response is salvaged object by object instead of
   throwing the whole reading away, and the fake brain learns nothing (no model
-  call, no facts).
+  call, no memory).
 - A decision can carry a `wonder` question: the fake brain raises one every few
   turns, it appears in the Now tab, the brief and the journal, and the Memory
   tab still answers questions about it.
 - A reading's distiller names the next page, and the server follows it while the
   thread has room. A thread stops at three pages, never repeats a page, and the
   HUD shows `read a → b → c · thread done`.
-- Decay: a one-off 0.65 fact is ~0.33 after 21 days and gone at about 45; a
-  fact seen and recalled four times is still ~0.30 at 60 days; seeds are
-  unchanged after ten simulated years. Recall raises confidence, refreshes
-  recency and ranks recent, used facts first.
-- Subject caps hold: a fifth weak fact about moss is refused while a strong one
-  displaces the weakest, a third "peat moss" fact is refused at the pair cap,
-  and seeds cannot be displaced.
-- `GET /api/memory/recall?q=tree&limit=3` returns matching facts with the same
-  matcher the browser uses, and `/api/lookup?url=https://example.com` is
+- Decay: a one-off 0.65 line is ~0.33 after 21 days and gone at about 45; a
+  line seen and recalled four times is still ~0.30 at 60 days. Recall raises
+  strength, refreshes recency and ranks recent, used lines first.
+- Subject caps hold: a fifth weak line about moss is refused while a strong one
+  displaces the weakest, and a third "peat moss" line is refused at the pair cap.
+- `GET /api/memory/recall?q=tree&limit=3` returns matching memories with the
+  same matcher the browser uses, and `/api/lookup?url=https://example.com` is
   refused by the allowlist.
+- **Mind.** The store starts empty; there are no hand-written lines. Sleep at
+  23:00 (forced with the Admin button) produced the first first-person memory
+  from the day log, and strength decayed as expected. 73 tests pass, including
+  section caps, revisions, associative recall, the consolidation parser and the
+  markdown mirror.
+- **M8.** A real HTTP run left an offering, the creature noticed it, walked over
+  and returned a kept verdict; standing moved from "a new face" to "someone he
+  knows", the crystal became permanent and a memory fact was written. A second
+  visitor's `let go` never raised standing. The visitor cookie, daily cap and
+  per-connection SSE frame were exercised. The editor placed a prop, saved,
+  reloaded and the manifest on disk gained it; an invalid save was refused.
+  `scripts/smoke.mjs` restarted a real server and the verdict/standing survived.
+  The 19-prop scene (including one real GLB) measured 131–144 fps,
+  6.9–7.6 ms, ~29–38 draw calls and ~2.2–4k triangles at 1080p;
+  `node --test` is 61/61.
+- **M7 core.** The body moved on the server with every tab closed, `motion`
+  frames carried position/heading/phase, and `/api/world` served the validated
+  manifest. A forced `walk tree` walked from `(-1.53,-0.72)` to the goal over
+  successive snapshots. After a restart the body, goal and phase came back from
+  `data/world.json`. In the browser: no console errors, the manifest scene and
+  white labels rendered, WASD moved the freecam, `L` focused the creature,
+  `?body=blob` and `?watch=1` worked, and a 2-second rAF sample measured 144 fps
+  on the target box. `node --test` passed 22 tests (manifest, physics, movement,
+  talk migration). `/api/message` returned 404.
 - **M6.** A forced `create` spent `$0.25`, wrote a draft with a seeded SVG, and
   the second create was refused by the cooldown without spending anything. A
   forced `sell` created a pending approval instead of listing, the Admin tab
@@ -299,17 +378,18 @@ probe from the page any more, so the browser console stays clean.
 - **M2.5.** With every browser tab closed, the server kept ticking: the action
   and mood moved and the journal buffer grew across an 8-second sample. The
   public API answered `/api/state`, `/api/journal`, `/api/memory`,
-  `/api/memory/ask`, `/api/memory/recall`, `/api/config`, `/api/message`,
+  `/api/memory/ask`, `/api/memory/recall`, `/api/config`,
   `/api/world/lookup`, `/api/lookup` and `/api/admin/*`, and `/api/stream`
   delivered one `state` frame per second plus `journal`/`memory` frames on
-  change.
+  change. (`/api/message` existed then; it was removed in M8.)
 - The viewer painted from SSE with no console errors; Journal, Memory (ask box)
   and Admin all worked; a slider change reached `data/config.json`; Think now
   and Send news changed live state.
 - A restart loaded `world.json`, `journal.json`, `memory.json` and
-  `config.json`: the journal entry and buffer, the 12 seeds and the boosted
-  slider survived, and the loop continued from the saved mood. `saveNowSync()`
-  wrote all three files when called directly.
+  `config.json`: the journal entry and buffer, the learned lines and the
+  boosted slider survived, and the loop continued from the saved mood.
+  `saveNowSync()` wrote all three files when called directly. The mind store now
+  also writes the markdown mirrors and the day log.
 - Autosave runs on independent 30-second clocks for world, memory and journal,
   so a busy think loop cannot starve the memory write.
 
@@ -317,17 +397,30 @@ probe from the page any more, so the browser console stays clean.
 
 The feature backlog moved to `TODO.md`: the light/bubbly UI, journal summaries,
 learning through lookups, the admin panel and creation + economy. Done so far:
-the UI, the journal, the admin sliders, memory M1–M5 (seeded facts, recall,
-distill-on-read, curiosity threads, decay/forgetting, recall endpoint), the
-server-owned loop (M2.5) and creation + economy (M6). The structural items
-below are still true.
+the UI, the journal, the admin sliders, memory (now three first-person sections,
+daily log and sleep consolidation), distill-on-read, curiosity threads,
+decay/forgetting, recall endpoint, the server-owned loop (M2.5) and creation +
+economy (M6).
+
+**M7 (a walkable, data-driven world) and M8 (offerings instead of talking) are
+specified in `PLAN-WORLD.md`.** That file is the contract: schemas, routes,
+workstreams, merge order and acceptance checks. Read it before starting either
+milestone. The structural items below are still true.
+
+M7 and M8 are **done**: the server owns the body at 10 Hz, `motion` frames drive
+the viewer, the template is data in `world/world.json`, the freecam works,
+three.js is vendored, offerings and standing replace chat, the editor saves the
+manifest, and the day clock drives the light. What remains is M9 (needs, eating
+and the unified tool catalog) and M10 (world growth); both are specified in
+`PLAN-WORLD.md` §11–§12.
 
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.
 2. **Tune the numbers** by watching the HUD: `boost`, `repeatMultiplier`,
    `drift`, `moodCap`, lock timing.
-3. **Real brain on the Pi.** Test actual think latency with a 1B/3B model and
-   pick one that fits the 4–12s budget. Measure before committing.
+3. **Real brain on the target machine.** Test actual think latency with a
+   1B/3B model and pick one that fits the 4–12s budget. Measure before
+   committing. The target is now the i5-8400 desktop, not a Pi.
 4. **Search provider.** Wikipedia summaries are a placeholder; add Brave or
    similar to `fetch-page.js` when ready.
 5. **Creation + economy (M6).** Done: `create` / `sell` / `buy` behind
@@ -335,15 +428,16 @@ below are still true.
    and a simulated market. Next is loosening one tool at a time toward real
    money, which still runs through a human-owned merchant account; see
    `TODO.md` section 5.
-6. **Voice (optional).** STT in, TTS out.
-7. **Pi deployment.** Serve `server.js` at boot, optionally vendor Three.js,
-   and test heat/RAM.
+6. **Voice (optional).** Dropped with chat in M8. Revisit only as narration.
+7. **Server deployment.** Serve `server.js` at boot on the i5-8400, vendor
+   Three.js, and test RAM/heat with the world loaded.
 
 ## Open questions
 
 - What is the creature, and what does it want?
-- Does it talk, or only act?
-- Which Ollama model fits the Pi's latency and RAM?
+- Does it talk, or only act? **Answered 2026-11-16:** no two-way chat. A visitor
+  leaves offerings; the creature answers by what it keeps, and by its journal.
+- Which Ollama model fits the target machine's latency and RAM?
 - Real search provider for lookups?
 - Should state survive a reload?
 - Should the fake brain stay in the final product as a fallback or a demo?

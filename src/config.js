@@ -9,12 +9,42 @@ export const CONFIG = {
   drift: 0.025,
   logSize: 12,
   promptHistory: 5,
-  messageHistory: 12,
-  replyQuickMs: 900,
 
   // Think speed, in seconds
   thinkCalm: 12,
   thinkExcited: 4,
+
+  // The body is server-owned. 10 Hz is enough for a walking template and
+  // cheap enough that housekeeping stays on its own 1 Hz clock.
+  world: {
+    hz: 10,
+    walkSpeed: 1.15,
+    exploreSpeed: 1.85,
+    // Stop this close to the goal. The goal already includes the prop's
+    // collider radius, so the body visibly stops at the edge of a bench.
+    arriveEpsilon: 0.05,
+    // A wider body (the Hollow Walker) needs a little more clearance than the
+    // old placeholder. Used by the server movement step.
+    bodyRadius: 0.3,
+    // Free wandering: a point in any direction, checked for walkability and a
+    // clear straight path. He is not walking to a named asset, so no map is
+    // consulted and no landmark is assumed.
+    wander: {
+      minDistance: 2.5,
+      maxDistance: 9,
+      exploreMaxDistance: 13,
+      tries: 28,
+    },
+    // Discovery is sight, not omniscience. Props within the near radius are
+    // noticed behind him too; farther props have to be in front.
+    sightRange: 15,
+    sightNear: 4.5,
+    sightHalfAngle: 1.7,
+    // One real hour is one in-world day, the 3EYES rate. The clock only drives
+    // light and the journal's sense of day; it never changes the think interval.
+    realSecondsPerDay: 3600,
+    startMinutes: 8 * 60,
+  },
 
   // Locked actions
   lockEveryMin: 60,
@@ -83,24 +113,88 @@ export const CONFIG = {
     wonderTtlMs: 10 * 60 * 1000,
   },
 
-  // Memory fades unless it is reminded. This matches the 3EYES write-up:
-  // strength halves every three weeks without reinforcement, so a one-off
-  // fact is gone in about six weeks. A fact that keeps being recalled lasts
-  // much longer, because recall refreshes and raises it. Seeds are the
-  // immutable baseline.
+  // The mind, not a fact table. Three sections of first-person memories
+  // (what I remember / what I have worked out / what the world lets me do).
+  // Strength halves every three weeks without reinforcement; a section holds
+  // 24 memories and a full section forces a new line to beat the weakest one.
+  // At the end of each in-world day he sleeps and rewrites what mattered.
   memory: {
     halfLifeDays: 21,
     forgetBelow: 0.15,
     recallBoost: 0.03,
-    maxConfidence: 0.95,
-    // One word can own at most four memories and one pair of words at most
-    // two. A new fact has to beat the weakest fact in that subject to replace
+    maxStrength: 0.95,
+    // One word can own at most four memories in a section, one pair at most
+    // two. A new line has to beat the weakest line in that subject to replace
     // it, so he cannot fixate on one thing.
     maxPerWord: 4,
     maxPerPair: 2,
-    // The browser applies decay on a timer; the formula itself is continuous,
-    // so an hourly sweep is only about how often the numbers are rewritten.
+    maxPerSection: 24,
+    maxMemories: 72,
+    // Decay is continuous; the sweep only rewrites the numbers.
     sweepEveryMin: 60,
+    // Sleep is scheduled in-world. One real hour is one in-world day, so this
+    // fires about once per real hour; `minSleepGapMs` stops a restart loop from
+    // consolidating repeatedly.
+    sleepAtMinutes: 23 * 60,
+    minSleepGapMs: 30 * 60 * 1000,
+    // The daily log is his working memory for the sleep pass. It is mirrored
+    // to markdown and garbage-collected after a week.
+    dayLogMax: 400,
+    dayLogKeepDays: 7,
+    consolidateMaxChanges: 3,
+    consolidateMaxChars: 2400,
+  },
+
+  // Needs are drives, not emotions. They rise with real time, gate the food
+  // and sleep tools, and feed the fake brain's urges. 0 = satisfied, 1 = urgent.
+  needs: {
+    startHunger: 0.25,
+    startRest: 0.15,
+    startCuriosity: 0.35,
+    // One real hour is one in-world day. These rates push hunger from 0.25 to
+    // urgent across roughly half a day, and curiosity rises while he is idle.
+    hungerRate: 0.00035,
+    restRate: 0.0003,
+    curiosityRate: 0.00022,
+    eatBelow: 0.2,
+    sleepAbove: 0.45,
+    forageCooldownMs: 60000,
+    drinkCooldownMs: 30000,
+  },
+
+  // Wants are small requests he can put into words. A want expires so he keeps
+  // asking for new things instead of repeating one forever.
+  want: {
+    ttlMs: 30 * 60 * 1000,
+    replaceAfterMs: 5 * 60 * 1000,
+    fulfilledTtlMs: 10 * 60 * 1000,
+    maxHistory: 8,
+    maxChars: 120,
+    fakeChance: 0.3,
+  },
+
+  // Offerings: the visitor interaction that replaces chat. A word spawns in
+  // the world, the creature has to come across it, and only a kept offering
+  // raises standing. The judge is one small model call, not a conversation.
+  offering: {
+    textMax: 280,
+    minGapMs: 5000,
+    // The creature must walk to find one: the sense radius is smaller than the
+    // spawn distance, and offers are biased to props so a wanderer crosses them.
+    senseRadius: 4,
+    interactRadius: 1.2,
+    minSpawnDistance: 8,
+    maxSpawnDistance: 20,
+    // If the brain ignores a noticed offering this long, the next thought is
+    // forced to inspect it. The world intruding is deliberate, like a newsletter.
+    overrideAfterMs: 120000,
+    judgeTimeoutMs: 10000,
+    maxJudgeRetries: 3,
+    dailyCaps: [3, 4, 6, 8],
+    standing: [0, 1, 3, 10],
+    // Substring blocklist hook. Empty by default; a deployment with public
+    // traffic should fill it or put a queue in front of `waiting`.
+    blocklist: [],
   },
 
   // A fake ledger and a finite tool catalog. The model can only pick from
@@ -182,11 +276,26 @@ export const CONFIG = {
 // figure (see FIGURES in world.js) and rewrite the persona/actions to change
 // what it wants. Nothing in the loop assumes a bird.
 export const CREATURE = {
-  name: "Pino",
-  body: "humanoid",
-  tagline: "A small autonomous creature. The body is a placeholder; the wants are real.",
+  name: "Wamdarius",
+  body: "walker",
+  model: {
+    url: "/assets/creature/hollow-walker.glb",
+    // The source is 1.66 m; 1.9 keeps the walker imposing next to the bench.
+    height: 1.9,
+    // Meshy clip names. Walking/Running are the real locomotion clips; there
+    // is no Idle/Eat/Rest clip, so those states reuse Walking at a slow or
+    // paused speed. Skill_01 gives the dance something dramatic to play.
+    clips: {
+      walk: "Walking",
+      run: "Running",
+      dance: "Skill_01",
+    },
+    // Radians added to the model after load. The source faces +Z.
+    facing: 0,
+  },
+  tagline: "A hollow walker. He decides what to do, and remembers what mattered.",
   persona:
-    "You are Pino, a small creature living in a yard. You have your own wants and moods, and you are not a script. You get bored of doing the same thing, you rest when you are tired, and you would rather try something new than repeat yourself.",
+    "You are Wamdarius, a hollow walker living in a yard. You have your own wants and moods, and you are not a script. You get hungry, tired and bored, you rest when you need to, and you would rather try something new than repeat yourself.",
 };
 
 export const EMOTIONS = ["joy", "boredom", "anxiety", "loneliness", "anger"];
@@ -200,46 +309,41 @@ export const MOOD_WEIGHTS = {
   anger: 0.1,
 };
 
-// Where things are in the 3D world. Action targets refer to these names.
-export const SPOTS = {
-  ground: { x: 0.2, z: 0.8 },
-  path: { x: 1.8, z: 0.15 },
-  tree: { x: 3.35, z: -1.7 },
-  rock: { x: -1.7, z: 2.35 },
-  fence: { x: 0.3, z: -3.55 },
-  window: { x: -3.85, z: 0.15 },
-  bench: { x: -2.35, z: -1.45 },
-  puddle: { x: 2.15, z: 1.85 },
-  sky: { x: 0.2, z: -8 },
-};
-
-export const PLACES = ["path", "tree", "rock", "fence", "window", "bench", "puddle"];
-
+// Action targets are tags in world/world.json, not positions. The manifest
+// validator checks that every non-pseudo target exists. Pseudo targets:
+// here (current point), ground (nearest walkable point), sky (look up).
+//
 // Every action is data. `urge` is what the fake brain finds attractive
 // (emotion names, plus the special `tired` = 1 - energy). `travel` says
 // whether the figure walks to the target first. `reserved` actions are not
 // in the random picker and cannot be locked. `lookup` actions take a free
-// topic instead of a target from `targets`.
+// topic instead of a target from `targets`. Targets are tags in
+// `world/world.json`; a shared tag resolves to the nearest prop.
 export const ACTIONS = {
   walk: {
-    targets: ["path", "tree", "rock", "fence", "window", "bench"],
+    targets: ["somewhere"],
     travel: true,
+    // A free point in any direction. He has no map of the yard yet.
+    wander: true,
     energy: -0.025,
     effects: { boredom: -0.035, joy: 0.02 },
+    needEffects: { curiosity: -0.01 },
     urge: { boredom: 1.4 },
   },
   look: {
-    targets: ["window", "tree", "sky", "fence", "puddle", "rock"],
-    travel: true,
+    targets: ["around"],
+    travel: false,
     energy: -0.01,
     effects: { boredom: -0.04, anxiety: -0.02 },
+    needEffects: { curiosity: -0.03 },
     urge: { boredom: 1.2, anxiety: 0.4 },
   },
   reach: {
-    targets: ["rock", "fence", "window", "bench", "puddle"],
-    travel: true,
+    targets: ["around"],
+    travel: false,
     energy: -0.02,
     effects: { joy: 0.04, boredom: -0.03 },
+    needEffects: { curiosity: -0.02 },
     urge: { joy: 1.2, boredom: 0.6 },
   },
   wait: {
@@ -249,18 +353,37 @@ export const ACTIONS = {
     effects: { boredom: 0.05 },
     urge: { tired: 0.4, boredom: 0.2 },
   },
+  think: {
+    targets: ["here"],
+    travel: false,
+    energy: 0,
+    effects: { boredom: -0.02 },
+    needEffects: { curiosity: -0.06 },
+    urge: { curiosity: 2.4, boredom: 0.9 },
+  },
+  listen: {
+    targets: ["here"],
+    travel: false,
+    energy: 0,
+    effects: { anxiety: -0.04, loneliness: -0.02 },
+    needEffects: { curiosity: -0.01 },
+    urge: { anxiety: 1.8, loneliness: 0.8 },
+  },
   rest: {
-    targets: ["bench", "ground"],
-    travel: true,
+    targets: ["ground"],
+    travel: false,
     energy: 0.08,
     effects: { boredom: 0.045, anxiety: -0.03 },
     urge: { tired: 3.2, anxiety: 0.5 },
   },
   explore: {
-    targets: ["tree", "window", "fence", "path", "rock"],
+    targets: ["somewhere"],
     travel: true,
+    // The long wander. Faster and farther than a walk, still without a map.
+    wander: true,
     energy: -0.06,
     effects: { boredom: -0.07, joy: 0.03, loneliness: -0.02 },
+    needEffects: { curiosity: -0.08 },
     urge: { boredom: 3, loneliness: 0.4 },
   },
   stretch: {
@@ -271,11 +394,19 @@ export const ACTIONS = {
     urge: { anxiety: 3, anger: 0.8 },
   },
   call_out: {
-    targets: ["window", "fence", "sky"],
-    travel: true,
+    targets: ["around"],
+    travel: false,
     energy: -0.03,
     effects: { loneliness: -0.08, joy: 0.02 },
     urge: { loneliness: 3.2 },
+  },
+  dance: {
+    targets: ["here"],
+    travel: false,
+    energy: -0.05,
+    effects: { joy: 0.08, boredom: -0.08 },
+    needEffects: { curiosity: -0.02 },
+    urge: { joy: 1.6, boredom: 1.2 },
   },
   look_up: {
     reserved: true,
@@ -284,7 +415,61 @@ export const ACTIONS = {
     travel: false,
     energy: -0.01,
     effects: { boredom: -0.03 },
-    urge: {},
+    needEffects: { curiosity: -0.12 },
+    urge: { curiosity: 1.6 },
+  },
+  // Generic interaction with a world asset. Reserved and dynamic: its targets
+  // are prop tags gathered from the manifest at runtime (M8 offers it while an
+  // offering is in focus; M9 uses the same action for eating and using props).
+  inspect: {
+    reserved: true,
+    dynamic: true,
+    targets: [],
+    travel: true,
+    energy: -0.01,
+    effects: { boredom: -0.04, joy: 0.02 },
+    needEffects: { curiosity: -0.04 },
+    urge: { boredom: 0.7, joy: 0.4 },
+  },
+  // Body tools. Reserved and gated by src/needs.js: the food chain is
+  // forage -> berry in the inventory -> eat, and sleep is offered when the body
+  // is tired or it is night. They never appear in the brief unless they can run.
+  forage: {
+    reserved: true,
+    need: "forage",
+    targets: ["berry-bush"],
+    travel: true,
+    energy: -0.02,
+    effects: { boredom: -0.03 },
+    needEffects: { curiosity: -0.05 },
+    urge: { hunger: 1.4, curiosity: 0.6 },
+  },
+  eat: {
+    reserved: true,
+    need: "eat",
+    targets: ["berry"],
+    travel: false,
+    energy: -0.005,
+    effects: { joy: 0.03 },
+    urge: { hunger: 3 },
+  },
+  drink: {
+    reserved: true,
+    need: "drink",
+    targets: ["puddle"],
+    travel: true,
+    energy: -0.005,
+    effects: { joy: 0.02, anxiety: -0.01 },
+    urge: { hunger: 0.6 },
+  },
+  sleep: {
+    reserved: true,
+    need: "sleep",
+    targets: ["ground"],
+    travel: false,
+    energy: 0.18,
+    effects: { anxiety: -0.05, joy: 0.02 },
+    urge: { rest: 3, tired: 1.5 },
   },
   // Economy tools. They are reserved in the same sense as look_up: never in
   // the random lock pool. `economy` marks the precondition family checked in
@@ -323,10 +508,13 @@ export const LOCK_REASONS = {
   look: "you can't focus, looking is blocked",
   reach: "you can't reach for anything right now",
   wait: "you can't stand still",
+  think: "your thoughts are too loud to settle",
+  listen: "you can't quiet yourself enough to listen",
   rest: "you can't settle down to rest",
   explore: "you're too worn out to explore",
   stretch: "you're too stiff to stretch",
   call_out: "your voice is tired, you can't call out",
+  dance: "you're too stiff to dance",
 };
 
 export const NEWS_TEMPLATES = [
@@ -349,32 +537,6 @@ export const NEWS_TEMPLATES = [
   {
     text: "it's quiet around the {place}",
     effects: { anxiety: -0.06, loneliness: 0.06 },
-  },
-];
-
-// How a spoken message nudges the emotions before the brain sees it. This is
-// deliberately simple and local; the message itself also goes into the prompt
-// so the model can react in its own words.
-export const MESSAGE_EFFECTS = [
-  {
-    match: /\b(hi|hello|hey|good morning|good evening)\b/i,
-    effects: { joy: 0.06, loneliness: -0.05 },
-  },
-  {
-    match: /\b(love|like you|cute|pretty|beautiful|nice|well done|thank)/i,
-    effects: { joy: 0.1, loneliness: -0.06 },
-  },
-  {
-    match: /\b(hate|stupid|ugly|dumb|shut up|go away|worst|annoying)\b/i,
-    effects: { anger: 0.12, anxiety: 0.06, joy: -0.06 },
-  },
-  {
-    match: /\b(scared|afraid|fear|storm|loud|thunder|worried|worry|danger)\b/i,
-    effects: { anxiety: 0.12, loneliness: 0.04 },
-  },
-  {
-    match: /\b(alone|lonely|nobody|ignored|bored|boring)\b/i,
-    effects: { loneliness: 0.1, boredom: 0.06 },
   },
 ];
 
@@ -408,8 +570,15 @@ export function pick(list) {
 
 // Runs on load. A mistake here should stop the page loudly instead of
 // letting the creature silently misbehave.
-export function validateConfig() {
+/**
+ * Runs at startup. `world` is optional so the scoring self-check can run
+ * without a manifest; when it is passed, every action target must be a real
+ * tag in the world. Pseudo targets are resolved from the body, not a prop.
+ */
+export function validateConfig(world = null) {
   const problems = [];
+  const tags = world ? new Set(world.tags || []) : null;
+  const pseudo = new Set(["here", "ground", "sky", "somewhere", "around"]);
   for (const name of playableActions()) {
     const spec = ACTIONS[name];
     if (!LOCK_REASONS[name]) problems.push(`missing lock reason for ${name}`);
@@ -428,8 +597,9 @@ export function validateConfig() {
       }
     }
     for (const target of spec.targets || []) {
-      if (!(target in SPOTS) && target !== "here") {
-        problems.push(`${name} targets unknown spot ${target}`);
+      if (pseudo.has(target)) continue;
+      if (tags && !tags.has(target)) {
+        problems.push(`${name} targets unknown tag ${target}`);
       }
     }
   }
@@ -456,6 +626,16 @@ export function validateConfig() {
       if (typeof amount !== "number" || !Number.isFinite(amount)) {
         problems.push(`${name} has a bad effect on ${emotion}`);
       }
+    }
+  }
+  for (const [name, spec] of Object.entries(ACTIONS)) {
+    if (!spec.need) continue;
+    if (spec.reserved !== true) problems.push(`need action ${name} should be reserved`);
+    if (!Array.isArray(spec.targets) || spec.targets.length === 0) {
+      problems.push(`need action ${name} has no targets`);
+    }
+    if (typeof spec.energy !== "number" || !Number.isFinite(spec.energy)) {
+      problems.push(`need action ${name} has a bad energy cost`);
     }
   }
   for (const name of Object.keys(CONFIG.economy.goods)) {

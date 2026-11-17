@@ -2,13 +2,15 @@
 // and exposes a small HTTP API. Nothing in the browser drives the world: the
 // viewer POSTs intents and receives snapshots over SSE.
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { copyFile, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { CONFIG } from "./src/config.js";
+import { CONFIG, validateConfig } from "./src/config.js";
 import { lookupTopic, lookupUrl } from "./src/fetch-page.js";
-import { recall } from "./src/memory.js";
+import { recallMemories } from "./src/memory.js";
+import { newVisitorId } from "./src/offerings.js";
 import { DATA_DIR, ROOT } from "./src/persist.js";
 import { createSim } from "./src/sim.js";
+import { validateWorld } from "./src/world-manifest.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -21,6 +23,9 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+  ".wasm": "application/wasm",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -31,6 +36,18 @@ const MIME = {
 };
 
 const clients = new Set();
+const WORLD_PATH = join(ROOT, "world", "world.json");
+
+async function writeWorldManifest(world) {
+  const tmp = `${WORLD_PATH}.tmp`;
+  await writeFile(tmp, `${JSON.stringify(world, null, 2)}\n`);
+  try {
+    await copyFile(WORLD_PATH, `${WORLD_PATH}.bak`);
+  } catch {
+    // The first save has nothing to back up.
+  }
+  await rename(tmp, WORLD_PATH);
+}
 
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
@@ -51,6 +68,69 @@ function broadcast(type, data) {
       clients.delete(client);
     }
   }
+}
+
+const VISITOR_COOKIE = "pino_v";
+
+function cookieValue(req, name) {
+  const header = String(req.headers.cookie || "");
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return decodeURIComponent(rest.join("="));
+  }
+  return "";
+}
+
+// The cookie is the whole identity. No IP is stored, no account exists, and a
+// new cookie starts at "a new face" with the minimum daily cap.
+function visitorFor(req, res) {
+  const existing = cookieValue(req, VISITOR_COOKIE);
+  if (/^v-[a-z0-9]{6,20}-[a-z0-9]{2,8}$/.test(existing)) return existing;
+  const id = newVisitorId();
+  res.setHeader(
+    "Set-Cookie",
+    `${VISITOR_COOKIE}=${id}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`,
+  );
+  return id;
+}
+
+function broadcastOfferings() {
+  for (const client of clients) {
+    if (!client.pinoVisitor) continue;
+    try {
+      const payload = sim.offeringsPayload(client.pinoVisitor);
+      client.write(`event: offerings\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch {
+      clients.delete(client);
+    }
+  }
+}
+
+function isLoopback(req) {
+  const address = req.socket.remoteAddress || "";
+  return (
+    address === "127.0.0.1" ||
+    address === "::1" ||
+    address === "::ffff:127.0.0.1"
+  );
+}
+
+// Admin routes are a local authoring surface, not auth. Loopback is the real
+// boundary; PINO_ADMIN_TOKEN adds a second lock for a machine that is shared.
+function requireAdmin(req, res) {
+  if (!isLoopback(req)) {
+    sendJson(res, 403, {
+      ok: false,
+      error: "admin routes are loopback-only",
+    });
+    return false;
+  }
+  const expected = process.env.PINO_ADMIN_TOKEN;
+  if (expected && String(req.headers["x-pino-token"] || "") !== expected) {
+    sendJson(res, 401, { ok: false, error: "admin token required" });
+    return false;
+  }
+  return true;
 }
 
 function readBody(req) {
@@ -90,21 +170,22 @@ const sim = createSim({
         nextAt: sim.journal.nextAt,
       });
     } else if (type === "memory") {
-      broadcast("memory", {
-        facts: sim.memory.facts,
-        sweepAt: sim.memory.sweepAt,
-        forgotten: sim.memory.forgotten,
-      });
+      broadcast("memory", memoryPayload());
+    } else if (type === "motion") {
+      broadcast("motion", sim.nextMotion());
+    } else if (type === "offerings") {
+      broadcastOfferings();
     }
   },
 });
 
 function memoryPayload() {
+  const snapshot = sim.snapshot();
   return {
     ok: true,
-    facts: sim.memory.facts,
-    sweepAt: sim.memory.sweepAt,
-    forgotten: sim.memory.forgotten,
+    memories: sim.state.memory,
+    dayLog: sim.mind.dayLog,
+    ...snapshot.memory,
   };
 }
 
@@ -117,15 +198,12 @@ function statePayload() {
       buffered: sim.state.journalBuffer.length,
       nextAt: sim.journal.nextAt,
     },
-    memory: {
-      facts: sim.memory.facts,
-      sweepAt: sim.memory.sweepAt,
-      forgotten: sim.memory.forgotten,
-    },
+    memory: memoryPayload(),
   };
 }
 
 function handleStream(req, res) {
+  const visitor = visitorFor(req, res);
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-store",
@@ -134,6 +212,10 @@ function handleStream(req, res) {
   });
   res.write("retry: 2000\n\n");
   res.write(`event: state\ndata: ${JSON.stringify(sim.snapshot())}\n\n`);
+  res.write(
+    `event: offerings\ndata: ${JSON.stringify(sim.offeringsPayload(visitor))}\n\n`,
+  );
+  res.pinoVisitor = visitor;
   clients.add(res);
   const heartbeat = setInterval(() => {
     try {
@@ -167,6 +249,14 @@ const server = createServer(async (req, res) => {
   }
 
   try {
+    if (
+      (url.pathname.startsWith("/api/admin/") ||
+        (url.pathname === "/api/config" && req.method === "POST")) &&
+      !requireAdmin(req, res)
+    ) {
+      return;
+    }
+
     if (url.pathname === "/api/health") {
       sendJson(res, 200, {
         ok: true,
@@ -180,6 +270,18 @@ const server = createServer(async (req, res) => {
 
     if (url.pathname === "/api/stream") {
       handleStream(req, res);
+      return;
+    }
+
+    // The manifest is authored source, served to the renderer so the browser
+    // and the simulation cannot drift. The browser never imports the JSON
+    // directly.
+    if (url.pathname === "/api/world") {
+      if (req.method !== "GET") {
+        sendJson(res, 405, { ok: false, error: "use GET" });
+        return;
+      }
+      sendJson(res, 200, { ok: true, world: sim.world });
       return;
     }
 
@@ -224,8 +326,8 @@ const server = createServer(async (req, res) => {
         1,
         Math.min(10, Number(url.searchParams.get("limit")) || 3),
       );
-      const hits = recall(sim.memory.facts, query, { limit });
-      sendJson(res, 200, { ok: true, query, count: hits.length, facts: hits });
+      const hits = recallMemories(sim.state.memory, query, { limit });
+      sendJson(res, 200, { ok: true, query, count: hits.length, memories: hits });
       return;
     }
 
@@ -243,22 +345,119 @@ const server = createServer(async (req, res) => {
         return;
       }
       const hits = await sim.ask(query);
-      sendJson(res, 200, { ok: true, query, count: hits.length, facts: hits });
+      sendJson(res, 200, { ok: true, query, count: hits.length, memories: hits });
       return;
     }
 
     if (url.pathname === "/api/message") {
+      // Chat was removed in M8. Keep the explicit 404 instead of falling
+      // through to "no such route" so the removal is legible to old clients.
+      sendJson(res, 404, {
+        ok: false,
+        error: "chat was removed; leave an offering instead",
+      });
+      return;
+    }
+
+    if (url.pathname === "/api/offering") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
+        return;
+      }
+      const visitor = visitorFor(req, res);
+      const body = await readBody(req);
+      const result = sim.placeOffering(visitor, body?.text);
+      const payload = { ok: result.ok, ...result, ...sim.offeringsPayload(visitor) };
+      if (!result.ok) {
+        sendJson(res, /a day|moment/.test(result.error || "") ? 429 : 400, payload);
+        return;
+      }
+      sendJson(res, 200, payload);
+      return;
+    }
+
+    if (url.pathname === "/api/offerings") {
+      if (req.method !== "GET") {
+        sendJson(res, 405, { ok: false, error: "use GET" });
+        return;
+      }
+      const visitor = visitorFor(req, res);
+      sendJson(res, 200, { ok: true, ...sim.offeringsPayload(visitor) });
+      return;
+    }
+
+    if (url.pathname === "/api/admin/offering") {
       if (req.method !== "POST") {
         sendJson(res, 405, { ok: false, error: "use POST" });
         return;
       }
       const body = await readBody(req);
-      const text = String(body?.text || "").trim();
-      if (!text) {
-        sendJson(res, 400, { ok: false, error: "say something first" });
+      sendJson(res, 200, sim.adminRemoveOffering(String(body?.id || "")));
+      return;
+    }
+
+    if (url.pathname === "/api/admin/memory") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
         return;
       }
-      sendJson(res, 200, sim.sendMessage(text));
+      const body = await readBody(req);
+      sendJson(
+        res,
+        200,
+        sim.forgetMemory(String(body?.id || "")),
+      );
+      return;
+    }
+
+    if (url.pathname === "/api/admin/fetch-log") {
+      if (req.method !== "GET") {
+        sendJson(res, 405, { ok: false, error: "use GET" });
+        return;
+      }
+      const limit = Math.max(1, Math.min(200, Number(url.searchParams.get("limit")) || 50));
+      sendJson(res, 200, { ok: true, entries: await sim.fetchLog(limit) });
+      return;
+    }
+
+    if (url.pathname === "/api/admin/assets") {
+      if (req.method !== "GET") {
+        sendJson(res, 405, { ok: false, error: "use GET" });
+        return;
+      }
+      let assets = [];
+      try {
+        const names = await readdir(join(ROOT, "assets", "world"));
+        assets = names
+          .filter((name) => /^[a-z0-9][a-z0-9._-]*\.glb$/i.test(name))
+          .sort()
+          .map((name) => ({ name, kind: "glb" }));
+      } catch {
+        // No assets directory yet is a normal state, not an error.
+      }
+      sendJson(res, 200, { ok: true, assets });
+      return;
+    }
+
+    if (url.pathname === "/api/admin/world") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
+        return;
+      }
+      const body = await readBody(req);
+      try {
+        const next = validateWorld(body?.world);
+        validateConfig(next);
+        await writeWorldManifest(next);
+        sim.reloadWorld(next);
+        sendJson(res, 200, { ok: true, world: next });
+      } catch (error) {
+        sendJson(res, 400, {
+          ok: false,
+          error: String(error?.message || error),
+          problems: error?.problems || [],
+        });
+      }
       return;
     }
 
@@ -386,6 +585,21 @@ const server = createServer(async (req, res) => {
         sendJson(res, 200, { ok: true, config: sim.resetTuning() });
       } else if (action === "act") {
         sendJson(res, 200, sim.act(String(body?.act || ""), body?.target));
+      } else if (action === "offer-test") {
+        const visitor = visitorFor(req, res);
+        sendJson(res, 200, sim.debugOffer(visitor, String(body?.text || "")));
+      } else if (action === "inspect-offering") {
+        sendJson(res, 200, sim.debugInspect());
+      } else if (action === "save") {
+        sendJson(res, 200, await sim.saveAll());
+      } else if (action === "reset") {
+        sendJson(res, 200, sim.resetCreature());
+      } else if (action === "sleep") {
+        sendJson(res, 200, await sim.consolidateNow());
+      } else if (action === "hungry") {
+        sendJson(res, 200, sim.makeHungry());
+      } else if (action === "time") {
+        sendJson(res, 200, sim.setClock(Number(body?.minutes)));
       } else {
         sendJson(res, 400, { ok: false, error: `unknown action: ${action}` });
       }
@@ -490,7 +704,7 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 await sim.init();
 server.listen(PORT, HOST, () => {
-  console.log(`Pino server running at http://${HOST}:${PORT}`);
+  console.log(`Wamdarius server running at http://${HOST}:${PORT}`);
   console.log(`Serving files from ${ROOT}`);
   console.log(`Brain mode: ${sim.snapshot().mode}`);
 });

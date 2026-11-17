@@ -3,9 +3,7 @@ import {
   CONFIG,
   EMOTIONS,
   LOCK_REASONS,
-  MESSAGE_EFFECTS,
   NEWS_TEMPLATES,
-  PLACES,
   clamp01,
   pick,
   playableActions,
@@ -24,6 +22,38 @@ export function createState(now) {
       anger: 0.22,
     },
     energy: 0.7,
+    // Drives, separate from emotions: hunger, rest and curiosity. 0 = satisfied.
+    needs: {
+      hunger: CONFIG.needs.startHunger,
+      rest: CONFIG.needs.startRest,
+      curiosity: CONFIG.needs.startCuriosity,
+    },
+    inventory: { berry: 0 },
+    harvest: {},
+    // Props he has actually seen. Discovery is permanent until a reset.
+    seen: {},
+    // Lifetime counts of what he has actually done. Used by the Preferences
+    // window; it is a habit counter, not a reward.
+    actionCounts: {},
+    lastForageAt: 0,
+    lastDrinkAt: 0,
+    toolOffers: {},
+    // He starts without a request. A want has to come from a need or a thought.
+    want: null,
+    wantHistory: [],
+    // The body is authoritative on the server. `goal` is the place it is
+    // walking to; `phase` tells the viewer whether to play a walk or an act.
+    body: { x: 0, z: 0, heading: 0, speed: 0, stuck: 0 },
+    goal: null,
+    phase: "idle",
+    arrivedAt: 0,
+    // One real hour is one in-world day. Minutes since midnight, 0..1440.
+    clockMinutes: CONFIG.world.startMinutes,
+    // Offerings are not part of the persisted world state beyond the focus
+    // pointers; the stores live in data/offerings.json.
+    focusOffering: null,
+    inspecting: null,
+    dynamicTargets: { inspect: [] },
     log: [],
     locks: [],
     newsletter: null,
@@ -33,9 +63,6 @@ export function createState(now) {
     // Both are state, not a log of thoughts.
     wonder: null,
     thread: null,
-    messages: [],
-    lastUserMessageAt: 0,
-    lastPinoMessageAt: 0,
     current: null,
     brief: "",
     // Creation and economy. The ledger is a fake budget: balance, income,
@@ -134,9 +161,9 @@ export function tickLocks(state, now) {
   state.nextLockAt = now + rand(CONFIG.lockEveryMin, CONFIG.lockEveryMax) * 1000;
 }
 
-export function makeNewsletter() {
+export function makeNewsletter(places = []) {
   const template = pick(NEWS_TEMPLATES);
-  const place = pick(PLACES);
+  const place = places.length ? pick(places) : "yard";
   return {
     text: template.text.replace("{place}", place),
     effects: { ...template.effects },
@@ -151,9 +178,9 @@ export function applyNewsletter(state, news, now) {
   }
 }
 
-export function tickNewsletter(state, now) {
+export function tickNewsletter(state, now, places = []) {
   if (now < state.nextNewsAt) return;
-  applyNewsletter(state, makeNewsletter(), now);
+  applyNewsletter(state, makeNewsletter(places), now);
   state.nextNewsAt = now + rand(CONFIG.newsletterMin, CONFIG.newsletterMax) * 1000;
 }
 
@@ -228,39 +255,6 @@ export function canFollow(state, now) {
   if (!thread) return false;
   if (now - thread.startedAt > CONFIG.learn.wonderTtlMs) return false;
   return thread.depth < CONFIG.learn.maxThreadDepth;
-}
-
-export function pushMessage(state, message) {
-  state.messages = [...state.messages, message].slice(-CONFIG.messageHistory);
-  if (message.from === "you") state.lastUserMessageAt = message.at;
-  else state.lastPinoMessageAt = message.at;
-}
-
-// A message from the person watching. Attention soothes loneliness a little
-// no matter what was said; the keyword rules add a nudge on top.
-export function receiveMessage(state, text, now) {
-  const message = { from: "you", text: String(text).slice(0, 200), at: now };
-  pushMessage(state, message);
-  state.emotions.loneliness = clamp01(state.emotions.loneliness - 0.03);
-  for (const rule of MESSAGE_EFFECTS) {
-    if (!rule.match.test(message.text)) continue;
-    for (const [name, amount] of Object.entries(rule.effects)) {
-      if (!EMOTIONS.includes(name)) continue;
-      state.emotions[name] = clamp01(state.emotions[name] + amount);
-    }
-  }
-}
-
-export function pinoSay(state, text, now) {
-  const clean = String(text || "").trim();
-  if (!clean) return null;
-  const message = { from: "pino", text: clean.slice(0, 200), at: now };
-  pushMessage(state, message);
-  return message;
-}
-
-export function messageNeedsReply(state) {
-  return state.lastUserMessageAt > state.lastPinoMessageAt;
 }
 
 export function tickDrift(state, dt) {

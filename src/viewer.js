@@ -5,39 +5,92 @@ import { CONFIG, CREATURE, EMOTIONS } from "./config.js";
 import { excitementOf, moodOf } from "./scoring.js";
 import { canFollow, threadHasRead } from "./state.js";
 import { createWorld } from "./world.js";
+import { mountOfferingUI } from "./offering-ui.js";
+import { dayPart, formatClock } from "./clock.js";
 import { DEFAULT_TUNING, TUNING } from "./tuning.js";
 
 const params = new URLSearchParams(location.search);
 const view = document.querySelector("#view");
-const world = createWorld(view, { body: params.get("body") || CREATURE.body });
+const hint = document.querySelector("#view-hint");
+let debugNode = null;
+let lastDebugAt = 0;
+
+function hideHint() {
+  if (hint) hint.hidden = true;
+}
+
+let manifestPayload;
+try {
+  manifestPayload = await getJson("/api/world");
+} catch (error) {
+  view.innerHTML = `<div class="view-error">Could not load the world: ${esc(
+    error.message,
+  )}</div>`;
+  throw error;
+}
+
+const world = createWorld(view, {
+  body: params.get("body") || CREATURE.body,
+  manifest: manifestPayload.world,
+  watch: params.get("watch") === "1",
+  onInteract: hideHint,
+});
+if (params.get("debug") === "1") {
+  window.__pinoWorld = world;
+  debugNode = document.createElement("div");
+  debugNode.className = "debug-overlay";
+  view.appendChild(debugNode);
+}
 
 const parts = {};
-let tab = "now";
+const WINDOW_KEY = "wamdarius.windows.v2";
+const WINDOW_ORDER = ["now", "offerings", "journal", "memory", "preferences", "admin"];
+const windowEls = new Map();
+let windowPrefs = {};
+let zTop = 30;
+let activeWindow = "now";
 let journalEntries = [];
-let memoryFacts = [];
-let memoryMeta = { forgotten: 0, sweepAt: 0 };
+let memoryItems = [];
+let memoryMeta = {
+  forgotten: 0,
+  sweepAt: 0,
+  dayIndex: 0,
+  dayLog: [],
+  sections: {},
+};
 let dirtyHud = false;
 let lastHudAt = 0;
 let lastFrame = performance.now();
 let shownNews = "";
-let shownAction = null;
 let source = null;
 let pendingTuning = {};
 let tuningTimer = 0;
 let lastEconomyKey = "";
+let offeringUi = null;
 
 // A render-only copy of the server snapshot. Nothing here is authoritative.
 const state = {
   emotions: { joy: 0.5, boredom: 0.5, anxiety: 0.5, loneliness: 0.5, anger: 0.5 },
   energy: 0.5,
+  needs: { hunger: 0.25, rest: 0.15, curiosity: 0.35 },
+  inventory: { berry: 0 },
+  seen: 0,
+  seenTotal: 0,
+  want: null,
+  wantHistory: [],
+  preferences: { memories: [], activities: [] },
   current: null,
+  body: { x: 0, z: 0, heading: 0, speed: 0 },
+  goal: null,
+  phase: "idle",
+  clock: 8 * 60,
+  brain: { latencyMs: 0, raw: "" },
   brief: "",
   locks: [],
   newsletter: null,
   reading: null,
   wonder: null,
   thread: null,
-  messages: [],
   log: [],
   intervalSec: 8,
   thinkDue: 0,
@@ -54,6 +107,10 @@ function esc(value) {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
+}
+
+function escAttr(value) {
+  return esc(value).replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
 function signed(value) {
@@ -94,6 +151,183 @@ async function postJson(path, body) {
 
 /* ------------------------------------------------------------------- HUD -- */
 
+function isWindowOpen(name) {
+  const el = windowEls.get(name);
+  return Boolean(el && !el.hidden);
+}
+
+function clampNumber(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function readWindowPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WINDOW_KEY) || "{}");
+    windowPrefs = raw && typeof raw === "object" ? raw : {};
+  } catch {
+    windowPrefs = {};
+  }
+}
+
+function saveWindowPrefs() {
+  const data = { ...windowPrefs };
+  for (const [name, el] of windowEls) {
+    if (el.hidden) {
+      data[name] = { ...(data[name] || {}), open: false };
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    data[name] = {
+      open: true,
+      x: Math.round(rect.left),
+      y: Math.round(rect.top),
+    };
+  }
+  windowPrefs = data;
+  try {
+    localStorage.setItem(WINDOW_KEY, JSON.stringify(data));
+  } catch {
+    // A blocked localStorage should not stop the page.
+  }
+}
+
+function applyWindowPosition(el, x, y) {
+  const width = el.offsetWidth || 390;
+  const height = el.offsetHeight || 320;
+  const maxX = Math.max(8, window.innerWidth - width - 8);
+  const maxY = Math.max(
+    8,
+    window.innerHeight - Math.min(height, window.innerHeight - 16) - 8,
+  );
+  el.style.left = `${clampNumber(x, 8, maxX)}px`;
+  el.style.top = `${clampNumber(y, 8, maxY)}px`;
+}
+
+function bringToFront(name) {
+  const el = windowEls.get(name);
+  if (!el || el.hidden) return;
+  activeWindow = name;
+  zTop += 1;
+  el.style.zIndex = String(zTop);
+}
+
+function refreshWindow(name) {
+  if (name === "journal") {
+    renderJournal();
+    refreshJournal();
+  }
+  if (name === "memory") {
+    renderMemory();
+    refreshMemory();
+  }
+  if (name === "offerings") offeringUi?.refresh();
+  if (name === "preferences") renderPreferences();
+  if (name === "admin") renderAdmin();
+}
+
+function openWindow(name) {
+  const el = windowEls.get(name);
+  if (!el) return;
+  const pref = windowPrefs[name];
+  const openCount = WINDOW_ORDER.filter(isWindowOpen).length;
+  el.hidden = false;
+  const x = Number.isFinite(pref?.x)
+    ? pref.x
+    : 132 + (openCount % 3) * 26;
+  const y = Number.isFinite(pref?.y)
+    ? pref.y
+    : 20 + (openCount % 3) * 22;
+  applyWindowPosition(el, x, y);
+  const body = el.querySelector(".window-body");
+  if (body) body.scrollTop = 0;
+  bringToFront(name);
+  syncRail();
+  refreshWindow(name);
+  saveWindowPrefs();
+}
+
+function closeWindow(name) {
+  const el = windowEls.get(name);
+  if (!el) return;
+  el.hidden = true;
+  if (activeWindow === name) activeWindow = "";
+  syncRail();
+  saveWindowPrefs();
+}
+
+function syncRail() {
+  for (const button of document.querySelectorAll("[data-open]")) {
+    button.setAttribute("aria-pressed", String(isWindowOpen(button.dataset.open)));
+  }
+}
+
+function startWindowDrag(name, el, handle, event) {
+  if (event.button !== 0 || event.target.closest("[data-close]")) return;
+  const rect = el.getBoundingClientRect();
+  const start = {
+    x: event.clientX,
+    y: event.clientY,
+    left: rect.left,
+    top: rect.top,
+  };
+  event.preventDefault();
+  bringToFront(name);
+
+  const onMove = (moveEvent) => {
+    applyWindowPosition(
+      el,
+      start.left + moveEvent.clientX - start.x,
+      start.top + moveEvent.clientY - start.y,
+    );
+  };
+  const onEnd = () => {
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onEnd);
+    document.removeEventListener("pointercancel", onEnd);
+    saveWindowPrefs();
+  };
+  document.addEventListener("pointermove", onMove);
+  document.addEventListener("pointerup", onEnd);
+  document.addEventListener("pointercancel", onEnd);
+}
+
+function initWindows() {
+  readWindowPrefs();
+  for (const el of document.querySelectorAll(".window[data-panel]")) {
+    const name = el.dataset.panel;
+    windowEls.set(name, el);
+    el.addEventListener("pointerdown", () => bringToFront(name));
+    el.querySelector(".window-close")?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      closeWindow(name);
+    });
+    const handle = el.querySelector(".window-head");
+    handle?.addEventListener("pointerdown", (event) => {
+      startWindowDrag(name, el, handle, event);
+    });
+  }
+  document.querySelector(".rail-nav")?.addEventListener("click", (event) => {
+    const name = event.target.closest("[data-open]")?.dataset.open;
+    if (name) openWindow(name);
+  });
+  window.addEventListener("resize", () => {
+    for (const el of windowEls.values()) {
+      if (el.hidden) continue;
+      const rect = el.getBoundingClientRect();
+      applyWindowPosition(el, rect.left, rect.top);
+    }
+  });
+}
+
+function restoreWindows() {
+  // Snapshot the names first: opening one window persists the others as
+  // closed, so the preferences must not be re-read after the first open.
+  const names = WINDOW_ORDER.filter((name) => windowPrefs[name]?.open);
+  for (const name of names) openWindow(name);
+  if (!names.length) openWindow("now");
+  syncRail();
+}
+
 function initHud() {
   for (const el of document.querySelectorAll("[data-part]")) {
     parts[el.dataset.part] = el;
@@ -103,21 +337,7 @@ function initHud() {
   parts.avatar.textContent = CREATURE.name.slice(0, 1).toUpperCase();
   parts.modeChip = parts.mode.closest("button");
 
-  document.querySelector("#tabs").addEventListener("click", (event) => {
-    const name = event.target.closest("[data-tab]")?.dataset.tab;
-    if (name) setTab(name);
-  });
-
-  const form = document.querySelector("#chat-form");
-  const input = document.querySelector("#chat-input");
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const text = input.value.trim();
-    if (!text) return;
-    postJson("/api/message", { text }).catch((error) => console.warn(error));
-    input.value = "";
-    input.focus();
-  });
+  initWindows();
 
   const recallForm = document.querySelector("#recall-form");
   const recallInput = document.querySelector("#recall-input");
@@ -129,32 +349,15 @@ function initHud() {
     recallInput.value = "";
   });
 
-  document.querySelector("#hud").addEventListener("click", onControl);
+  document.querySelector("#app").addEventListener("click", onControl);
   renderTuning();
-  setTab("now");
   renderJournal();
   renderMemory();
-}
-
-function setTab(name) {
-  tab = name;
-  for (const button of document.querySelectorAll("[data-tab]")) {
-    button.setAttribute("aria-selected", String(button.dataset.tab === name));
-  }
-  for (const panel of document.querySelectorAll("[data-panel]")) {
-    panel.hidden = panel.dataset.panel !== name;
-  }
-  const scroller = document.querySelector("#panels");
-  if (scroller) scroller.scrollTop = 0;
-  if (name === "journal") {
-    renderJournal();
-    refreshJournal();
-  }
-  if (name === "memory") {
-    renderMemory();
-    refreshMemory();
-  }
-  if (name === "admin") renderAdmin();
+  offeringUi = mountOfferingUI({
+    root: parts.offerings,
+    onChange: (payload) => world.setOfferings(payload.world || []),
+  });
+  restoreWindows();
 }
 
 function onControl(event) {
@@ -179,6 +382,16 @@ function onControl(event) {
       approvalButton.disabled = false;
       console.warn(error);
     });
+    return;
+  }
+
+  const forgetButton = event.target?.closest?.("[data-forget-id]");
+  if (forgetButton) {
+    postJson("/api/admin/memory", {
+      id: forgetButton.dataset.forgetId,
+    })
+      .then(() => refreshMemory())
+      .catch((error) => console.warn(error));
     return;
   }
 
@@ -235,7 +448,113 @@ function onControl(event) {
         if (result?.config) applyConfig(result.config);
       })
       .catch((error) => console.warn(error));
+  } else if (act === "sleep") {
+    postJson("/api/admin/action", { action: "sleep" })
+      .then((result) => {
+        if (result?.ok) refreshMemory();
+      })
+      .catch((error) => console.warn(error));
+  } else if (act === "hungry") {
+    postJson("/api/admin/action", { action: "hungry" }).catch((error) =>
+      console.warn(error),
+    );
+  } else if (act === "reset") {
+    if (
+      window.confirm(
+        "Reset the creature's mood, energy, body and recent log? Memory, offerings and the journal stay.",
+      )
+    ) {
+      postJson("/api/admin/action", { action: "reset" }).catch((error) =>
+        console.warn(error),
+      );
+    }
   }
+}
+
+function renderWant() {
+  if (!parts.want) return;
+  const want = state.want;
+  const history = Array.isArray(state.wantHistory) ? state.wantHistory : [];
+  if (!want) {
+    parts.want.innerHTML = `<div class="kicker">Not asking for anything</div>
+      <p class="quiet">He is between wants right now.</p>
+      ${
+        history.length
+          ? `<p class="sub">last: “${esc(history.at(-1).text)}” ${
+              history.at(-1).fulfilled ? "· fulfilled" : "· let go"
+            }</p>`
+          : ""
+      }`;
+    return;
+  }
+  const minutes = Math.max(1, Math.round((Date.now() - (want.at || Date.now())) / 60000));
+  const recent = history
+    .slice(-2)
+    .reverse()
+    .map(
+      (item) =>
+        `<li>“${esc(item.text)}” <em>${item.fulfilled ? "fulfilled" : "let go"}</em></li>`,
+    )
+    .join("");
+  parts.want.innerHTML = `<div class="kicker">Asking for</div>
+    <p class="want-text">“${esc(want.text)}”</p>
+    <p class="sub">asked ${minutes}m ago · leave it as an offering and he may find it</p>
+    ${recent ? `<ul class="list want-history">${recent}</ul>` : ""}`;
+}
+
+function renderPreferences() {
+  if (!parts.preferences) return;
+  const preferences = state.preferences || {};
+  const memories = Array.isArray(preferences.memories)
+    ? preferences.memories
+    : [];
+  const activities = Array.isArray(preferences.activities)
+    ? preferences.activities
+    : [];
+  const maxCount = activities.reduce(
+    (max, item) => Math.max(max, Number(item.count) || 0),
+    0,
+  );
+  parts.preferences.innerHTML = `
+    <div class="soft-card">
+      <div class="kicker">Favorite memories</div>
+      ${
+        memories.length
+          ? `<ul class="list pref-memories">${memories
+              .map((memory) => {
+                const meta = [
+                  `held ${Number(memory.strength || 0).toFixed(2)}`,
+                  memory.uses ? `recalled ${memory.uses}×` : "not recalled yet",
+                  memory.about ? `about ${memory.about}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return `<li>${esc(memory.text)}<br><em>${esc(meta)}</em></li>`;
+              })
+              .join("")}</ul>`
+          : `<p class="quiet">Nothing yet. He has not kept anything long enough to call it a favorite.</p>`
+      }
+    </div>
+    <div class="soft-card">
+      <div class="kicker">Favorite activities</div>
+      ${
+        activities.length
+          ? `<ul class="list pref-activities">${activities
+              .map((item) => {
+                const width = maxCount
+                  ? ((Number(item.count) || 0) / maxCount) * 100
+                  : 0;
+                return `<li>${esc(String(item.action).replaceAll("_", " "))}
+                  <span class="delta">${Number(item.count) || 0}×</span>
+                  <div class="bar pref-bar"><span style="width:${width.toFixed(1)}%"></span></div>
+                </li>`;
+              })
+              .join("")}</ul>`
+          : `<p class="quiet">No habits yet. He has only just started.</p>`
+      }
+    </div>
+    <p class="sub">Favorites are earned: memories are ranked by how strongly they are held and how often he returns to them, and activities by what he actually chooses.</p>
+  `;
 }
 
 function renderNow(now) {
@@ -270,6 +589,7 @@ function renderNow(now) {
       <span class="chip ${esc(strongest)}">${esc(strongest)}</span>
       ${tags.map((tag) => `<span class="chip">${esc(tag)}</span>`).join("")}
       <span class="chip">${countdown.toFixed(0)}s to next thought</span>
+      <span class="chip">${esc(dayPart(state.clock))} · ${esc(formatClock(state.clock))}</span>
     </div>
     <p class="sub">${esc(delta)} · thinks every ${state.intervalSec.toFixed(1)}s${esc(error)}</p>
   `;
@@ -288,20 +608,42 @@ function renderNow(now) {
       <div class="stat"><b>${state.energy.toFixed(2)}</b><span>energy</span></div>
       <div class="stat"><b>${excitement.toFixed(2)}</b><span>wired</span></div>
     </div>
+    <h3>Needs</h3>
+    ${[
+      ["hunger", "hungry"],
+      ["rest", "tired"],
+      ["curiosity", "curious"],
+    ]
+      .map(([key, label]) => {
+        const value = Number(state.needs?.[key] || 0);
+        return `<div class="meter need ${key}">
+          <div class="meter-label"><span>${label}</span><span>${value.toFixed(2)}</span></div>
+          <div class="bar ${key}"><span style="width:${(value * 100).toFixed(1)}%"></span></div>
+        </div>`;
+      })
+      .join("")}
+    <p class="sub">${Number(state.inventory?.berry || 0)} berr${
+      Number(state.inventory?.berry || 0) === 1 ? "y" : "ies"
+    } in the inventory</p>
   `;
 
-  parts.chat.innerHTML = state.messages.length
-    ? `<ul class="chat">${[...state.messages]
-        .reverse()
-        .map(
-          (message) =>
-            `<li class="${message.from}"><strong>${
-              message.from === "you" ? "you" : esc(CREATURE.name)
-            }</strong> ${esc(message.text)}</li>`,
-        )
-        .join("")}</ul>`
-    : "<p class='quiet'>No messages yet. Say something and he will answer.</p>";
-
+  renderWant();
+  if (isWindowOpen("preferences")) renderPreferences();
+  if (parts["mind-note"]) {
+    const thought = state.current?.thought || "";
+    const curious = state.wonder?.text || "";
+    if (!thought && !curious) {
+      parts["mind-note"].hidden = true;
+    } else {
+      parts["mind-note"].hidden = false;
+      parts["mind-thought"].innerHTML = thought
+        ? `<b>thinking</b>${esc(thought)}`
+        : "";
+      parts["mind-curious"].innerHTML = curious
+        ? `<b>curious</b>${esc(curious)}`
+        : "";
+    }
+  }
   parts.recent.innerHTML = state.log.length
     ? `<ul class="list">${[...state.log]
         .reverse()
@@ -330,6 +672,14 @@ function renderNow(now) {
       ? wonder.follow
       : "";
   parts.world.innerHTML = `
+    <div class="soft-card">
+      <div class="kicker">Yard</div>
+      <p>${
+        state.seenTotal
+          ? `He has noticed ${state.seen} of ${state.seenTotal} things. The rest is still unknown until he wanders into it.`
+          : "He is still getting his bearings."
+      }</p>
+    </div>
     <div class="soft-card">
       <div class="kicker">Newsletter</div>
       <p>${state.newsletter ? esc(state.newsletter.text) : "nothing new"}</p>
@@ -382,8 +732,9 @@ function renderNow(now) {
     parts.mode.textContent = state.mode;
     parts.modeChip?.classList.toggle("live", state.mode !== "fake");
   }
-  if (parts.brief && tab === "admin") {
+  if (parts.brief && isWindowOpen("admin")) {
     parts.brief.innerHTML = `<pre>${esc(state.brief || "…")}</pre>`;
+    renderBrain();
   }
   renderEconomy();
 }
@@ -652,33 +1003,43 @@ function ageLabel(at) {
   return `${Math.round(days / 30)}mo`;
 }
 
-function factRow(fact) {
+const SECTION_TITLES = {
+  memory: "What I remember",
+  skills: "What I've worked out",
+  tools: "What the world lets me do",
+};
+const MEMORY_SECTIONS = ["memory", "skills", "tools"];
+
+function memoryRow(memory) {
   const meta = [
-    fact.source || "no source",
-    `sure ${fact.confidence.toFixed(2)}`,
-    fact.uses ? `used ${fact.uses}×` : "not recalled yet",
-    `learned ${ageLabel(fact.addedAt)} ago`,
-  ].join(" · ");
-  // A chip says why the fact is still there. Seeds are the baseline; anything
-  // under 0.30 is close to being forgotten on the next sweeps.
-  const chip = fact.seed
-    ? '<span class="chip">given</span>'
-    : fact.confidence < 0.3
+    memory.source || "no source",
+    `strength ${Number(memory.strength || 0).toFixed(2)}`,
+    memory.uses ? `recalled ${memory.uses}×` : "not recalled yet",
+    `from ${ageLabel(memory.addedAt)} ago`,
+    memory.about ? `about ${memory.about}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const chip =
+    Number(memory.strength || 0) < 0.3
       ? '<span class="chip">fading</span>'
       : "";
-  return `<li>${esc(fact.fact)} ${chip}<br><em>${esc(meta)}</em></li>`;
+  return `<li>${esc(memory.text)} ${chip}
+    <button class="btn ghost forget" type="button"
+      data-forget-id="${escAttr(memory.id)}">Forget</button>
+    <br><em>${esc(meta)}</em></li>`;
 }
 
 async function askMemory(query) {
   try {
     const result = await postJson("/api/memory/ask", { q: query });
-    const hits = result.facts || [];
+    const hits = result.memories || [];
     parts.recall.innerHTML = `<div class="soft-card">
       <div class="kicker">“${esc(query)}”</div>
       ${
         hits.length
-          ? `<ul class="list">${hits.map(factRow).join("")}</ul>`
-          : `<p class="quiet">Nothing yet. Memory only holds what it has noticed itself or read.</p>`
+          ? `<ul class="list">${hits.map(memoryRow).join("")}</ul>`
+          : `<p class="quiet">Nothing comes to mind. Memory only holds what he noticed, read or kept.</p>`
       }
     </div>`;
     return hits;
@@ -689,39 +1050,64 @@ async function askMemory(query) {
 }
 
 function renderMemory() {
-  const facts = memoryFacts;
-  if (!facts.length) {
+  const items = memoryItems;
+  if (!items.length) {
     parts.memory.innerHTML = `<div class="empty">
-        <b>Nothing learned yet</b>
-        Memory is where facts go after Pino notices or reads something. It
-        starts with a handful of things about the yard.
+        <b>His mind is quiet</b>
+        The mind starts with a few things about the yard. Reading, offerings
+        and sleep add to it.
       </div>`;
     return;
   }
 
-  const groups = new Map();
-  for (const fact of facts) {
-    if (!groups.has(fact.topic)) groups.set(fact.topic, []);
-    groups.get(fact.topic).push(fact);
-  }
-  const topics = [...groups.entries()].sort((a, b) =>
-    a[0].localeCompare(b[0]),
-  );
-  const fading = facts.filter(
-    (fact) => !fact.seed && fact.confidence < 0.3,
-  ).length;
-  const forgotten = memoryMeta?.forgotten || 0;
+  const counts = memoryMeta?.sections || {};
+  const faded = memoryMeta?.fading || 0;
+  const day = Number(memoryMeta?.dayIndex || 0);
+  const slept = memoryMeta?.lastSleepAt
+    ? new Date(memoryMeta.lastSleepAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "not yet";
+  const today = Array.isArray(memoryMeta?.dayLog) ? memoryMeta.dayLog.slice(-12) : [];
+
+  const todayCard = `<div class="soft-card">
+    <div class="kicker">Today · day ${day}</div>
+    ${
+      today.length
+        ? `<ul class="list">${today
+            .slice()
+            .reverse()
+            .map(
+              (entry) =>
+                `<li>${esc(entry.clock || "")} ${esc(
+                  entry.action || entry.kind || "",
+                )}${entry.target ? ` → ${esc(entry.target)}` : ""} <em>${
+                  entry.thought ? esc(clip(entry.thought, 90)) : ""
+                }</em></li>`,
+            )
+            .join("")}</ul>`
+        : "<p class='quiet'>Nothing written down yet today.</p>"
+    }
+  </div>`;
 
   parts.memory.innerHTML =
-    `<p class="quiet">${facts.length} fact${facts.length === 1 ? "" : "s"} across ${
-      topics.length
-    } topic${topics.length === 1 ? "" : "s"} · ${fading} fading · ${forgotten} forgotten so far</p>` +
-    topics
-      .map(
-        ([topic, list]) => `<h3>${esc(topic)}</h3>
-      <div class="soft-card"><ul class="list">${list.map(factRow).join("")}</ul></div>`,
-      )
-      .join("");
+    `<p class="quiet">${items.length} memories · ${MEMORY_SECTIONS.map(
+      (section) => `${counts[section] || 0} ${section}`,
+    ).join(" / ")} · ${faded} fading · ${memoryMeta?.forgotten || 0} forgotten · slept ${esc(
+      slept,
+    )}</p>` +
+    todayCard +
+    MEMORY_SECTIONS.map((section) => {
+      const list = items
+        .filter((memory) => memory.section === section)
+        .sort((a, b) => b.strength - a.strength);
+      if (!list.length) return "";
+      return `<h3>${esc(SECTION_TITLES[section])}</h3>
+        <div class="soft-card"><ul class="list">${list
+          .map(memoryRow)
+          .join("")}</ul></div>`;
+    }).join("");
 }
 
 /* ------------------------------------------------------------ admin/UI -- */
@@ -790,7 +1176,54 @@ function applyConfig(config) {
 
 function renderAdmin() {
   parts.brief.innerHTML = `<pre>${esc(state.brief || "…")}</pre>`;
+  renderBrain();
+  refreshFetchLog();
   renderEconomy();
+}
+
+function renderBrain() {
+  if (!parts.brain) return;
+  const brain = state.brain || {};
+  parts.brain.innerHTML = `<div class="soft-card">
+    <div class="ledger-grid">
+      <div class="stat"><b>${esc(state.mode)}</b><span>mode</span></div>
+      <div class="stat"><b>${Number(brain.latencyMs || 0)}ms</b><span>last think</span></div>
+    </div>
+    ${
+      state.lastError
+        ? `<p class="sub">error: ${esc(state.lastError)}</p>`
+        : `<p class="sub">no brain error</p>`
+    }
+    <p class="sub">learning: ${
+      state.mode === "fake"
+        ? "off — the fake brain can act, forage and sleep-template, but it does not distil web pages or write model memories."
+        : "on — readings are distilled and sleep consolidation uses the model."
+    }</p>
+    <pre>${esc(brain.raw || "no raw model object yet")}</pre>
+  </div>`;
+}
+
+async function refreshFetchLog() {
+  if (!parts.fetchlog) return;
+  try {
+    const data = await getJson("/api/admin/fetch-log?limit=20");
+    const entries = data.entries || [];
+    parts.fetchlog.innerHTML = entries.length
+      ? `<ul class="list">${entries
+          .map((entry) => {
+            const time = new Date(entry.at).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+            return `<li>${esc(entry.topic)} <em>${esc(entry.status)} · ${Number(
+              entry.bytes || 0,
+            )} bytes · ${esc(time)}</em></li>`;
+          })
+          .join("")}</ul>`
+      : "<p class='quiet'>Nothing fetched yet.</p>";
+  } catch (error) {
+    parts.fetchlog.innerHTML = `<p class='quiet'>${esc(error.message)}</p>`;
+  }
 }
 
 /* --------------------------------------------------------------- stream -- */
@@ -799,19 +1232,33 @@ function applySnapshot(snapshot) {
   if (!snapshot) return;
   state.emotions = { ...snapshot.emotions };
   state.energy = Number(snapshot.energy) || 0;
+  if (snapshot.needs) state.needs = snapshot.needs;
+  if (snapshot.inventory) state.inventory = snapshot.inventory;
+  if (Number.isFinite(snapshot.seen)) state.seen = snapshot.seen;
+  if (Number.isFinite(snapshot.seenTotal)) state.seenTotal = snapshot.seenTotal;
+  if (snapshot.want !== undefined) state.want = snapshot.want;
+  if (Array.isArray(snapshot.wantHistory)) state.wantHistory = snapshot.wantHistory;
+  if (snapshot.preferences) state.preferences = snapshot.preferences;
   state.current = snapshot.current || null;
+  if (snapshot.body) state.body = snapshot.body;
+  state.goal = snapshot.goal || null;
+  state.phase = snapshot.phase || "idle";
+  if (typeof snapshot.clock === "number") {
+    state.clock = snapshot.clock;
+    world.setClock(snapshot.clock);
+  }
   state.brief = snapshot.brief || "";
   state.locks = Array.isArray(snapshot.locks) ? snapshot.locks : [];
   state.newsletter = snapshot.newsletter || null;
   state.reading = snapshot.reading || null;
   state.wonder = snapshot.wonder || null;
   state.thread = snapshot.thread || null;
-  state.messages = Array.isArray(snapshot.messages) ? snapshot.messages : [];
   state.log = Array.isArray(snapshot.log) ? snapshot.log : [];
   state.intervalSec = Number(snapshot.intervalSec) || 0;
   state.thinkDue = Number(snapshot.thinkDue) || 0;
   state.mode = snapshot.mode || "fake";
   state.lastError = snapshot.lastError || "";
+  state.brain = snapshot.brain || state.brain;
   state.economy = snapshot.economy || state.economy;
   if (snapshot.memory) {
     // The snapshot carries counts; the fact list arrives from /api/memory.
@@ -819,10 +1266,7 @@ function applySnapshot(snapshot) {
   }
   if (snapshot.config) applyConfig(snapshot.config);
 
-  if (state.current !== shownAction) {
-    shownAction = state.current;
-    world.setAction(state.current);
-  }
+  world.setSnapshot(state);
   const news = state.newsletter?.text || "";
   if (news !== shownNews) {
     shownNews = news;
@@ -836,11 +1280,12 @@ async function refreshAll() {
     const data = await getJson("/api/state");
     applySnapshot(data.snapshot);
     journalEntries = data.journal?.entries || [];
-    memoryFacts = data.memory?.facts || [];
+    memoryItems = data.memory?.memories || [];
     memoryMeta = data.memory || memoryMeta;
-    if (tab === "journal") renderJournal();
-    if (tab === "memory") renderMemory();
+    if (isWindowOpen("journal")) renderJournal();
+    if (isWindowOpen("memory")) renderMemory();
     renderNow(Date.now());
+    await offeringUi?.refresh();
   } catch (error) {
     console.warn("could not load state:", error.message);
   }
@@ -859,7 +1304,7 @@ async function refreshJournal() {
 async function refreshMemory() {
   try {
     const data = await getJson("/api/memory");
-    memoryFacts = data.facts || [];
+    memoryItems = data.memories || [];
     memoryMeta = data;
     renderMemory();
   } catch {
@@ -880,11 +1325,18 @@ function connect() {
       // A bad frame is dropped; the next one is a full snapshot anyway.
     }
   });
+  source.addEventListener("motion", (event) => {
+    try {
+      world.pushMotion(JSON.parse(event.data));
+    } catch {
+      // A malformed motion frame is dropped; the 1 Hz snapshot corrects it.
+    }
+  });
   source.addEventListener("journal", (event) => {
     try {
       const data = JSON.parse(event.data);
       journalEntries = data.entries || [];
-      if (tab === "journal") renderJournal();
+      if (isWindowOpen("journal")) renderJournal();
       dirtyHud = true;
     } catch {
       // Ignore a malformed frame.
@@ -893,12 +1345,19 @@ function connect() {
   source.addEventListener("memory", (event) => {
     try {
       const data = JSON.parse(event.data);
-      memoryFacts = data.facts || [];
+      memoryItems = data.memories || [];
       memoryMeta = data;
-      if (tab === "memory") renderMemory();
+      if (isWindowOpen("memory")) renderMemory();
       dirtyHud = true;
     } catch {
       // Ignore a malformed frame.
+    }
+  });
+  source.addEventListener("offerings", (event) => {
+    try {
+      offeringUi?.apply(JSON.parse(event.data));
+    } catch {
+      // Ignore a malformed frame; /api/offerings is the fallback.
     }
   });
 }
@@ -907,6 +1366,19 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   world.update(dt);
+  if (debugNode && now - lastDebugAt > 500) {
+    lastDebugAt = now;
+    const stats = world.getStats();
+    debugNode.textContent = [
+      `${stats.fps.toFixed(0)} fps`,
+      `${stats.frameMs.toFixed(1)} ms`,
+      `${stats.calls} calls`,
+      `${stats.triangles} tris`,
+      state.phase,
+      state.current ? `${state.current.action} → ${state.current.target || "—"}` : "idle",
+      `${formatClock(state.clock)}`,
+    ].join(" · ");
+  }
   // Four HUD repaints a second is plenty; rewriting the DOM at 60fps throws
   // away text selection and costs more than it shows.
   if (dirtyHud && now - lastHudAt > 250) {
@@ -918,8 +1390,12 @@ function frame(now) {
 }
 
 initHud();
+if (params.get("edit") === "1") {
+  const { startEditor } = await import("./editor.js");
+  startEditor({ world, manifest: manifestPayload.world, view });
+}
 window.addEventListener("resize", () => world.resize());
-refreshAll();
+await refreshAll();
 connect();
 requestAnimationFrame(frame);
 // The server owns the clock, so a background tab cannot stall anything. This

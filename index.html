@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Pino</title>
+    <title>Wamdarius</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -76,71 +76,145 @@
           var(--bg);
       }
       #app {
-        display: grid;
-        grid-template-columns: minmax(320px, 380px) 1fr;
-        gap: 16px;
+        position: relative;
         height: 100dvh;
-        padding: 16px;
+        overflow: hidden;
       }
       #view {
+        position: absolute;
+        inset: 0;
         min-width: 0;
         min-height: 0;
-        border-radius: var(--radius);
         overflow: hidden;
         background: #cfe3ff;
-        box-shadow: var(--shadow);
       }
       [data-theme="dark"] #view { background: #0d141b; }
       #view canvas { display: block; width: 100%; height: 100%; }
+      .view-hint {
+        position: absolute;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        z-index: 3;
+        max-width: calc(100% - 28px);
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.86);
+        color: #3a4560;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+        text-align: center;
+        box-shadow: var(--shadow-soft);
+        pointer-events: none;
+        backdrop-filter: blur(6px);
+      }
+      .view-hint[hidden] { display: none; }
+      .mind-note {
+        position: absolute;
+        right: 14px;
+        bottom: 90px;
+        z-index: 3;
+        max-width: min(460px, calc(100% - 28px));
+        padding: 10px 13px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.9);
+        color: #3a4560;
+        font-size: 12.5px;
+        line-height: 1.42;
+        box-shadow: var(--shadow-soft);
+        pointer-events: none;
+        backdrop-filter: blur(6px);
+      }
+      .mind-note[hidden] { display: none; }
+      .mind-note p { margin: 0; }
+      .mind-note b {
+        font-size: 10.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-right: 5px;
+      }
+      .mind-thought { font-weight: 700; }
+      .mind-curious { margin-top: 4px !important; color: var(--muted); }
+      @media (max-width: 900px) {
+        .mind-note { bottom: 14px; right: 10px; }
+      }
+      .view-error {
+        display: grid;
+        place-items: center;
+        height: 100%;
+        padding: 24px;
+        color: var(--muted);
+        font-weight: 700;
+        text-align: center;
+      }
+      .debug-overlay {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 4;
+        max-width: calc(100% - 20px);
+        padding: 6px 10px;
+        border-radius: 10px;
+        background: rgba(18, 24, 30, 0.72);
+        color: #eaf1fa;
+        font-family: "Cascadia Code", Consolas, monospace;
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 1.4;
+        pointer-events: none;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
 
-      /* ---- HUD card ---- */
+      /* ---- floating rail ---- */
       #hud {
+        position: absolute;
+        left: 16px;
+        top: 16px;
+        bottom: 16px;
+        z-index: 20;
+        width: 104px;
         display: flex;
         flex-direction: column;
-        min-height: 0;
-        background: var(--panel);
-        border-radius: var(--radius);
-        box-shadow: var(--shadow);
-        padding: 18px 16px 0;
-        overflow: hidden;
+        gap: 10px;
+        pointer-events: none;
       }
-      .hero {
+      #hud > * { pointer-events: auto; }
+      .rail-brand {
+        background: var(--panel);
+        border-radius: 20px;
+        box-shadow: var(--shadow-soft);
+        padding: 12px 8px 10px;
         display: flex;
+        flex-direction: column;
         align-items: center;
-        gap: 12px;
-        padding: 2px 4px 14px;
+        gap: 7px;
+        text-align: center;
       }
       .avatar {
         flex: none;
-        width: 46px;
-        height: 46px;
-        border-radius: 16px;
+        width: 42px;
+        height: 42px;
+        border-radius: 14px;
         display: grid;
         place-items: center;
-        font-size: 20px;
+        font-size: 19px;
         font-weight: 800;
         color: #fff;
         background: linear-gradient(140deg, var(--accent), var(--accent-2));
         box-shadow: 0 8px 18px rgba(91, 124, 250, 0.35);
       }
-      .who { min-width: 0; flex: 1; }
       h1 {
         margin: 0;
-        font-size: 22px;
+        font-size: 12.5px;
         font-weight: 800;
         letter-spacing: 0.01em;
-        line-height: 1.1;
+        line-height: 1.15;
       }
-      .tagline {
-        margin: 2px 0 0;
-        font-size: 12.5px;
-        line-height: 1.3;
-        color: var(--muted);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
+      .tagline { display: none; }
       .chip {
         display: inline-flex;
         align-items: center;
@@ -164,50 +238,115 @@
       .chip.anxiety { background: color-mix(in srgb, var(--anxiety) 16%, transparent); color: color-mix(in srgb, var(--anxiety) 72%, #232b3d); }
       .chip.loneliness { background: color-mix(in srgb, var(--loneliness) 16%, transparent); color: color-mix(in srgb, var(--loneliness) 68%, #232b3d); }
       .chip.anger { background: color-mix(in srgb, var(--anger) 16%, transparent); color: color-mix(in srgb, var(--anger) 66%, #232b3d); }
-
-      /* ---- tabs ---- */
-      .tabs {
+      .rail-nav {
+        background: var(--panel);
+        border-radius: 20px;
+        box-shadow: var(--shadow-soft);
+        padding: 6px;
         display: flex;
-        gap: 4px;
-        padding: 4px;
-        background: var(--soft);
-        border-radius: 999px;
-        margin: 0 2px 14px;
+        flex-direction: column;
+        gap: 2px;
+        overflow-y: auto;
+        scrollbar-width: none;
       }
-      .tab {
-        flex: 1;
+      .rail-nav::-webkit-scrollbar { display: none; }
+      .rail-btn {
         border: 0;
-        border-radius: 999px;
-        padding: 8px 6px;
+        border-radius: 14px;
+        padding: 8px 4px 7px;
         font: inherit;
-        font-size: 12.5px;
+        font-size: 10.5px;
         font-weight: 800;
+        line-height: 1.1;
         color: var(--muted);
         background: transparent;
         cursor: pointer;
-        transition: background 0.18s, color 0.18s, box-shadow 0.18s, transform 0.12s;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        transition: background 0.16s, color 0.16s, transform 0.12s;
       }
-      .tab:hover { color: var(--text); }
-      .tab[aria-selected="true"] {
-        background: var(--panel);
+      .rail-btn:hover { background: var(--soft); color: var(--text); }
+      .rail-btn:active { transform: scale(0.96); }
+      .rail-btn[aria-pressed="true"] {
+        background: var(--soft-2);
         color: var(--text);
-        box-shadow: var(--shadow-soft);
       }
-      .tab:active { transform: scale(0.97); }
+      .rail-icon {
+        font-size: 15px;
+        line-height: 1;
+        font-weight: 700;
+      }
 
-      .panels {
-        flex: 1;
+      /* ---- floating windows ---- */
+      #windows {
+        position: absolute;
+        inset: 0;
+        z-index: 15;
+        pointer-events: none;
+      }
+      .window {
+        position: absolute;
+        pointer-events: auto;
+        display: flex;
+        flex-direction: column;
+        width: min(390px, calc(100vw - 150px));
+        max-height: calc(100dvh - 32px);
+        background: var(--panel);
+        border-radius: 22px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+        animation: pop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+      }
+      .window[hidden] { display: none; }
+      .window-head {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 13px 10px 10px 16px;
+        border-bottom: 1px solid var(--line);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+      }
+      .window-head:active { cursor: grabbing; }
+      .window-title {
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        font-weight: 800;
+        color: var(--muted);
+      }
+      .window-close {
+        width: 28px;
+        height: 28px;
+        border: 0;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font: inherit;
+        font-size: 17px;
+        line-height: 1;
+        color: var(--muted);
+        background: transparent;
+        cursor: pointer;
+      }
+      .window-close:hover { background: var(--soft); color: var(--text); }
+      .window-body {
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
-        padding: 0 4px 18px;
+        padding: 14px 16px 18px;
         scrollbar-width: thin;
         scrollbar-color: var(--soft-2) transparent;
       }
-      .panels::-webkit-scrollbar { width: 8px; }
-      .panels::-webkit-scrollbar-thumb { background: var(--soft-2); border-radius: 99px; }
+      .window-body::-webkit-scrollbar { width: 8px; }
+      .window-body::-webkit-scrollbar-thumb { background: var(--soft-2); border-radius: 99px; }
+      .window-body > h3:first-child { margin-top: 0; }
       .panel[hidden] { display: none; }
-      .panel { animation: pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
       @keyframes pop {
         from { opacity: 0; transform: translateY(6px) scale(0.99); }
         to { opacity: 1; transform: none; }
@@ -309,6 +448,21 @@
       .mood span { background: linear-gradient(90deg, color-mix(in srgb, var(--mood) 60%, #fff), var(--mood)); }
       .energy span { background: linear-gradient(90deg, color-mix(in srgb, var(--energy) 60%, #fff), var(--energy)); }
       .excitement span { background: linear-gradient(90deg, color-mix(in srgb, var(--excitement) 60%, #fff), var(--excitement)); }
+      .need.hunger span { background: linear-gradient(90deg, #ffb36b, #ff8a4c); }
+      .need.rest span { background: linear-gradient(90deg, #9bb4ff, #6f8dff); }
+      .need.curiosity span { background: linear-gradient(90deg, #b49cff, #8b6cff); }
+      .want-text {
+        font-size: 15px;
+        line-height: 1.45;
+        font-weight: 700;
+      }
+      .want-history { margin-top: 8px; }
+      .want-history li { padding: 4px 0; }
+      .want-offer .btn { margin-top: 8px; }
+      .pref-memories li { line-height: 1.45; }
+      .pref-activities li { line-height: 1.5; }
+      .pref-bar { margin-top: 5px; height: 6px; }
+      .pref-bar span { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
       .big-three {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -344,26 +498,7 @@
       .list .delta.up { color: #1f9d76; }
       .list .delta.down { color: #e06a62; }
 
-      /* ---- chat ---- */
-      .chat { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-      .chat li {
-        max-width: 88%;
-        padding: 8px 12px;
-        border-radius: 16px;
-        font-size: 13px;
-        line-height: 1.35;
-        background: var(--soft);
-        align-self: flex-start;
-        border-bottom-left-radius: 6px;
-      }
-      .chat li.you {
-        align-self: flex-end;
-        background: linear-gradient(140deg, var(--accent), var(--accent-2));
-        color: var(--on-accent);
-        border-radius: 16px;
-        border-bottom-right-radius: 6px;
-      }
-      .chat li strong { display: block; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin-bottom: 2px; }
+      /* ---- inline forms (memory recall) ---- */
       .chat-form { display: flex; gap: 8px; margin-top: 10px; }
       .chat-form input {
         flex: 1;
@@ -382,6 +517,127 @@
         box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
       }
       .chat-form input::placeholder { color: var(--muted); }
+
+      /* ---- offerings ---- */
+      .offering-stand .wallet b { font-size: 20px; }
+      .offering-stand .progress { margin-top: 10px; }
+      .offering-form { margin: 12px 0 4px; }
+      .offering-form textarea {
+        width: 100%;
+        min-height: 76px;
+        resize: vertical;
+        background: var(--soft);
+        color: var(--text);
+        border: 0;
+        border-radius: var(--radius-sm);
+        padding: 12px 14px;
+        font: inherit;
+        font-size: 13.5px;
+        line-height: 1.45;
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .offering-form textarea:focus {
+        outline: none;
+        box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+      }
+      .offering-form textarea::placeholder { color: var(--muted); }
+      .offering-form .row { margin-top: 8px; align-items: center; justify-content: space-between; }
+      .offering-card {
+        background: var(--soft);
+        border-radius: var(--radius-sm);
+        padding: 12px 14px;
+        margin-bottom: 10px;
+      }
+      .offering-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .offering-head b { font-size: 13px; }
+      .offering-text {
+        font-size: 14px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .forget {
+        padding: 2px 8px;
+        font-size: 10.5px;
+        float: right;
+        opacity: 0.6;
+      }
+      .forget:hover { opacity: 1; }
+
+      /* ---- world editor ---- */
+      .editor-ui {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        z-index: 5;
+        width: min(320px, calc(100% - 24px));
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
+        background: rgba(255, 255, 255, 0.95);
+        border-radius: 20px;
+        padding: 14px;
+        box-shadow: 0 18px 40px rgba(35, 53, 92, 0.18);
+        backdrop-filter: blur(8px);
+        font-size: 12.5px;
+      }
+      [data-theme="dark"] .editor-ui {
+        background: rgba(24, 32, 40, 0.95);
+      }
+      .editor-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .editor-head b { font-size: 15px; }
+      .editor-ui .row { margin-top: 8px; }
+      .editor-ui select,
+      .editor-ui input {
+        width: 100%;
+        border: 0;
+        border-radius: 10px;
+        padding: 7px 9px;
+        font: inherit;
+        font-size: 12.5px;
+        color: var(--text);
+        background: var(--soft);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .editor-field {
+        display: block;
+        margin-top: 8px;
+      }
+      .editor-field > span {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .editor-inspector {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+      }
+      .editor-affordances {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+        font-weight: 700;
+      }
+      .editor-affordances input { width: auto; }
+      .editor-actions { margin-top: 12px; }
+      [data-editor-status][data-kind="bad"] { color: #c94f47; }
+      [data-editor-status][data-kind="ok"] { color: #1f9d76; }
 
       /* ---- journal ---- */
       .entry {
@@ -547,15 +803,27 @@
       .market-note { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
 
       @media (max-width: 900px) {
-        #app {
-          grid-template-columns: 1fr;
-          grid-template-rows: 44vh 1fr;
-          padding: 10px;
-          gap: 10px;
+        #hud {
+          left: 10px;
+          top: 10px;
+          bottom: auto;
+          width: 64px;
+          gap: 8px;
         }
-        #view { grid-row: 1; }
-        #hud { grid-row: 2; padding: 14px 12px 0; border-radius: 22px; }
-        .tagline { display: none; }
+        .rail-brand { padding: 8px 5px 7px; border-radius: 16px; }
+        .rail-brand .avatar { width: 36px; height: 36px; border-radius: 12px; font-size: 17px; }
+        .rail-brand h1 { display: none; }
+        .rail-brand .chip { font-size: 9px; padding: 3px 6px; }
+        .rail-nav { padding: 4px; border-radius: 16px; }
+        .rail-btn { font-size: 9px; padding: 6px 2px; }
+        .rail-icon { font-size: 13px; }
+        .window {
+          width: calc(100vw - 92px);
+          max-height: calc(100dvh - 20px);
+          border-radius: 18px;
+        }
+        .view-hint { display: none; }
+        .mind-note { bottom: 14px; right: 10px; }
       }
       @media (prefers-reduced-motion: reduce) {
         * { animation: none !important; transition: none !important; }
@@ -564,64 +832,103 @@
     <script type="importmap">
       {
         "imports": {
-          "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+          "three": "/vendor/three/three.module.js",
+          "three/addons/": "/vendor/three/addons/"
         }
       }
     </script>
   </head>
   <body>
     <div id="app">
+      <main id="view">
+        <div class="mind-note" id="mind-note" data-part="mind-note" hidden>
+          <p class="mind-thought" data-part="mind-thought"></p>
+          <p class="mind-curious" data-part="mind-curious"></p>
+        </div>
+        <div class="view-hint" id="view-hint">
+          Click to look · WASD to fly · Q/E for height · Shift to boost · L to find Wamdarius
+        </div>
+      </main>
+
       <aside id="hud">
-        <header class="hero">
-          <div class="avatar" data-part="avatar">P</div>
-          <div class="who">
-            <h1 data-part="name">Pino</h1>
-            <p class="tagline" data-part="tagline"></p>
-          </div>
+        <div class="rail-brand">
+          <div class="avatar" data-part="avatar">W</div>
+          <h1 data-part="name">Wamdarius</h1>
+          <p class="tagline" data-part="tagline"></p>
           <button class="chip" type="button" data-act="brain" title="Switch brain">
             <span data-part="mode">fake</span>
           </button>
-        </header>
+        </div>
 
-        <nav class="tabs" id="tabs" role="tablist" aria-label="Panels">
-          <button class="tab" role="tab" data-tab="now" aria-selected="true">Now</button>
-          <button class="tab" role="tab" data-tab="journal" aria-selected="false">Journal</button>
-          <button class="tab" role="tab" data-tab="memory" aria-selected="false">Memory</button>
-          <button class="tab" role="tab" data-tab="admin" aria-selected="false">Admin</button>
+        <nav class="rail-nav" aria-label="Panels">
+          <button class="rail-btn" type="button" data-open="now" aria-pressed="true" title="Now">
+            <span class="rail-icon">◉</span><span>Now</span>
+          </button>
+          <button class="rail-btn" type="button" data-open="offerings" aria-pressed="false" title="Offerings">
+            <span class="rail-icon">✦</span><span>Offerings</span>
+          </button>
+          <button class="rail-btn" type="button" data-open="journal" aria-pressed="false" title="Journal">
+            <span class="rail-icon">☰</span><span>Journal</span>
+          </button>
+          <button class="rail-btn" type="button" data-open="memory" aria-pressed="false" title="Memory">
+            <span class="rail-icon">❖</span><span>Memory</span>
+          </button>
+          <button class="rail-btn" type="button" data-open="preferences" aria-pressed="false" title="Preferences">
+            <span class="rail-icon">♥</span><span>Prefs</span>
+          </button>
+          <button class="rail-btn" type="button" data-open="admin" aria-pressed="false" title="Admin">
+            <span class="rail-icon">⚙</span><span>Admin</span>
+          </button>
         </nav>
+      </aside>
 
-        <div class="panels" id="panels">
-          <section class="panel" data-panel="now">
+      <div id="windows">
+        <section class="panel window" data-panel="now" hidden>
+          <header class="window-head">
+            <span class="window-title">Now</span>
+            <button class="window-close" type="button" data-close aria-label="Close Now">×</button>
+          </header>
+          <div class="window-body">
             <div class="status" data-part="now"></div>
             <div class="vitals" data-part="vitals"></div>
-            <h3>Talk</h3>
-            <div data-part="chat"></div>
-            <form id="chat-form" class="chat-form">
-              <input
-                id="chat-input"
-                type="text"
-                maxlength="200"
-                placeholder="Say something to Pino…"
-                autocomplete="off"
-              />
-              <button class="btn primary" type="submit">Send</button>
-            </form>
+            <h3>Want</h3>
+            <div class="soft-card" data-part="want"></div>
             <h3>Recent</h3>
             <div data-part="recent"></div>
             <h3>World</h3>
             <div data-part="world"></div>
-            <h3>Market</h3>
-            <div data-part="market"></div>
-          </section>
+          </div>
+        </section>
 
-          <section class="panel" data-panel="journal" hidden>
+        <section class="panel window" data-panel="offerings" hidden>
+          <header class="window-head">
+            <span class="window-title">Offerings</span>
+            <button class="window-close" type="button" data-close aria-label="Close Offerings">×</button>
+          </header>
+          <div class="window-body">
+            <div data-part="offerings"></div>
+          </div>
+        </section>
+
+        <section class="panel window" data-panel="journal" hidden>
+          <header class="window-head">
+            <span class="window-title">Journal</span>
+            <button class="window-close" type="button" data-close aria-label="Close Journal">×</button>
+          </header>
+          <div class="window-body">
             <div data-part="journal"></div>
             <div class="row">
               <button class="btn ghost" type="button" data-act="clear-journal">Clear journal</button>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section class="panel" data-panel="memory" hidden>
+        <section class="panel window" data-panel="memory" hidden>
+          <header class="window-head">
+            <span class="window-title">Memory</span>
+            <button class="window-close" type="button" data-close aria-label="Close Memory">×</button>
+          </header>
+          <div class="window-body">
             <form id="recall-form" class="chat-form">
               <input
                 id="recall-input"
@@ -634,9 +941,25 @@
             </form>
             <div data-part="recall"></div>
             <div data-part="memory"></div>
-          </section>
+          </div>
+        </section>
 
-          <section class="panel" data-panel="admin" hidden>
+        <section class="panel window" data-panel="preferences" hidden>
+          <header class="window-head">
+            <span class="window-title">Preferences</span>
+            <button class="window-close" type="button" data-close aria-label="Close Preferences">×</button>
+          </header>
+          <div class="window-body">
+            <div data-part="preferences"></div>
+          </div>
+        </section>
+
+        <section class="panel window" data-panel="admin" hidden>
+          <header class="window-head">
+            <span class="window-title">Admin</span>
+            <button class="window-close" type="button" data-close aria-label="Close Admin">×</button>
+          </header>
+          <div class="window-body">
             <h3>Tuning</h3>
             <div data-part="tuning"></div>
             <div class="row">
@@ -649,18 +972,25 @@
               <button class="btn" type="button" data-act="lock">Lock random</button>
               <button class="btn" type="button" data-act="lookup">Look up</button>
               <button class="btn ghost" type="button" data-act="age-memory">Age memory 2 weeks</button>
+              <button class="btn" type="button" data-act="sleep">Sleep now</button>
+              <button class="btn ghost" type="button" data-act="hungry">Make hungry</button>
+              <button class="btn ghost" type="button" data-act="reset">Reset creature</button>
             </div>
+            <h3>Brain</h3>
+            <div data-part="brain"></div>
+            <h3>Fetch log</h3>
+            <div data-part="fetchlog"></div>
             <h3>Approvals</h3>
             <div data-part="approvals"></div>
             <h3>Ledger</h3>
             <div data-part="ledger"></div>
+            <h3>Market (local)</h3>
+            <div data-part="market"></div>
             <h3>Brief</h3>
             <div data-part="brief"></div>
-          </section>
-        </div>
-      </aside>
-
-      <main id="view"></main>
+          </div>
+        </section>
+      </div>
     </div>
     <script type="module" src="./src/viewer.js"></script>
   </body>

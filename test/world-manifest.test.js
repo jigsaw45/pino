@@ -1,0 +1,155 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import {
+  WorldError,
+  describeProps,
+  offeringSpot,
+  placesOf,
+  spawnPoint,
+  tagsOf,
+  targetFor,
+  validateWorld,
+} from "../src/world-manifest.js";
+import { isWalkable } from "../src/physics.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..");
+const fixture = JSON.parse(
+  readFileSync(join(here, "fixtures", "world-basic.json"), "utf8"),
+);
+const shipped = JSON.parse(
+  readFileSync(join(root, "world", "world.json"), "utf8"),
+);
+
+function problemsOf(raw) {
+  try {
+    validateWorld(raw);
+  } catch (error) {
+    assert.ok(error instanceof WorldError, error.message);
+    return error.problems;
+  }
+  assert.fail("expected validation to fail");
+}
+
+test("the shipped template validates", () => {
+  const world = validateWorld(shipped);
+  assert.equal(world.areas.length, 1);
+  assert.ok(world.props.length >= 6);
+  assert.deepEqual(spawnPoint(world), { x: 0.2, z: 0.8 });
+  for (const tag of ["path", "tree", "rock", "fence", "window", "bench", "puddle"]) {
+    assert.ok(tagsOf(world).has(tag), `missing action tag ${tag}`);
+  }
+});
+
+test("the test fixture validates and shorthands are normalized", () => {
+  const world = validateWorld(fixture);
+  assert.equal(world.name, "test room");
+  assert.equal(world.places.length, 2);
+  assert.deepEqual(placesOf(world).sort(), ["bench", "rock"]);
+  assert.equal(world.props[0].interact.radius, 1.1);
+  assert.equal(world.props[1].collider.kind, "none");
+  assert.equal(world.props[0].tags.length, 2);
+});
+
+test("targetFor picks the nearest prop with a shared tag", () => {
+  const world = validateWorld(fixture);
+  const nearB = targetFor(world, "bench", { x: -1.9, z: 0 });
+  assert.equal(nearB.id, "bench-b");
+  assert.equal(nearB.kind, "tag");
+  assert.ok(nearB.gap >= 0.4);
+
+  const nearA = targetFor(world, "bench", { x: 1.9, z: 0 });
+  assert.equal(nearA.id, "bench-a");
+  // The collider adds its radius to the stopping distance.
+  assert.ok(nearA.gap > nearB.gap);
+});
+
+test("pseudo targets resolve from the body", () => {
+  const world = validateWorld(fixture);
+  const here = targetFor(world, "here", { x: 1, z: 2 });
+  assert.deepEqual({ x: here.x, z: here.z, gap: here.gap }, { x: 1, z: 2, gap: 0 });
+  assert.equal(targetFor(world, "sky", { x: 1, z: 2 }).air, true);
+  const ground = targetFor(world, "ground", { x: 1, z: 2 });
+  assert.equal(ground.kind, "point");
+});
+
+test("unknown tags return null", () => {
+  const world = validateWorld(fixture);
+  assert.equal(targetFor(world, "moon", { x: 0, z: 0 }), null);
+});
+
+test("describeProps is the render contract", () => {
+  const world = validateWorld(fixture);
+  const described = describeProps(world);
+  assert.equal(described.length, world.props.length);
+  assert.deepEqual(described[0].at, { x: 2, z: 0 });
+  assert.equal(described[0].fallback, "bench");
+  assert.equal(described[0].model, null);
+});
+
+test("validation rejects structural mistakes", () => {
+  const cases = [
+    ["duplicate prop id", (raw) => (raw.props[1].id = raw.props[0].id)],
+    ["prop outside every area", (raw) => (raw.props[0].at = { x: 30, z: 0 })],
+    ["too close to the area edge", (raw) => (raw.props[0].at = { x: 5.95, z: 0 })],
+    ["unknown fallback", (raw) => (raw.props[0].fallback = "castle")],
+    ["missing tags", (raw) => (raw.props[0].tags = [])],
+    ["unknown affordance", (raw) => (raw.props[0].interact.affordances = ["use"])],
+    ["bad model path", (raw) => (raw.props[0].model = "../escape.glb")],
+    ["spawn inside a collider", (raw) => (raw.spawn = { x: 2, z: 0 })],
+    ["place with no tag", (raw) => raw.places.push("moon")],
+    [
+      "concave area",
+      (raw) => {
+        raw.areas[0].walk = [
+          [-6, -6],
+          [6, -6],
+          [0, 0],
+          [6, 6],
+          [-6, 6],
+        ];
+      },
+    ],
+    [
+      "duplicate area id",
+      (raw) => raw.areas.push({ ...raw.areas[0] }),
+    ],
+  ];
+
+  for (const [name, mutate] of cases) {
+    const raw = structuredClone(fixture);
+    mutate(raw);
+    const problems = problemsOf(raw);
+    assert.ok(problems.length > 0, `${name} was accepted`);
+  }
+});
+
+test("a counter-clockwise requirement is normalized, not rejected", () => {
+  const raw = structuredClone(fixture);
+  raw.areas[0].walk.reverse();
+  const world = validateWorld(raw);
+  assert.ok(world.areas[0].walk.length === 4);
+});
+
+test("offeringSpot stays walkable, far enough and clear of taken spots", () => {
+  const world = validateWorld(shipped);
+  const from = { x: 0.2, z: 0.8 };
+  let seed = 7;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  const taken = [{ x: 5, z: 5 }];
+  for (let i = 0; i < 30; i += 1) {
+    const spot = offeringSpot(world, from, rng, taken);
+    assert.ok(spot, "no spot found");
+    assert.ok(isWalkable(world, spot.x, spot.z, 0.2), "spot is not walkable");
+    const far = Math.hypot(spot.x - from.x, spot.z - from.z);
+    assert.ok(far >= 8, `spot only ${far.toFixed(2)}m away`);
+    const clash = Math.hypot(spot.x - 5, spot.z - 5) < 1.5;
+    assert.equal(clash, false, "spot overlaps a taken one");
+  }
+});

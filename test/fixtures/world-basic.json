@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "name": "test room",
+  "spawn": { "x": 0, "z": 0 },
+  "areas": [
+    {
+      "id": "room",
+      "ground": "stone",
+      "walk": [
+        [-6, -6],
+        [6, -6],
+        [6, 6],
+        [-6, 6]
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "bench-a",
+      "fallback": "bench",
+      "at": { "x": 2, "z": 0 },
+      "collider": { "kind": "circle", "r": 0.5 },
+      "interact": { "radius": 1.1, "affordances": ["inspect", "sit"] },
+      "tags": ["bench", "rest"],
+      "label": "bench"
+    },
+    {
+      "id": "bench-b",
+      "fallback": "bench",
+      "at": { "x": -2, "z": 0 },
+      "collider": { "kind": "none" },
+      "interact": { "radius": 1.1, "affordances": ["inspect"] },
+      "tags": ["bench"],
+      "label": "bench"
+    },
+    {
+      "id": "rock-1",
+      "fallback": "rock",
+      "at": { "x": 0, "z": 3 },
+      "collider": { "kind": "circle", "r": 0.4 },
+      "interact": { "radius": 1.1, "affordances": ["inspect", "reach"] },
+      "tags": ["rock"],
+      "label": "rock"
+    }
+  ],
+  "places": ["bench", "rock"]
+}

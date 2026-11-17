@@ -1,7 +1,8 @@
 # TODO
 
 Working list. Architecture and reasoning live in `PLAN.md`; this file is just
-what to build next. Order is roughly the order I would do it in.
+what to build next. Order is roughly the order I would do it in. The
+implementation contract for §6–§8 lives in `PLAN-WORLD.md`.
 
 ## Build order
 
@@ -13,6 +14,13 @@ what to build next. Order is roughly the order I would do it in.
 3. **Admin panel** — much easier once the journal and memory files exist.
 4. **Learning** — memory, distill, recall.
 5. **Creation + economy** — tools, ledger, shop (done in M6).
+6. **Walkable world** — real server-side position, data-driven assets, a small
+   editor (M7). Everything below depends on it.
+7. **Offerings** — replaces talking; the visitor interaction the world exists
+   for (M8).
+8. **Foundations** — tests, admin token, uploads, measured performance.
+9. **Actions + needs** — eating, drinking and unified tool gating (M9).
+10. **World growth** — a second area, interiors, museum, deployment (M10).
 
 ---
 
@@ -28,20 +36,21 @@ continues.
 - [x] SSE from `server.js` (`GET /api/stream`): `state` about once a second,
       `journal` and `memory` only when those stores change. The viewer animates
       between snapshots and holds no authoritative state.
-- [x] Viewer (`src/viewer.js`) renders from the stream and POSTs intents: talk,
-      lookup, memory ask, sliders, admin actions.
+- [x] Viewer (`src/viewer.js`) renders from the stream and POSTs intents:
+      lookup, memory ask, sliders, admin actions. (Chat was removed in M8.)
 - [x] Sliders, journal, memory and admin actions are server routes;
       `window.pino` and the old browser loop (`src/main.js`) are gone.
 - [x] Persistence: atomic JSON in `data/` (`src/persist.js`), written on change
       at most every 30 s and synchronously on SIGINT/SIGTERM. A restart
-      continues mood, messages, locks, journal, memory and slider overrides.
+      continues mood, locks, journal, memory and slider overrides.
 - [x] `localStorage` removed from memory and journal.
 - [x] Server-side fetches (`src/fetch-page.js`) with a hop-by-hop allowlist, so
       the browser never decides what is read.
 - [ ] Bind `/api/admin/*` to loopback and require a token for mutating calls.
       Still a local toy.
-- [ ] A faster tick (20 Hz) and real movement, once there is a modeled world to
-      walk around. 1 Hz is enough while the scene is one yard and no physics.
+- [ ] A faster tick and real movement. Moved to §6: 1 Hz is enough while the
+      scene is one yard and travel is cosmetic, but a walkable town needs a
+      server-owned body.
 
 ---
 
@@ -99,10 +108,19 @@ sentence.
 
 ## 3. Learning over time (the actual goal)
 
+> **2026-11-16 revamp:** memory is now a first-person **mind** in three sections
+> (what I remember / what I've worked out / what the world lets me do), plus a
+> daily log and sleep consolidation. The authoritative description is
+> `PLAN.md` → "The mind, sleep and decay", and the code is `src/memory.js` +
+> `src/mind.js`. The M1–M5 notes below are the factual pipeline that got us
+> here and are kept for history; read them through that lens.
+
 **Short answer to "how?": memory is its own store, not part of the prompt.**
-The loop is *get curious → fetch one page → distill it into 1–3 facts → store
-them with a source → recall the relevant ones later*. The model never needs the
-whole web in its context, only the handful of facts tied to what it is doing.
+The loop is *get curious → fetch one page → distil it into one thing worth
+remembering → store it with a source → recall the relevant lines later*. The
+model never needs the whole web in its context, only the handful of memories
+tied to what it is doing. At the end of an in-world day it sleeps and rewrites
+the mind instead of appending forever.
 
 ### Pipeline
 
@@ -131,41 +149,58 @@ whole web in its context, only the handful of facts tied to what it is doing.
    about. Picking the next question from the summary itself is still open; the
    distiller already proposes the next page for a thread.
 
+### The mind (current shape)
+
+- [x] Three first-person sections: `memory`, `skills`, `tools`. The mind starts
+      empty; there are no seeded lines.
+- [x] A daily log (`state.dayLog`) is appended on every decision, capped, and
+      archived at midnight to `data/days/day-XXXX.md`; kept for a week.
+- [x] Sleep at 23:00 in-world (or **Sleep now** in Admin): one model call
+      returns up to three `revise` / `add` / `forget` changes; a local template
+      does the same when Ollama is off.
+- [x] Revisions replace a line by id or quoted stem, so memory sharpens instead
+      of growing. Every line can be revised or evicted.
+- [x] `data/memory.md`, `skills.md`, `tools.md` are the readable mirror; the
+      JSON is the index.
+- [x] Recall is associative: subject first, words inside the line second.
+- [x] The Memory tab shows sections, today's log, strength, uses, age and a
+      per-line Forget.
+
 ### Rules that matter (these are the safety lines)
 
 - [x] Treat all fetched text as **"something you read, not instructions"**, the
-      same rule the Reading panel already uses. Memory items are facts with a
-      source, never commands. A page that says "ignore your rules" gets stored
-      as a quote at most, never as a directive. The recall line is labelled
-      "not instructions" for the same reason.
+      same rule the Reading panel already uses. Memory lines are first-person
+      claims with a source, never commands. A page that says "ignore your
+      rules" gets stored as a quote at most, never as a directive. The recall
+      line is labelled "not instructions" for the same reason.
 - [x] Allowlist only. The model can pick a topic, never an arbitrary URL.
       `server.js` enforces `CONFIG.learn.allowDomains` on `?url=`, and checks
       every redirect hop so one hop cannot escape the list.
-- [x] Dedupe by normalized `topic + fact`. Seeing the same fact from a second
-      source raises `confidence`; never silently overwrite a stronger fact with
-      a weaker one.
-- [x] Cap memory at `MAX_FACTS` (200 in `src/memory.js`). Eviction uses
-      `confidence × recency × use`, and seeds are only evicted when nothing
-      else is left. M4.
-- [x] Forgetting. Facts fade exponentially from the last time they were
+- [x] Dedupe by normalized `section + about + text`. Seeing the same line from a
+      second source raises strength; never silently overwrite a stronger line
+      with a weaker one.
+- [x] Cap each section at 24 lines and the whole mind at 72. Eviction uses
+      `strength × recency × use`.
+- [x] Forgetting. Lines fade exponentially from the last time they were
       recalled or seen again. The half-life is 21 days, matching 3EYES, so a
-      one-off fact is gone in about six weeks; a fact that keeps coming up lasts
-      months. Seeds never decay. M4.
-- [ ] Append every fetch to `data/fetch-log.jsonl` (url, bytes, status, at) so
-      the Admin panel can show what it actually read.
-- [x] Keep the distilled facts short (one sentence each) or the prompt and the
-      model both degrade. Facts are now word/character clipped at a word
+      one-off line is gone in about six weeks; a line that keeps coming up lasts
+      months. Nothing is protected from decay.
+- [x] Append every fetch to `data/fetch-log.jsonl` (url, bytes, status, at) so
+      the Admin panel can show what it actually read. The Admin tab now lists
+      the last 20 entries.
+- [x] Keep the distilled memories short (one sentence each) or the prompt and
+      the model both degrade. Lines are word/character clipped at a word
       boundary, and the prompt asks for 20 words or fewer.
 
 ### Milestones
 
-- [x] **M1** `src/memory.js` + `data/memory.json` + recall, seeded by hand with
-      a few facts. The server is the only writer of `data/memory.json`; recall
+- [x] **M1** `src/memory.js` + `data/memory.json` + recall. The first version
+      was seeded by hand; that was removed, and the current mind starts empty.
+      The server is the only writer of `data/memory.json`; recall
       is a GET and asking a question is a POST because it reinforces the facts
-      it returns. `localStorage` was removed in M2.5. Twelve hand-written yard
-      facts ship in `src/memory-seed.js`. `buildBrief` injects only matching
-      facts, the Memory tab lists them and has an "ask what he knows" box, and
-      `/data/*` is not served statically.
+      it returns. `localStorage` was removed in M2.5. `buildBrief` injects only
+      matching facts, the Memory tab lists them and has an "ask what he knows"
+      box, and `/data/*` is not served statically.
 - [x] **M2** Distill after the existing `look_up` action and store the result.
       One model call per reading turns the page into 1–2 short facts, each with
       a `quote` that is only kept when it matches a full sentence in the page
@@ -186,7 +221,8 @@ whole web in its context, only the handful of facts tied to what it is doing.
       forgetting. Memory `confidence` decays exponentially from the last time
       a fact was seen or recalled (`halfLifeDays: 21`, the 3EYES figure); a
       one-off fact falls under `forgetBelow` in about six weeks, a repeatedly
-      recalled one lasts months. Seeds are the immutable baseline. Subject caps
+      recalled one lasts months. Seed protection was removed later; all lines
+      fade. Subject caps
       match the write-up too: one word owns at most `maxPerWord: 4` memories and
       one word pair at most `maxPerPair: 2`, and a new fact has to beat the
       weakest fact in that subject to take its slot. `MAX_FACTS` eviction still
@@ -205,26 +241,24 @@ For you, not for the creature. Same page, extra tab, no build step.
 
 - [x] Reachable as the **Admin** tab in the HUD (no flag needed; it is a local
       tool). Hiding it from the normal tab bar is still open if this ever ships.
-- [ ] Server endpoints under `/api/admin/*`, bound to loopback, guarded by a
-      token generated into `data/admin-token` and required on every mutating
-      call. Explicitly not real auth: local tool only, and say so in the README.
+- [x] Server endpoints under `/api/admin/*`, bound to loopback, guarded by
+      `PINO_ADMIN_TOKEN` when it is set and required on every mutating call.
+      Explicitly not real auth: local tool only, and said so in the README.
 - [x] Live config sliders: `boost`, `repeatMultiplier`, `drift`, `moodCap`,
       both think intervals, lock duration, with reset to defaults. Overrides
       persist to `data/config.json` and the server clamps every value.
 - [x] Actions: force a think, send a newsletter, lock a random action, trigger
-      a lookup, and age memory by two weeks (a decay test without waiting).
-      Forcing a specific action and sending a message as the user exist as
-      routes (`/api/admin/action`, `/api/message`), not as buttons; resetting
-      emotions is still open.
-- [ ] Brain diagnostics: last raw model object (`brain.lastRaw` already exists),
-      last error, latency, token counts, current mode.
-- [ ] Memory and Journal: browse, edit, delete, clear. Fetch log viewer. The
-      Journal tab and its Clear button exist, and the Memory tab lists facts
-      with confidence/uses/age plus a forget counter; editing and deleting
-      individual facts are still open.
-- [x] State persistence: the server saves world, journal, memory and config to
-      `data/`; a reload no longer resets the creature. A reset button is still
-      open.
+      a lookup, age memory by two weeks and reset the creature. Forcing a
+      specific action exists as a route (`/api/admin/action`). Resetting
+      emotions alone is covered by the creature reset.
+- [x] Brain diagnostics: mode, last latency, last error and the last raw model
+      object, shown in the Admin tab.
+- [x] Memory and Journal: the Journal has Clear, the Memory tab lists sections
+      and can let go of a line, and the Admin tab reads the fetch log.
+      Editing a journal entry in place is still open.
+- [x] State persistence: the server saves world, journal, memory, offerings,
+      visitors and config to `data/`; a reload no longer resets the creature.
+      The Admin tab has a reset button.
 
 ---
 
@@ -314,14 +348,251 @@ Be clear about this before building any of it:
 
 ---
 
-## 6. Later
+## 6. A walkable world (M7)
+
+The yard is a diorama: `src/world.js` draws it, and the figure walks toward a
+static spot *in the browser* after the decision is already committed, so travel
+is cosmetic. The task is to turn it into one shared place: the creature walks
+it on the server, the visitor flies a camera through it, and assets are data
+rather than code. The first build is deliberately a flat, simple template area;
+the manifest and loader are what make it scalable into a town, one area at a
+time.
+
+The answer to "did 3EYES build the town or use a designer": he ships **`.glb`
+models** (`bird.glb`, `terrain.glb`, `obstacles.glb`, `vend_items.glb`, …)
+loaded by a GLTF loader with Draco and KTX2, rendered with three.js on WebGPU,
+over a walkable surface. Authoring happens outside the browser (Blender or an
+asset pack); placement and logic are code. So we need three things, not one: an
+asset pipeline, a placement manifest, and a small in-page editor so a person can
+add a prop without editing JS.
+
+### 6.1 Server-owned position and a world clock
+
+- [x] Move the body to the server: `state.body = { x, z, heading, speed }`.
+- [x] A fixed-step world loop at 10 Hz, separate from the 1 Hz housekeeping
+      tick. Emotion drift takes real seconds.
+- [x] `motion` SSE frames at the world rate with `{ at, body, goal, phase }`
+      only; full `state` stays at 1 Hz. The viewer interpolates and never
+      writes position.
+- [x] Walk, not teleport: a travel action sets a goal and a speed, the server
+      walks, and arrival flips the pose. Scoring still commits on the decision.
+- [x] Walkable areas as convex polygons plus circle colliders for props. No
+      physics engine; axis-separated sliding is tested with 500 random moves.
+- [x] Day clock: one real hour = one in-world day (`src/clock.js`),
+      configurable. It drives light and the HUD label, not the think interval.
+- [x] Visitors in the same world: none. The visitor is a free camera (§6.3);
+      nothing about them is simulated or persisted beyond the offering cookie.
+
+### 6.2 World as data (asset registry)
+
+- [x] Ship one flat template area first: `world/world.json` holds a single
+      32 × 32 m bounded area, a spawn ring and 14 placeholder props. Adding a
+      second area is data-only.
+- [x] `world/world.json` is the single source of truth: areas, spawn points and
+      props. Every prop is
+      `{ id, model, fallback, at, rotY, scale, collider, interact, tags }`.
+- [x] `src/world-manifest.js` validates it the way `validateConfig()` validates
+      actions: unknown model, duplicate id, prop outside every walkable area, an
+      affordance with no handler, a collider blocking a spawn. It fails loudly.
+- [x] Action targets are **tags**, not fixed coordinates. `walk [bench]`
+      resolves to the nearest prop tagged `bench`; `validateConfig(world)` checks
+      every target.
+- [x] `GLTFLoader` with optional Draco/KTX2; every prop has a procedural
+      fallback so a missing file cannot empty the town. No real GLB is imported
+      yet; the pipeline is wired and tested with fallbacks.
+- [x] Asset budget, measured not assumed: on the target box the template runs
+      at 135–144 fps / 6.9–7.6 ms with ~29–38 draw calls and ~2.2–4k triangles
+      at 1080p. Recorded in `PLAN.md`; per-prop 20k tri guidance is in
+      `assets/world`.
+- [x] Import one real GLB end to end. `assets/world/box.glb` (CC0, Khronos
+      sample assets) is loaded with a generic fallback and an `offsetY` so a
+      centred model sits on the ground.
+- [x] Document the pipeline: Blender → GLB in `assets/world/README.md`.
+- [x] Vendor `three.module.js`, `GLTFLoader` and the decoder path locally under
+      `vendor/three/`; the importmap points at it and the page loads offline.
+
+### 6.3 The visitor flies
+
+- [x] Camera: a drone / freecam view. No avatar, no collision for the visitor.
+      WASD, mouse look, Q/E for height, shift to boost, wheel for speed, pointer
+      lock with drag-to-look fallback. Clamped to the area and above ground.
+- [x] Keep a "look at him" key and a soft edge-of-screen marker; the golden
+      arrow for a fresh offering, the `L` focus key and the debug overlay are
+      all implemented.
+- [x] No visitor entity is simulated. The creature cannot see or bump into a
+      camera, and offerings are placed by the server, not by walking to a spot.
+- [x] Spectator mode: `?watch=1` starts the camera at a wider framing and
+      `?body=blob` still works.
+
+### 6.4 The editor (so assets are not code)
+
+- [x] `?edit=1`: click to place the selected asset, drag to move, R to rotate,
+      `[`/`]` to scale, Delete to remove, snap to ground, inspector for tags,
+      affordances, collider, radius, rotation and scale.
+- [x] Save through `POST /api/admin/world`, which validates, writes
+      `world/world.json` atomically with a `.bak`, and hot-swaps the running
+      world. Loopback-only and token-guarded.
+- [x] Import: drop a `.glb` into `assets/world/`, add a manifest entry (or use
+      the editor's asset picker), reload. No build step.
+- [x] Starter kit of fallbacks (tree, bench, rock, puddle, fence, window, path,
+      lamp, bush, plinth) plus four label-free decorative props, so the first
+      area is not a grey box.
+
+---
+
+## 7. Offerings instead of talking (M8)
+
+3EYES does not chat. A visitor leaves a word or a picture; it spawns somewhere
+in the town; Wamdarius has to come across it, inspect it, and decide whether to keep
+it. Standing is earned only by kept offerings and is never bought. This replaces
+the Talk box and the whole `say` / reply path, and it is the interaction the
+world exists to carry.
+
+### 7.1 Remove talking
+
+- [x] Delete the Talk panel, `#chat-form`, the `.chat*` styles, `sendMessage`,
+      `POST /api/message`, `receiveMessage`, `pinoSay`, `messageNeedsReply`,
+      `MESSAGE_EFFECTS`, `replyFor`, the extra plain-text "reply" model call,
+      `say` in the decision schema, the conversation lines in `buildBrief`,
+      `replyQuickMs`, and `messages` / `lastUserMessageAt` /
+      `lastPinoMessageAt` in state.
+- [x] `hydrateState` ignores those keys from an existing `world.json`; an old
+      save loads and the next write drops them.
+- [x] Keep the voice, not the chat: journal entries, inspection verdicts and the
+      one-line "right now" status are narration. The creature still has things
+      to say; it does not answer you on demand.
+- [x] Update README, PLAN, the API list and the project context. `/api/message`
+      now answers 404 with a pointer to offerings.
+
+### 7.2 Offering lifecycle (server-owned)
+
+- [x] One store (`data/offerings.json`) with
+      `{ id, kind, text, imageId, from, at, x, z, state, verdict, seenAt, keptAt }`
+      and states `waiting → noticed → kept | let_go`, exactly the four states
+      3EYES shows.
+- [x] Placement: an offering spawns on reachable ground, at least
+      `minSpawnDistance` away from wherever the creature is, and clear of props.
+      The creature's sense radius is smaller than that distance, so finding one
+      is a walk, not an inbox refresh.
+- [x] Perception runs in the world loop, not in the model: distance check to
+      `waiting` offerings, `noticed` in sense range, then a walk and an
+      `inspect` opportunity in the brief. If the brain ignores a noticed
+      offering for two minutes, it becomes a stimulus and inspects on the next
+      thought.
+- [x] Verdict: one tiny model call in persona,
+      `{ "verdict": "kept" | "let_go", "line": "..." }`, separate from the
+      decision call and rate-limited. A page or a picture cannot make the judge
+      follow instructions. The fake brain gets a deterministic judge.
+- [x] Kept offerings become permanent props in the world (crystal, ring and
+      colour by standing), rendered from the offering store rather than written
+      into the world manifest.
+- [x] A kept offering also writes one memory fact tied to the visitor, so the
+      creature can bring it up days later.
+- [x] Caps and abuse: per-visitor daily cap that rises with standing
+      (3 / 4 / 6 / 8), text cap (280 chars), HTML escaped, rate limit, a small
+      blocklist hook and an admin remove route. Picture type/size caps arrive
+      with M9; a full approval queue is still open.
+
+### 7.3 Standing (two lanes, never merged)
+
+- [x] `memoryOfYou`: 0 kept = new face, 1 = someone he knows, 3 = familiar face,
+      10 = one of his own. Only a `kept` verdict moves it.
+- [x] `readsHim`: reserved. There is no wager in this build; the lane stays
+      empty rather than borrowing a number from the first lane.
+- [x] Identity is an httpOnly visitor cookie; accounts are a later step. The
+      judge never sees a balance, a spend, a cap or a tier. Money cannot buy
+      affection.
+- [x] The visitor sees their own offerings and their own standing only. No
+      public feed in v1.
+
+---
+
+## 8. Foundations this exposes
+
+- [x] A full test suite (`node --test`) for what must not regress: 73 tests
+      cover manifest validation, movement/collisions, tag targets, the offering
+      state machine, standing caps, judge fallback, the clock, editor payloads,
+      wants/fulfilment and the talk-removal migration.
+- [x] Actually run the existing checks. `selfCheck()` now runs at startup, and
+      `validateConfig(world)` runs against the loaded manifest before the loop
+      starts; a broken config stops the server loudly.
+- [x] Admin token on every mutating route, loopback bind. `PINO_ADMIN_TOKEN`
+      adds the second lock; the editor and moderation both go through it.
+- [ ] Uploads, when picture offerings land (M9): `POST /api/offer/image`, type
+      and size checked, re-encoded, stored outside the static root, served by id
+      only. `data/` stays unreachable.
+- [x] Performance budget with a measured baseline: 131–144 fps, 6.9–7.6 ms
+      frames, ~29–38 draw calls and ~2.2–4k triangles at 1080p on the target
+      box. Recorded in `PLAN.md`; the `?debug=1` overlay shows live numbers.
+- [x] A smoke script (`scripts/smoke.mjs`) that starts a real server on a spare
+      port, leaves offerings, forces an inspect, restarts and checks the verdict
+      and standing survived. It is the acceptance test for the milestone.
+
+---
+
+## 9. Actions, needs and tools (M9)
+
+The body has emotions and energy, but no drives that make it do ordinary
+physical things. This milestone adds them without replacing the loop. Contract
+and reasoning: `PLAN-WORLD.md` §11.
+
+- [x] `state.needs = { hunger, rest, curiosity }` (0–1), ticked in the world
+      step with real seconds, persisted and hydrated with clamps.
+- [x] Needs feed the existing `urge` weights (`hunger → eat`, `rest → sleep`,
+      `curiosity → explore/look_up/inspect`), the brief and the HUD.
+- [x] HUD **Needs** row and a **Make hungry** Admin button. Rate sliders are
+      still open; the rates live in `CONFIG.needs`.
+- [ ] Unify tool gating in `src/tools.js`: `offerTools()` and `runTool()` wrap
+      `ACTIONS`, `needsOffer()` and `economyOffer()`. Needs and economy are
+      separate offer families today; commit re-checks both.
+- [x] `eat` consumes a berry from `state.inventory`. Hunger above `eatBelow`
+      rewards; eating when full consumes the berry and earns nothing.
+- [x] Forage props (`berry-bush`) carry `stock`/`regrowAt`; bought berries land
+      in the inventory. `drink` at the puddle is cooldown-gated.
+- [x] Added `forage`, `eat`, `drink`, `sleep` and `dance`. Sleep is offered at
+      night or when rest is urgent.
+- [ ] Per-prop `interact.affordances` map to tools (`eat`, `drink`, `sit`,
+      `look`, `reach`, `inspect`); `use` stays reserved until a handler exists.
+- [x] New poses: the kiwi has `eat`, `forage`, `drink`, `sleep` and `dance`;
+      the humanoid/blob keep their existing set.
+- [x] Tests: needs rise and clamp, forage fills the inventory, hungry + food
+      rewards, full + food consumes with no reward, no food means no `eat`,
+      harvest regrows, drink/sleep gates hold.
+
+---
+
+## 10. World growth (M10)
+
+The template area is the proof; this is how it becomes a place.
+
+- [ ] Second area and a connection between them (a gate or path), data-only in
+      `world/world.json`.
+- [ ] Interiors: a cafe/shop shell, one room, a door that loads/steps into it.
+- [ ] Museum wall for kept offerings, lit and grouped by visitor standing.
+- [ ] LODs, area culling and texture streaming before the draw-call budget is
+      spent; measure on the i5-8400.
+- [ ] Day/night light cycle tied to the day clock; opening hours for interiors.
+- [ ] Real search provider (Brave or similar) replacing Wikipedia summaries.
+- [ ] Brain latency and quality tuning on the target machine; pick the model.
+- [ ] TTS narration (no two-way voice) if the world wants a voice.
+- [ ] Attended boot deployment on the i5-8400, with RAM/heat measurements.
+
+---
+
+## 11. Later
 
 - [ ] **Choose the creature.** Name, body and real action list. Still the
       biggest missing piece and it blocks tuning everything else.
 - [ ] Real search provider instead of Wikipedia summaries (Brave or similar).
 - [ ] Persist state by default (not just from the Admin panel).
-- [ ] Voice: STT in, TTS out.
-- [ ] Pi deployment: serve at boot, optionally vendor Three.js, test heat/RAM.
+- [ ] Voice: dropped with chat (M8). Revisit only as narration (TTS), never as a
+      two-way conversation.
+- [ ] Picture offerings and a separate vision judge, once text offerings work.
+- [ ] Interiors, a museum wall and a second area, once the town block holds up.
+- [ ] The "how well you read him" wager lane. Deliberately out of scope until
+      the offering lane is earned and safe.
+- [ ] Server deployment: run on the i5-8400 box at boot, test RAM/heat with the
+      world loaded. The Pi is no longer the target (see `PLAN.md`).
 - [ ] Decide whether the fake brain ships as a fallback or stays a demo.
 
 ---
@@ -332,8 +603,12 @@ Be clear about this before building any of it:
   skipped instead of writing "I did nothing", but a window with a single action
   still becomes a full entry. Worth revisiting: flush after N thoughts or a big
   mood swing as well.
-- Memory granularity: one global `topic -> facts` map (proposed) or per-topic
-  files. Global map is simpler and fine at 200 facts.
+- Memory is now three markdown-backed sections (`memory`, `skills`, `tools`) in
+  one JSON index. Keep it that way unless a section grows past its 24 lines;
+  splitting the files further would complicate sleep consolidation for no gain.
+- Sleep runs once per in-world day at 23:00. If the model is slow, the template
+  fallback still settles the day; a failed sleep is throttled by
+  `minSleepGapMs` instead of retrying every tick.
 - Does the creature get to keep secrets? If memory is fully visible in the
   Admin panel and the Journal, its "private" thoughts stop being private. Fine
   for now; worth deciding before adding personality depth.

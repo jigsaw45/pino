@@ -471,6 +471,20 @@ function applyBuy(state, decision, now) {
   const good = CONFIG.economy.goods[name];
   const reason = spend(state, good.price, now);
   if (reason) return { ok: false, reason };
+  if (name === "berry") {
+    state.inventory = state.inventory || { berry: 0 };
+    state.inventory.berry =
+      Math.max(0, Number(state.inventory.berry) || 0) + 1;
+    return {
+      ok: true,
+      reward: false,
+      effects: {},
+      energyBonus: 0,
+      good: name,
+      needed: false,
+      reason: "it goes in the inventory until you are hungry",
+    };
+  }
   const need = goodNeed(state, name);
   return {
     ok: true,

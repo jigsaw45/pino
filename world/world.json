@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "name": "the yard template",
+  "spawn": { "x": 0.2, "z": 0.8 },
+  "areas": [
+    {
+      "id": "yard",
+      "ground": "grass",
+      "walk": [
+        [-16, -16],
+        [16, -16],
+        [16, 16],
+        [-16, 16]
+      ],
+      "height": 0
+    }
+  ],
+  "places": ["path", "tree", "rock", "fence", "window", "bench", "puddle"],
+  "props": [
+    {
+      "id": "path-1",
+      "model": null,
+      "fallback": "path",
+      "at": { "x": 2.5, "z": 1.2 },
+      "rotY": 0.15,
+      "scale": 1,
+      "collider": { "kind": "none" },
+      "interact": { "radius": 1.0, "affordances": ["inspect", "look"] },
+      "tags": ["path"],
+      "label": "path"
+    },
+    {
+      "id": "bench-1",
+      "model": null,
+      "fallback": "bench",
+      "at": { "x": -7.5, "z": -5.5 },
+      "rotY": 0.3,
+      "scale": 1,
+      "collider": { "kind": "circle", "r": 0.55 },
+      "interact": { "radius": 1.2, "affordances": ["inspect", "sit"] },
+      "tags": ["bench", "rest"],
+      "label": "bench"
+    },
+    {
+      "id": "tree-1",
+      "model": null,
+      "fallback": "tree",
+      "at": { "x": 8.5, "z": -7.5 },
+      "rotY": 0,
+      "scale": 1.15,
+      "collider": { "kind": "circle", "r": 0.3 },
+      "interact": { "radius": 1.5, "affordances": ["inspect", "look"] },
+      "tags": ["tree", "old-tree"],
+      "label": "tree"
+    },
+    {
+      "id": "rock-1",
+      "model": null,
+      "fallback": "rock",
+      "at": { "x": -8.5, "z": 6.5 },
+      "rotY": 0.6,
+      "scale": 1,
+      "collider": { "kind": "circle", "r": 0.42 },
+      "interact": { "radius": 1.1, "affordances": ["inspect", "reach"] },
+      "tags": ["rock"],
+      "label": "rock"
+    },
+    {
+      "id": "puddle-1",
+      "model": null,
+      "fallback": "puddle",
+      "at": { "x": 5.5, "z": 9.5 },
+      "rotY": 0,
+      "scale": 1,
+      "collider": { "kind": "none" },
+      "interact": { "radius": 1.0, "affordances": ["inspect", "look"] },
+      "tags": ["puddle"],
+      "label": "puddle"
+    },
+    {
+      "id": "fence-1",
+      "model": null,
+      "fallback": "fence",
+      "at": { "x": 0.5, "z": -12.5 },
+      "rotY": 0,
+      "scale": 1.1,
+      "collider": { "kind": "none" },
+      "interact": { "radius": 1.4, "affordances": ["inspect", "look"] },
+      "tags": ["fence"],
+      "label": "fence"
+    },
+    {
+      "id": "window-1",
+      "model": null,
+      "fallback": "window",
+      "at": { "x": -12.5, "z": 2.5 },
+      "rotY": 0,
+      "scale": 1,
+      "collider": { "kind": "circle", "r": 1.0 },
+      "interact": { "radius": 1.3, "affordances": ["inspect", "look", "reach"] },
+      "tags": ["window"],
+      "label": "window"
+    },
+    {
+      "id": "lamp-1",
+      "model": null,
+      "fallback": "lamp",
+      "at": { "x": -4.5, "z": -10.5 },
+      "rotY": 0,
+      "scale": 1,
+      "collider": { "kind": "circle", "r": 0.12 },
+      "interact": { "radius": 1.0, "affordances": ["inspect", "look"] },
+      "tags": ["lamp"],
+      "label": "lamp"
+    },
+    {
+      "id": "bush-1",
+      "model": null,
+      "fallback": "bush",
+      "at": { "x": 11.5, "z": 4.5 },
+      "rotY": 0.4,
+      "scale": 1,
+      "collider": { "kind": "circle", "r": 0.45 },
+      "interact": { "radius": 1.2, "affordances": ["inspect"] },
+      "tags": ["berry-bush", "bush"],
+      "label": "berry bush",
+      "harvest": { "stock": 3, "maxStock": 3, "regrowMs": 180000 }
+    },
+    {
+      "id": "plinth-1",
+      "model": null,
+      "fallback": "plinth",
+      "at": { "x": 12.5, "z": -3.5 },
+      "rotY": 0,
+      "scale": 1,
+      "collider": { "kind": "circle", "r": 0.5 },
+      "interact": { "radius": 1.3, "affordances": ["inspect"] },
+      "tags": ["plinth"],
+      "label": "plinth"
+    },
+    {
+      "id": "tree-2",
+      "model": null,
+      "fallback": "tree",
+      "at": { "x": -10.5, "z": -9.5 },
+      "rotY": 1.2,
+      "scale": 0.9,
+      "collider": { "kind": "circle", "r": 0.26 },
+      "interact": { "radius": 1.4, "affordances": ["inspect", "look"] },
+      "tags": ["tree"],
+      "label": "tree"
+    },
+    {
+      "id": "bush-2",
+      "model": null,
+      "fallback": "bush",
+      "at": { "x": 9.5, "z": 12 },
+      "rotY": 2.1,
+      "scale": 1.1,
+      "collider": { "kind": "circle", "r": 0.5 },
+      "interact": { "radius": 1.2, "affordances": ["inspect"] },
+      "tags": ["berry-bush", "bush"],
+      "label": "berry bush",
+      "harvest": { "stock": 3, "maxStock": 3, "regrowMs": 180000 }
+    },
+    {
+      "id": "rock-2",
+      "model": null,
+      "fallback": "rock",
+      "at": { "x": -2.5, "z": 12.5 },
+      "rotY": 2.7,
+      "scale": 1.2,
+      "collider": { "kind": "circle", "r": 0.5 },
+      "interact": { "radius": 1.1, "affordances": ["inspect", "reach"] },
+      "tags": ["rock"],
+      "label": "rock"
+    },
+    {
+      "id": "lamp-2",
+      "model": null,
+      "fallback": "lamp",
+      "at": { "x": 13.5, "z": 12.5 },
+      "rotY": 0,
+      "scale": 1,
+      "collider": { "kind": "circle", "r": 0.12 },
+      "interact": { "radius": 1.0, "affordances": ["inspect", "look"] },
+      "tags": ["lamp"],
+      "label": "lamp"
+    },
+    {
+      "id": "crate-1",
+      "model": "box.glb",
+      "fallback": "generic",
+      "at": { "x": 6.2, "z": -5.2 },
+      "rotY": 0.5,
+      "scale": 0.8,
+      "offsetY": 0.4,
+      "collider": { "kind": "circle", "r": 0.35 },
+      "interact": { "radius": 1.1, "affordances": ["inspect"] },
+      "tags": ["crate"],
+      "label": "crate"
+    },
+    {
+      "id": "flowers-1",
+      "model": null,
+      "fallback": "bush",
+      "at": { "x": -3.2, "z": 3.4 },
+      "rotY": 0.8,
+      "scale": 0.28,
+      "collider": { "kind": "none" },
+      "interact": { "radius": 0.8, "affordances": [] },
+      "tags": ["decor"],
+      "label": ""
+    },
+    {
+      "id": "flowers-2",
+      "model": null,
+      "fallback": "bush",
+      "at": { "x": 3.8, "z": -3.2 },
+      "rotY": 1.9,
+      "scale": 0.24,
+      "collider": { "kind": "none" },
+      "interact": { "radius": 0.8, "affordances": [] },
+      "tags": ["decor"],
+      "label": ""
+    },
+    {
+      "id": "stones-1",
+      "model": null,
+      "fallback": "rock",
+      "at": { "x": -2.2, "z": -2.4 },
+      "rotY": 1.1,
+      "scale": 0.34,
+      "collider": { "kind": "none" },
+      "interact": { "radius": 0.8, "affordances": [] },
+      "tags": ["decor"],
+      "label": ""
+    },
+    {
+      "id": "stones-2",
+      "model": null,
+      "fallback": "rock",
+      "at": { "x": 4.2, "z": 4.6 },
+      "rotY": 2.4,
+      "scale": 0.28,
+      "collider": { "kind": "none" },
+      "interact": { "radius": 0.8, "affordances": [] },
+      "tags": ["decor"],
+      "label": ""
+    }
+  ]
+}

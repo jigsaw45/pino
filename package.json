@@ -1,11 +1,13 @@
 {
-  "name": "pino",
+  "name": "wamdarius",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "A body-agnostic autonomous creature: a server-owned simulation, an emotion and repetition model, a fake/Ollama brain, memory that forgets, a fake ledger with creation and a market, and a render-only Three.js viewer.",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs"
   },
   "engines": {
     "node": ">=18"

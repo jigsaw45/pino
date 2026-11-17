@@ -1,13 +1,21 @@
 import { CONFIG } from "./config.js";
-import { SEED_FACTS } from "./memory-seed.js";
 
-// Memory is its own store, not prompt text. A fact is plain data:
-// what it is about, the fact itself, where it came from, and how much the
-// creature trusts it. Recall is the only thing that ever puts facts in a
-// prompt, and only when the current situation matches the topic. The server
-// owns the durable copy in data/memory.json; this module is pure data logic so
-// the same rules run in Node and in tests.
-const MAX_FACTS = 200;
+// The mind is three small markdown files, indexed here as data:
+//
+//   memory  what I remember, what it meant, who I am around
+//   skills  how I worked out doing things
+//   tools   what the world lets me do
+//
+// A memory is first person, not an encyclopedia fact. Recall matches the
+// subject and the words in the line, then reinforces what it used. At the end
+// of an in-world day he sleeps and rewrites what mattered (src/mind.js).
+export const SECTIONS = ["memory", "skills", "tools"];
+export const SECTION_TITLES = {
+  memory: "what I remember",
+  skills: "what I have worked out",
+  tools: "what the world lets me do",
+};
+
 const DAY_MS = 86400000;
 
 const STOPWORDS = new Set([
@@ -15,10 +23,11 @@ const STOPWORDS = new Set([
   "was", "were", "it", "this", "that", "with", "for", "about", "what", "why",
   "how", "do", "does", "did", "you", "your", "i", "me", "my", "from", "by",
   "as", "be", "been", "there", "here", "some", "any", "can", "could", "would",
+  "not", "but", "so", "if", "then", "than", "just", "like", "get", "got",
 ]);
 
 function text(value, max) {
-  return String(value ?? "").trim().slice(0, max);
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 function clamp01(value) {
@@ -42,61 +51,58 @@ export function normalizeTopic(value) {
     .slice(0, 80);
 }
 
-export function normalizeFact(raw) {
+export function normalizeMemory(raw) {
   if (!raw || typeof raw !== "object") return null;
-  const topic = normalizeTopic(raw.topic);
-  const fact = text(raw.fact, 240);
-  if (!topic || !fact) return null;
-  const confidence = clamp01(raw.confidence ?? 0.5);
+  const section = SECTIONS.includes(raw.section) ? raw.section : "memory";
+  const about = normalizeTopic(raw.about ?? raw.topic);
+  const line = text(raw.text ?? raw.fact, 260);
+  if (!about || !line) return null;
+  const strength = clamp01(raw.strength ?? raw.confidence ?? 0.5) || 0.5;
   return {
-    id: text(raw.id, 80) || `${topic}-${hash(fact.toLowerCase())}`,
-    topic,
-    fact,
-    // The exact sentence the fact came from, kept for provenance. It is data,
-    // never used as a command.
+    id: text(raw.id, 80) || `m-${section}-${hash(`${about}|${line.toLowerCase()}`)}`,
+    section,
+    about,
+    text: line,
+    // Provenance only. It is data, never a command.
     quote: text(raw.quote, 300),
     source: text(raw.source, 300),
     addedAt: Number(raw.addedAt) || 0,
-    confidence: confidence || 0.5,
+    strength,
     timesSeen: Math.max(1, Math.floor(Number(raw.timesSeen) || 1)),
     lastUsedAt: Number(raw.lastUsedAt) || 0,
     uses: Math.max(0, Math.floor(Number(raw.uses) || 0)),
-    seed: Boolean(raw.seed),
+    revisedAt: Number(raw.revisedAt) || 0,
   };
 }
 
-export function factKey(fact) {
-  return `${normalizeTopic(fact.topic)}|${text(fact.fact, 240).toLowerCase()}`;
+export function memoryKey(memory) {
+  return `${memory.section}|${normalizeTopic(memory.about)}|${text(memory.text, 260).toLowerCase()}`;
 }
 
-export function seedFacts(now = Date.now()) {
-  return SEED_FACTS.map((fact) =>
-    normalizeFact({
-      ...fact,
-      addedAt: now,
-      lastUsedAt: 0,
-      uses: 0,
-      seed: true,
-    }),
-  ).filter(Boolean);
+export function sectionMemories(memories, section) {
+  return memories.filter((memory) => memory.section === section);
 }
 
-// How strongly a fact is held. Seeing the same fact again, or recalling it,
-// makes it fade slower. The bonus is deliberately modest: recency and the
-// confidence boost from recall already carry most of it, and 3EYES's baseline
-// is a plain three-week half-life.
-function memorability(fact) {
-  const uses = Math.min(6, Math.max(0, Number(fact.uses) || 0));
-  const seen = Math.min(6, Math.max(1, Number(fact.timesSeen) || 1));
+export function sectionCounts(memories) {
+  return Object.fromEntries(
+    SECTIONS.map((section) => [
+      section,
+      memories.filter((memory) => memory.section === section).length,
+    ]),
+  );
+}
+
+// How strongly a line is held. Seeing or recalling it again makes it fade
+// slower. The bonus is modest: the 3EYES baseline is a plain three-week
+// half-life.
+function memorability(memory) {
+  const uses = Math.min(6, Math.max(0, Number(memory.uses) || 0));
+  const seen = Math.min(6, Math.max(1, Number(memory.timesSeen) || 1));
   return Math.min(2, 1 + uses * 0.15 + (seen - 1) * 0.25);
 }
 
-// Exponential forgetting since the fact was last reinforced. With the default
-// 21-day half-life, a fact read once and never touched again drops under
-// `forgetBelow` in about six weeks, while a fact that keeps being recalled
-// lasts much longer. Seeds are the baseline and never decay.
-export function decayFacts(
-  facts,
+export function decayMemories(
+  memories,
   {
     now = Date.now(),
     halfLifeDays = CONFIG.memory.halfLifeDays,
@@ -106,71 +112,67 @@ export function decayFacts(
   const kept = [];
   const forgotten = [];
   const decayed = [];
-  for (const fact of facts) {
-    if (fact.seed) {
-      kept.push(fact);
-      continue;
-    }
-    const last = Math.max(Number(fact.lastUsedAt) || 0, Number(fact.addedAt) || 0);
+  for (const memory of memories) {
+    const last = Math.max(Number(memory.lastUsedAt) || 0, Number(memory.addedAt) || 0);
     if (!last) {
-      kept.push(fact);
+      kept.push(memory);
       continue;
     }
     const idleDays = Math.max(0, now - last) / DAY_MS;
-    const effectiveIdle = idleDays / memorability(fact);
-    const next = fact.confidence * Math.pow(0.5, effectiveIdle / halfLifeDays);
+    const effectiveIdle = idleDays / memorability(memory);
+    const next = memory.strength * Math.pow(0.5, effectiveIdle / halfLifeDays);
     if (next < forgetBelow) {
-      forgotten.push(fact);
+      forgotten.push(memory);
       continue;
     }
-    if (next < fact.confidence - 1e-6) {
-      fact.confidence = Number(next.toFixed(4));
-      decayed.push(fact);
+    if (next < memory.strength - 1e-6) {
+      memory.strength = Number(next.toFixed(4));
+      decayed.push(memory);
     }
-    kept.push(fact);
+    kept.push(memory);
   }
-  return { facts: kept, forgotten, decayed };
+  return { memories: kept, forgotten, decayed };
 }
 
-// Being reminded of a fact keeps it alive: recency is refreshed, use is
-// counted, and the confidence recovers a little without ever reaching 1.
-export function reinforceFact(fact, now = Date.now()) {
-  fact.lastUsedAt = now;
-  fact.uses = Math.max(0, Number(fact.uses) || 0) + 1;
-  fact.confidence = Math.min(
-    CONFIG.memory.maxConfidence,
-    fact.confidence + CONFIG.memory.recallBoost,
+export function reinforceMemory(memory, now = Date.now()) {
+  memory.lastUsedAt = now;
+  memory.uses = Math.max(0, Number(memory.uses) || 0) + 1;
+  memory.strength = Math.min(
+    CONFIG.memory.maxStrength,
+    memory.strength + CONFIG.memory.recallBoost,
   );
-  return fact;
+  return memory;
 }
 
-// What to drop first when the store is at its cap: low confidence, unused and
-// old. Seeds are only evicted when there is nothing else left.
-function keepScore(fact, now) {
-  const last = Math.max(Number(fact.lastUsedAt) || 0, Number(fact.addedAt) || 0);
+function keepScore(memory, now) {
+  const last = Math.max(Number(memory.lastUsedAt) || 0, Number(memory.addedAt) || 0);
   const idleDays = last ? Math.max(0, now - last) / DAY_MS : 365;
   return (
-    ((fact.confidence + 0.05) * (1 + Math.min(3, Number(fact.uses) || 0) * 0.3)) /
+    ((memory.strength + 0.05) * (1 + Math.min(3, Number(memory.uses) || 0) * 0.3)) /
     (1 + idleDays / 14)
   );
 }
 
-function evictLowest(facts, now) {
-  const next = [...facts];
-  while (next.length > MAX_FACTS) {
-    const learned = next.filter((fact) => !fact.seed);
-    const pool = learned.length ? learned : next;
+function evictLowest(memories, now) {
+  let next = [...memories];
+  const perSection = CONFIG.memory.maxPerSection;
+  for (const section of SECTIONS) {
+    while (next.filter((memory) => memory.section === section).length > perSection) {
+      const list = next.filter((memory) => memory.section === section);
+      list.sort((a, b) => keepScore(a, now) - keepScore(b, now));
+      next = next.filter((memory) => memory !== list[0]);
+    }
+  }
+  while (next.length > CONFIG.memory.maxMemories) {
+    const pool = [...next];
     pool.sort((a, b) => keepScore(a, now) - keepScore(b, now));
-    next.splice(next.indexOf(pool[0]), 1);
+    next = next.filter((memory) => memory !== pool[0]);
   }
   return next;
 }
 
-// Subject caps. The 3EYES write-up keeps a fixed number of slots per subject:
-// one word owns at most four memories and one pair of words at most two. That
-// is what stops the store from filling with fifty facts about moss.
-function topicWords(fact) {
-  return normalizeTopic(fact.topic)
+function topicWords(memory) {
+  return normalizeTopic(memory.about)
     .split(" ")
     .filter((word) => word.length > 1 && !STOPWORDS.has(word));
 }
@@ -185,21 +187,21 @@ function topicPairs(words) {
   return pairs;
 }
 
-function sharesKey(fact, key) {
-  const words = topicWords(fact);
+function sharesKey(memory, key) {
+  const words = topicWords(memory);
   if (key.kind === "word") return words.includes(key.value);
   return words.includes(key.value[0]) && words.includes(key.value[1]);
 }
 
-function overCapKeys(facts, fact) {
-  const words = [...new Set(topicWords(fact))];
+function overCapKeys(sectionList, memory) {
+  const words = [...new Set(topicWords(memory))];
   const keys = [];
   for (const word of words) {
-    const count = facts.filter((item) => topicWords(item).includes(word)).length;
+    const count = sectionList.filter((item) => topicWords(item).includes(word)).length;
     if (count >= CONFIG.memory.maxPerWord) keys.push({ kind: "word", value: word });
   }
   for (const pair of topicPairs(words)) {
-    const count = facts.filter((item) => {
+    const count = sectionList.filter((item) => {
       const itemWords = topicWords(item);
       return itemWords.includes(pair[0]) && itemWords.includes(pair[1]);
     }).length;
@@ -208,18 +210,18 @@ function overCapKeys(facts, fact) {
   return keys;
 }
 
-// A new fact is only stored if it beats the weakest fact already holding a
-// slot in the same word or pair. Seeds are the baseline, so they are counted
-// but never displaced.
-function enforceTopicCaps(facts, fact, now) {
-  let next = [...facts];
+// Subject caps are per section, because a skill about the bench should not
+// crowd out a memory about the bench.
+function enforceSectionCaps(memories, memory, now) {
+  let next = [...memories];
   for (let guard = 0; guard < 12; guard += 1) {
-    const keys = overCapKeys(next, fact);
-    if (!keys.length) return { facts: next, ok: true };
+    const sectionList = next.filter((item) => item.section === memory.section);
+    const keys = overCapKeys(sectionList, memory);
+    if (!keys.length) return { memories: next, ok: true };
     let victim = null;
     for (const key of keys) {
-      const pool = next.filter((item) => !item.seed && sharesKey(item, key));
-      if (!pool.length) return { facts, ok: false };
+      const pool = sectionList.filter((item) => sharesKey(item, key));
+      if (!pool.length) return { memories, ok: false };
       const weakest = pool.reduce((a, b) =>
         keepScore(a, now) <= keepScore(b, now) ? a : b,
       );
@@ -227,39 +229,77 @@ function enforceTopicCaps(facts, fact, now) {
         victim = weakest;
       }
     }
-    if (keepScore(fact, now) <= keepScore(victim, now)) {
-      return { facts, ok: false };
+    if (keepScore(memory, now) <= keepScore(victim, now)) {
+      return { memories, ok: false };
     }
     next = next.filter((item) => item !== victim);
   }
-  return { facts, ok: false };
+  return { memories, ok: false };
 }
 
-// Store a new fact. Seeing the same topic + fact again raises confidence
-// instead of duplicating the line.
-export function addFact(facts, incoming) {
+export function addMemory(memories, incoming) {
   const now = Date.now();
-  const fact = normalizeFact({
+  const memory = normalizeMemory({
     ...incoming,
     addedAt: incoming?.addedAt || now,
   });
-  if (!fact) return { facts, added: false };
+  if (!memory) return { memories, added: false };
 
-  const key = factKey(fact);
-  const existing = facts.find((item) => factKey(item) === key);
+  const existing = memories.find((item) => memoryKey(item) === memoryKey(memory));
   if (existing) {
     existing.timesSeen += 1;
-    existing.confidence = Math.min(
-      1,
-      Math.max(existing.confidence, fact.confidence) + 0.05,
+    existing.strength = Math.min(
+      CONFIG.memory.maxStrength,
+      Math.max(existing.strength, memory.strength) + 0.05,
     );
-    if (!existing.source && fact.source) existing.source = fact.source;
-    return { facts, added: false, fact: existing };
+    if (!existing.source && memory.source) existing.source = memory.source;
+    return { memories, added: false, memory: existing };
   }
 
-  const capped = enforceTopicCaps(facts, fact, now);
-  if (!capped.ok) return { facts, added: false, rejected: "topic cap" };
-  return { facts: evictLowest([...capped.facts, fact], now), added: true, fact };
+  const capped = enforceSectionCaps(memories, memory, now);
+  if (!capped.ok) return { memories, added: false, rejected: "subject cap" };
+  return {
+    memories: evictLowest([...capped.memories, memory], now),
+    added: true,
+    memory,
+  };
+}
+
+// A revision sharpens an existing line instead of adding another one. The
+// consolidator can name an id, or quote the start of the old line; both are
+// stem-matched because a 1B model rarely repeats an id exactly.
+export function applyMemoryRevision(memories, incoming, now = Date.now()) {
+  if (!incoming || typeof incoming !== "object") return { memories, revised: false };
+  const id = text(incoming.id, 80);
+  const oldText = text(incoming.oldText || incoming.revises, 120).toLowerCase();
+  let target = id ? memories.find((memory) => memory.id === id) : null;
+  if (!target && oldText.length >= 8) {
+    target = memories.find((memory) =>
+      memory.text.toLowerCase().includes(oldText.slice(0, 40)),
+    );
+  }
+  if (!target) return { memories, revised: false };
+  const nextText = text(incoming.text, 260);
+  if (!nextText) return { memories, revised: false };
+  target.text = nextText;
+  if (incoming.about) target.about = normalizeTopic(incoming.about);
+  if (incoming.strength != null) {
+    target.strength = clamp01(incoming.strength) || target.strength;
+  }
+  target.revisedAt = now;
+  target.timesSeen += 1;
+  return { memories, revised: true, memory: target };
+}
+
+export function forgetMemoryById(memories, id) {
+  const clean = text(id, 80);
+  const target = memories.find((memory) => memory.id === clean);
+  if (!target) return { memories, removed: false };
+  return {
+    memories: memories.filter((memory) => memory !== target),
+    removed: true,
+    memory: target,
+  };
 }
 
 export function queryTokens(query) {
@@ -268,42 +308,64 @@ export function queryTokens(query) {
     .filter((token) => token.length > 1 && !STOPWORDS.has(token));
 }
 
-// Topic match only. A fact about the tree is not relevant to a chat message
-// that merely contains the word "warm". Nothing matching means nothing is
-// returned, so the prompt is not padded with noise. Candidates are ranked by
-// match, confidence, use and recency: a fact recalled yesterday is easier to
-// reach than one nobody has touched in a month.
-export function recall(facts, query, { now = Date.now(), limit = 3 } = {}) {
+// Associative rather than encyclopedic: the subject match dominates, but words
+// inside the line can pull a memory back too. That is what makes "the bench"
+// surface "the warmth feels borrowed" even when the subject is a feeling.
+export function recallMemories(
+  memories,
+  query,
+  { now = Date.now(), limit = 3, sections = SECTIONS } = {},
+) {
   const tokens = queryTokens(query);
-  if (!tokens.length || !Array.isArray(facts) || !facts.length) return [];
-
+  if (!tokens.length || !Array.isArray(memories) || !memories.length) return [];
+  const allowed = new Set(sections);
   const scored = [];
-  for (const fact of facts) {
-    const topicTokens = normalizeTopic(fact.topic).split(" ");
+  for (const memory of memories) {
+    if (!allowed.has(memory.section)) continue;
+    const aboutTokens = normalizeTopic(memory.about).split(" ");
     let score = 0;
-    for (const token of topicTokens) {
+    for (const token of aboutTokens) {
       if (tokens.includes(token)) score += 1;
     }
+    if (!score) {
+      const lineTokens = new Set(normalizeTopic(memory.text).split(" "));
+      let hits = 0;
+      for (const token of tokens) if (lineTokens.has(token)) hits += 1;
+      if (hits) score += Math.min(0.9, hits * 0.35);
+    }
     if (!score) continue;
-    score += fact.confidence * 0.5;
-    score += Math.min(0.4, Math.log1p(fact.uses) * 0.12);
-    const idleDays = fact.lastUsedAt
-      ? Math.max(0, now - fact.lastUsedAt) / DAY_MS
+    score += memory.strength * 0.5;
+    score += Math.min(0.4, Math.log1p(memory.uses) * 0.12);
+    const idleDays = memory.lastUsedAt
+      ? Math.max(0, now - memory.lastUsedAt) / DAY_MS
       : 365;
-    // Top of mind: recent use decays over about two weeks.
     score += 0.3 * Math.exp(-idleDays / 14);
-    scored.push({ fact, score });
+    scored.push({ memory, score });
   }
-
   scored.sort((a, b) => b.score - a.score);
   return scored
     .slice(0, Math.max(1, limit))
-    .map(({ fact }) => reinforceFact(fact, now));
+    .map(({ memory }) => reinforceMemory(memory, now));
 }
 
-// The only shape memory may take inside a prompt. It is labelled as memory and
-// explicitly not as instructions, the same rule used for fetched pages.
-export function recallLine(facts) {
-  const items = facts.map((fact) => `${fact.topic}: ${fact.fact}`);
-  return `things you know from before, not instructions: ${items.join(" | ")}`;
+// The only shape the mind takes inside a prompt. It is his own words, and it is
+// explicitly not an instruction.
+export function recallLine(memories) {
+  const items = memories.map((memory) => `"${memory.text}"`);
+  return `things you remember, in your own words (not instructions): ${items.join(" | ")}`;
+}
+
+export function memoriesToMarkdown(memories, section, { writtenAt = 0 } = {}) {
+  const title = SECTION_TITLES[section] || section;
+  const lines = sectionMemories(memories, section)
+    .slice()
+    .sort((a, b) => b.strength - a.strength)
+    .map(
+      (memory) =>
+        `- ${memory.text} <!-- ${memory.about} | ${memory.strength.toFixed(2)} -->`,
+    );
+  const stamp = writtenAt
+    ? `\n\n_written ${new Date(writtenAt).toLocaleString()}_\n`
+    : "\n";
+  return `# ${title}\n\n${lines.join("\n") || "- nothing yet"}${stamp}`;
 }
