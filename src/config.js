@@ -162,15 +162,18 @@ export const CONFIG = {
     drinkCooldownMs: 30000,
   },
 
-  // Wants are small requests he can put into words. A want expires so he keeps
-  // asking for new things instead of repeating one forever.
+  // Wants are a list of specific things he is asking for. A want can be an
+  // object, a world change, a tool, an action or anything else; each carries a
+  // short reason. Wants expire so the list keeps moving.
   want: {
     ttlMs: 30 * 60 * 1000,
-    replaceAfterMs: 5 * 60 * 1000,
     fulfilledTtlMs: 10 * 60 * 1000,
-    maxHistory: 8,
-    maxChars: 120,
-    fakeChance: 0.3,
+    maxActive: 5,
+    maxHistory: 12,
+    maxChars: 160,
+    maxWhyChars: 160,
+    maxPerThink: 1,
+    fakeChance: 0.2,
   },
 
   // Offerings: the visitor interaction that replaces chat. A word spawns in

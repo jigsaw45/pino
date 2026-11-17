@@ -90,7 +90,7 @@ import {
   needsOffer,
   tickNeeds,
 } from "./needs.js";
-import { setWant, tickWant } from "./wants.js";
+import { addWant, normalizeWant, tickWants } from "./wants.js";
 import { buildNarrative } from "./narrative.js";
 import { applyTuning, resetTuning, tuningValues } from "./tuning.js";
 import {
@@ -197,12 +197,17 @@ function hydrateState(saved, now, world) {
         : {},
     lastForageAt: finite(saved.lastForageAt, 0),
     lastDrinkAt: finite(saved.lastDrinkAt, 0),
-    want:
-      saved.want === null
-        ? null
+    wants: (() => {
+      const raw = Array.isArray(saved.wants)
+        ? saved.wants
         : saved.want && typeof saved.want === "object"
-          ? { ...base.want, ...saved.want }
-          : base.want,
+          ? [saved.want]
+          : [];
+      return raw
+        .map((want) => normalizeWant(want, now))
+        .filter(Boolean)
+        .slice(-CONFIG.want.maxActive);
+    })(),
     wantHistory: Array.isArray(saved.wantHistory)
       ? saved.wantHistory
           .filter((item) => item && typeof item === "object" && item.text)
@@ -326,7 +331,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       inventory: { ...state.inventory },
       seen: Object.keys(state.seen || {}).length,
       seenTotal: (world?.props || []).length,
-      want: state.want,
+      want: state.wants[0] || null,
+      wants: state.wants,
       wantHistory: state.wantHistory.slice(-5),
       narrative: buildNarrative({
         state,
@@ -563,10 +569,15 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       state.body.speed = 0;
       state.body.stuck = 0;
     }
-    // A want is a request, not an action. It replaces the previous open want
-    // when the model asks for something new.
-    if (decision.want) {
-      setWant(state, { text: decision.want, origin: "thinking" }, at);
+    // Wants are requests, not actions. A thought may add one new specific
+    // want to the list; repeating an existing one refreshes it.
+    const requested = Array.isArray(decision.wants)
+      ? decision.wants
+      : decision.want
+        ? [{ text: decision.want }]
+        : [];
+    for (const request of requested) {
+      addWant(state, { ...request, origin: request.origin || "thinking" }, at);
     }
     // A new question replaces the open one. A plain think leaves it in the HUD;
     // a reading is what actually follows up on it.
@@ -1126,7 +1137,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       tickLocks(state, at);
       tickNewsletter(state, at, placesOf(world));
       tickWonder(state, at);
-      if (tickWant(state, at)) {
+      if (tickWants(state, at)) {
         markDirty();
         notify("state");
       }
@@ -1339,7 +1350,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   function offeringsPayload(visitorId) {
     return {
       ...offeringsFor(offeringStores, visitorId, Date.now()),
-      want: state.want,
+      wants: state.wants,
+      want: state.wants[0] || null,
     };
   }
 
@@ -1414,7 +1426,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.seen = {};
     markSeen(state, world, Date.now());
     state.actionCounts = {};
-    state.want = fresh.want;
+    state.wants = [];
     state.wantHistory = [];
     state.lastForageAt = 0;
     state.lastDrinkAt = 0;

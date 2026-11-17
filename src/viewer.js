@@ -77,6 +77,7 @@ const state = {
   seen: 0,
   seenTotal: 0,
   want: null,
+  wants: [],
   wantHistory: [],
   narrative: null,
   preferences: { memories: [], activities: [] },
@@ -468,11 +469,23 @@ function onControl(event) {
   }
 }
 
+const WANT_KIND_LABELS = {
+  world: "change to the world",
+  tool: "tool",
+  action: "action",
+  object: "object",
+  anything: "anything",
+};
+
 function renderWant() {
   if (!parts.want) return;
-  const want = state.want;
+  const wants = Array.isArray(state.wants)
+    ? state.wants
+    : state.want
+      ? [state.want]
+      : [];
   const history = Array.isArray(state.wantHistory) ? state.wantHistory : [];
-  if (!want) {
+  if (!wants.length) {
     parts.want.innerHTML = `<div class="kicker">Not asking for anything</div>
       <p class="quiet">He is between wants right now.</p>
       ${
@@ -484,19 +497,34 @@ function renderWant() {
       }`;
     return;
   }
-  const minutes = Math.max(1, Math.round((Date.now() - (want.at || Date.now())) / 60000));
   const recent = history
-    .slice(-2)
+    .slice(-3)
     .reverse()
     .map(
       (item) =>
         `<li>“${esc(item.text)}” <em>${item.fulfilled ? "fulfilled" : "let go"}</em></li>`,
     )
     .join("");
-  parts.want.innerHTML = `<div class="kicker">Asking for</div>
-    <p class="want-text">“${esc(want.text)}”</p>
-    <p class="sub">asked ${minutes}m ago · leave it as an offering and he may find it</p>
-    ${recent ? `<ul class="list want-history">${recent}</ul>` : ""}`;
+  parts.want.innerHTML = `<div class="kicker">His list</div>
+    <ul class="want-list">
+      ${wants
+        .map((want) => {
+          const minutes = Math.max(
+            1,
+            Math.round((Date.now() - (want.at || Date.now())) / 60000),
+          );
+          return `<li class="want-item">
+            <p class="want-text">“${esc(want.text)}”</p>
+            ${want.why ? `<p class="want-why">${esc(want.why)}</p>` : ""}
+            <p class="sub"><span class="chip want-kind">${esc(
+              WANT_KIND_LABELS[want.kind] || want.kind || "anything",
+            )}</span> asked ${minutes}m ago</p>
+          </li>`;
+        })
+        .join("")}
+    </ul>
+    ${recent ? `<div class="kicker want-recent">Lately</div><ul class="list want-history">${recent}</ul>` : ""}
+    <p class="sub want-scope">Anything can go on this list: an object, a tool, an action, or a change to the world.</p>`;
 }
 
 function renderPreferences() {
@@ -576,7 +604,10 @@ function renderNow(now) {
     whereStand: state.seenTotal
       ? `He has noticed ${state.seen} of the ${state.seenTotal} things in the yard.`
       : "He is still getting his bearings.",
-    meansToDo: state.want?.text || "He has no plan beyond what catches his attention next.",
+    meansToDo:
+      state.wants?.[0]?.text ||
+      state.want?.text ||
+      "He has no plan beyond what catches his attention next.",
     changedLately: "Not much has changed yet.",
   };
 
@@ -1245,6 +1276,7 @@ function applySnapshot(snapshot) {
   if (Number.isFinite(snapshot.seen)) state.seen = snapshot.seen;
   if (Number.isFinite(snapshot.seenTotal)) state.seenTotal = snapshot.seenTotal;
   if (snapshot.want !== undefined) state.want = snapshot.want;
+  if (Array.isArray(snapshot.wants)) state.wants = snapshot.wants;
   if (Array.isArray(snapshot.wantHistory)) state.wantHistory = snapshot.wantHistory;
   if (snapshot.narrative) state.narrative = snapshot.narrative;
   if (snapshot.preferences) state.preferences = snapshot.preferences;

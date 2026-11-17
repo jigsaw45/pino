@@ -26,7 +26,7 @@ test("the narrative has the five sections and uses the live state", () => {
     inventory: { berry: 0 },
     seen: { a: 1, b: 1, c: 1 },
     log: [],
-    want: { text: "I want something to eat." },
+    wants: [{ text: "I want something to eat." }],
     wonder: { text: "why the tree knows it is spring" },
     reading: { topic: "owls", at: now - 6 * 60000 },
   };

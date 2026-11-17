@@ -88,11 +88,11 @@ draw calls, triangles, phase and the in-world clock.
   floating windows you can drag by the header and close with the ×. Their
   position and open/closed state survive a reload, and the rail buttons reopen
   them. The world gets the rest of the screen.
-- **Wants.** He can put a small first-person request into words ("I want
-  something to eat"). The **Want** card in the Now window and the offerings panel
-  show it, and a kept offering that matches fulfils it, writes a memory and
-  lifts his mood. Wants expire, and he asks for something new rather than
-  repeating one line forever.
+- **Wants are a list of specific requests.** He can ask for an object, a new
+  world feature, a tool, an action, or anything else he can name, with a short
+  reason attached. The **Wants** section in the Now window and the offerings
+  panel show the list; a kept offering that matches one fulfils it, writes a
+  memory and lifts his mood. Wants expire, so the list keeps moving.
 - An optional Ollama brain with output validation and fake fallback. The mode
   comes from `PINO_BRAIN=fake|auto|ollama` at startup, or the chip in the HUD
   (`POST /api/admin/brain`). By default the server probes Ollama once.

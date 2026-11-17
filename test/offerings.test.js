@@ -181,19 +181,21 @@ test("a kept offering can fulfil the current want", () => {
     rng: rngFrom(11),
   });
   result.offering.state = "noticed";
-  state.want = {
-    text: "I want a blue ribbon.",
-    about: "ribbon",
-    keywords: ["ribbon"],
-    at: 0,
-    fulfilledAt: 0,
-  };
+  state.wants = [
+    {
+      text: "I want a blue ribbon.",
+      about: "ribbon",
+      keywords: ["ribbon"],
+      at: 0,
+      fulfilledAt: 0,
+    },
+  ];
   const applied = applyVerdict(state, stores, result.offering.id, {
     verdict: "kept",
     line: "It is exactly what I asked for.",
   }, 1000);
   assert.ok(applied.wantFulfilled);
-  assert.equal(state.want, null);
+  assert.equal(state.wants.length, 0);
   assert.equal(state.wantHistory.at(-1).fulfilled, true);
 });
 

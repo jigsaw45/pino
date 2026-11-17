@@ -227,11 +227,15 @@ function whereStand(state, world) {
 
 function meansToDo(state, why = "") {
   const bits = [];
-  if (state.want?.text) {
-    const want = thirdPerson(
-      String(state.want.text).replace(/^I want /i, ""),
-    );
-    bits.push(`He wants ${withPeriod(lowerFirst(want))}`);
+  const wants = Array.isArray(state.wants)
+    ? state.wants
+    : state.want
+      ? [state.want]
+      : [];
+  const want = wants[0];
+  if (want?.text) {
+    const text = thirdPerson(String(want.text).replace(/^I want /i, ""));
+    bits.push(`He wants ${withPeriod(lowerFirst(text))}`);
   }
   const wonder = clean(state.wonder?.text);
   if (wonder && !clean(why).toLowerCase().includes(wonder.toLowerCase().slice(0, 40))) {

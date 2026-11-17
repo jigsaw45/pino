@@ -317,6 +317,9 @@ probe from the page any more, so the browser console stays clean.
 - **Preferences:** a window ranks the memories with the most strength/recall and
   the activities chosen most often. Both lists are derived from lived state, not
   hand-written labels.
+- **Wants:** a capped list of specific requests, each with a reason and a kind
+  (`world`, `tool`, `action`, `object`, `anything`). The model is told it can ask
+  for anything and must be specific; a matching kept offering fulfils one entry.
 - Recall is associative: asking about the bench returns the bench lines, and
   "borrowed" also matches the bench line that uses the word. The Memory tab
   shows sections, today's log, strength, uses, age and a per-line Forget.
@@ -344,7 +347,7 @@ probe from the page any more, so the browser console stays clean.
   refused by the allowlist.
 - **Mind.** The store starts empty; there are no hand-written lines. Sleep at
   23:00 (forced with the Admin button) produced the first first-person memory
-  from the day log, and strength decayed as expected. 75 tests pass, including
+  from the day log, and strength decayed as expected. 76 tests pass, including
   section caps, revisions, associative recall, the consolidation parser and the
   markdown mirror.
 - **M8.** A real HTTP run left an offering, the creature noticed it, walked over

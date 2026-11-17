@@ -488,6 +488,22 @@
       }
       .want-history { margin-top: 8px; }
       .want-history li { padding: 4px 0; }
+      .want-list { display: flex; flex-direction: column; }
+      .want-item {
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+      }
+      .want-item:first-child { padding-top: 0; border-top: 0; }
+      .want-item:last-child { padding-bottom: 0; }
+      .want-why {
+        margin-top: 3px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      .want-kind { font-size: 10px; padding: 2px 8px; margin-right: 4px; }
+      .want-recent { margin-top: 14px; }
+      .want-scope { margin-top: 10px; }
       .want-offer .btn { margin-top: 8px; }
       .pref-memories li { line-height: 1.45; }
       .pref-activities li { line-height: 1.5; }
@@ -921,7 +937,7 @@
           <div class="window-body">
             <div class="status" data-part="now"></div>
             <div class="vitals" data-part="vitals"></div>
-            <h3>Want</h3>
+            <h3>Wants</h3>
             <div class="soft-card" data-part="want"></div>
             <h3>Recent</h3>
             <div data-part="recent"></div>

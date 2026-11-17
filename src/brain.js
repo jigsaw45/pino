@@ -11,7 +11,7 @@ import { excitementOf, moodOf, thinkInterval } from "./scoring.js";
 import { recallLine, recallMemories } from "./memory.js";
 import { parseConsolidation } from "./mind.js";
 import { needsLine } from "./needs.js";
-import { wantFor, wantLine } from "./wants.js";
+import { normalizeWant, wantFor, wantLine } from "./wants.js";
 import {
   availableEconomyActions,
   economyBrief,
@@ -169,15 +169,10 @@ export function fakeDecide(state, now) {
     action = pick(playable);
   }
   const spec = ACTIONS[action];
-  // A want should be replaced after a while, not kept forever. The seed want
-  // is only a starting point; new needs get a chance to speak up.
-  const wantIsStale = Boolean(
-    state.want &&
-      (state.want.fulfilledAt ||
-        now - (state.want.at || 0) > CONFIG.want.replaceAfterMs),
-  );
+  const wants = Array.isArray(state.wants) ? state.wants : [];
   const requestedWant =
-    (!state.want || wantIsStale) && Math.random() < CONFIG.want.fakeChance
+    wants.length < CONFIG.want.maxActive &&
+    Math.random() < CONFIG.want.fakeChance
       ? wantFor(state)
       : null;
   return {
@@ -192,6 +187,7 @@ export function fakeDecide(state, now) {
     feeling: feelingFrom(state.emotions, state.energy),
     thought: thoughtFor(state, action),
     want: requestedWant?.text || "",
+    wants: requestedWant ? [requestedWant] : [],
     // Not every turn is curious; a question every few turns keeps the HUD
     // honest without making the fake brain look philosophical.
     wonder: Math.random() < 0.3 ? pick(WONDER_QUESTIONS) : "",
@@ -252,7 +248,14 @@ export function buildBrief(state, now) {
     `blocked: ${locks.length ? locks.join("; ") : "none"}`,
     `newsletter: ${state.newsletter ? state.newsletter.text : "none"}`,
     `you have only seen the parts of the yard you have explored (${Object.keys(state.seen || {}).length} things so far); nothing else is on your map.`,
+    "you can want anything: a new feature or object in the world, a tool you could use, an action you could take, or a change to the yard. be specific. give a short reason why.",
+    "you may add at most one new want per thought. do not repeat a want that is already in your list.",
   ];
+  if (!Array.isArray(state.wants) || state.wants.length === 0) {
+    lines.push(
+      "your want list is empty. add one specific want now, with a short why and a kind.",
+    );
+  }
   const previous = state.log.at(-1);
   if (previous && ACTIONS[previous.action]?.travel && !previous.wasted) {
     lines.push(
@@ -298,8 +301,8 @@ export function buildBrief(state, now) {
   }
   lines.push(`you can: ${[...actions, ...offeredLookups].join(", ")}`);
   lines.push(
-    'answer with only one json object, no other text: {"action":"one action word from the list above","target":"one of that action\'s targets","feeling":"one word","thought":"one short sentence on why","want":"one short thing you want, or empty","wonder":"a short question you are curious about, or empty"}',
-    "a want is a request a visitor could leave for you, not an action. if you already want something, leave want empty and keep it.",
+    'answer with only one json object, no other text: {"action":"one action word from the list above","target":"one of that action\'s targets","feeling":"one word","thought":"one short sentence on why","want":{"text":"a specific thing you want, starting with I want","why":"one short reason","kind":"world|tool|action|object|anything"},"wonder":"a short question you are curious about, or empty"}',
+    "a want is a request, not an action. it can be anything: a new world feature, a tool you could use, an action you could take, an object, or a change to the yard. be specific, and say why in a short phrase. use an empty object if you do not need to add one.",
   );
   return lines.join("\n");
 }
@@ -580,10 +583,30 @@ export function validateDecision(data, state, now) {
   if (/^[\d.,\s%-]+$/.test(thought)) thought = "";
   // Curiosity is optional: an empty wonder means the current one is kept.
   const wonder = cleanWonder(data.wonder);
-  // A want is optional. Placeholder words are not requests.
-  let want = String(data.want ?? "").trim().slice(0, CONFIG.want.maxChars);
-  if (/^(want|none|null|nil|n\/a|empty|string)$/i.test(want)) want = "";
-  return { action, target, feeling, thought, want, wonder };
+  // Wants are optional. A model may return one new want per thought, as an
+  // object with a reason and a kind; the legacy `want` string still works.
+  const rawWants = Array.isArray(data.wants)
+    ? data.wants
+    : data.wants && typeof data.wants === "object"
+      ? [data.wants]
+      : data.want && typeof data.want === "object"
+        ? [data.want]
+        : typeof data.want === "string" && data.want.trim()
+          ? [data.want]
+          : [];
+  const wants = rawWants
+    .slice(0, CONFIG.want.maxPerThink)
+    .map((item) => normalizeWant(typeof item === "string" ? { text: item } : item, now))
+    .filter(Boolean);
+  return {
+    action,
+    target,
+    feeling,
+    thought,
+    want: wants[0]?.text || "",
+    wants,
+    wonder,
+  };
 }
 
 // Marks "the server is not there" as opposed to "the model said something

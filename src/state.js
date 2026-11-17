@@ -38,8 +38,8 @@ export function createState(now) {
     lastForageAt: 0,
     lastDrinkAt: 0,
     toolOffers: {},
-    // He starts without a request. A want has to come from a need or a thought.
-    want: null,
+    // A list of specific things he is asking for. Starts empty.
+    wants: [],
     wantHistory: [],
     // The body is authoritative on the server. `goal` is the place it is
     // walking to; `phase` tells the viewer whether to play a walk or an act.

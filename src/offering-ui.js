@@ -52,7 +52,11 @@ export function mountOfferingUI({ root, onChange = () => {} }) {
       : 100;
     const remaining = Number(standing.remaining ?? standing.cap ?? 0);
     const items = payload.mine || [];
-    const want = payload.want;
+    const wants = Array.isArray(payload.wants)
+      ? payload.wants
+      : payload.want
+        ? [payload.want]
+        : [];
     root.innerHTML = `
       <div class="soft-card offering-stand">
         <div class="wallet">
@@ -68,9 +72,16 @@ export function mountOfferingUI({ root, onChange = () => {} }) {
       <div class="soft-card want-offer">
         <div class="kicker">He is asking for</div>
         ${
-          want
-            ? `<p class="want-text">“${esc(want.text)}”</p>
-               <button class="btn" type="button" data-want-fill>Leave this for him</button>`
+          wants.length
+            ? `<ul class="want-list">${wants
+                .map(
+                  (want, index) => `<li class="want-item">
+                    <p class="want-text">“${esc(want.text)}”</p>
+                    ${want.why ? `<p class="want-why">${esc(want.why)}</p>` : ""}
+                    <button class="btn" type="button" data-want-fill="${index}">Leave this for him</button>
+                  </li>`,
+                )
+                .join("")}</ul>`
             : `<p class="quiet">Nothing right now. He will ask when something is on his mind.</p>`
         }
       </div>
@@ -115,16 +126,20 @@ export function mountOfferingUI({ root, onChange = () => {} }) {
       input.value = draft;
       if (counter) counter.textContent = `${draft.length} / 280`;
     }
-    root.querySelector("[data-want-fill]")?.addEventListener("click", () => {
-      if (!input || !want) return;
-      const draft = want.text
-        .replace(/^I want /i, "")
-        .replace(/[.!?]+$/, "")
-        .replace(/^to know /i, "a note about ");
-      input.value = draft;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.focus();
-    });
+    for (const button of root.querySelectorAll("[data-want-fill]")) {
+      button.addEventListener("click", () => {
+        if (!input) return;
+        const want = wants[Number(button.dataset.wantFill)];
+        if (!want) return;
+        const draft = want.text
+          .replace(/^I want /i, "")
+          .replace(/[.!?]+$/, "")
+          .replace(/^to know /i, "a note about ");
+        input.value = draft;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      });
+    }
     input?.addEventListener("input", () => {
       if (counter) counter.textContent = `${input.value.length} / 280`;
     });
