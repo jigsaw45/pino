@@ -78,6 +78,7 @@ const state = {
   seenTotal: 0,
   want: null,
   wantHistory: [],
+  narrative: null,
   preferences: { memories: [], activities: [] },
   current: null,
   body: { x: 0, z: 0, heading: 0, speed: 0 },
@@ -126,10 +127,6 @@ function clip(text, limit) {
 function money(value) {
   const currency = state.economy?.currency || "$";
   return `${currency}${Number(value || 0).toFixed(2)}`;
-}
-
-function strongestEmotion() {
-  return Object.entries(state.emotions).sort((a, b) => b[1] - a[1])[0][0];
 }
 
 async function getJson(path) {
@@ -564,34 +561,45 @@ function renderNow(now) {
     ? Math.max(0, (state.thinkDue - now) / 1000)
     : 0;
   const current = state.current;
-  const strongest = strongestEmotion();
-
-  const tags = [];
-  if (current) {
-    if (current.wasted) tags.push("blocked");
-    else if (current.pattern) tags.push("pattern");
-    else if (current.repeat) tags.push("repeat");
-    else tags.push("new");
-    if (current.fallback) tags.push("fallback");
-    if (current.source && current.source !== "fake") tags.push(current.source);
-  }
+  const narrative = state.narrative || {};
 
   const line = current
     ? `${current.action} → ${current.target || "—"}`
     : "just waking up";
-  const delta = current ? `mood ${signed(current.moodDelta)}` : "no action yet";
   const error = state.lastError ? ` · brain: ${state.lastError}` : "";
 
+  const fallback = {
+    rightNow: current
+      ? `Wamdarius is ${line.replace(" → ", " somewhere near ")}.`
+      : "Wamdarius is just waking up.",
+    whyThere: current?.thought || "There is no large reason. It was the next thing to do.",
+    whereStand: state.seenTotal
+      ? `He has noticed ${state.seen} of the ${state.seenTotal} things in the yard.`
+      : "He is still getting his bearings.",
+    meansToDo: state.want?.text || "He has no plan beyond what catches his attention next.",
+    changedLately: "Not much has changed yet.",
+  };
+
   parts.now.innerHTML = `
-    <div class="kicker">Right now</div>
-    <div class="line">${esc(line)} <span>· ${esc(current?.feeling || "calm")}</span></div>
-    <div class="meta">
-      <span class="chip ${esc(strongest)}">${esc(strongest)}</span>
-      ${tags.map((tag) => `<span class="chip">${esc(tag)}</span>`).join("")}
-      <span class="chip">${countdown.toFixed(0)}s to next thought</span>
-      <span class="chip">${esc(dayPart(state.clock))} · ${esc(formatClock(state.clock))}</span>
+    <div class="summary-kicker">right now</div>
+    <p class="summary-lead">${esc(narrative.rightNow || fallback.rightNow)}</p>
+    <div class="summary-block">
+      <h4>why he is there</h4>
+      <p>${esc(narrative.whyThere || fallback.whyThere)}</p>
     </div>
-    <p class="sub">${esc(delta)} · thinks every ${state.intervalSec.toFixed(1)}s${esc(error)}</p>
+    <div class="summary-block">
+      <h4>where things stand</h4>
+      <p>${esc(narrative.whereStand || fallback.whereStand)}</p>
+    </div>
+    <div class="summary-block">
+      <h4>what he means to do</h4>
+      <p>${esc(narrative.meansToDo || fallback.meansToDo)}</p>
+    </div>
+    <div class="summary-block">
+      <h4>what changed lately</h4>
+      <p>${esc(narrative.changedLately || fallback.changedLately)}</p>
+    </div>
+    <p class="summary-meta">${esc(dayPart(state.clock))} · ${esc(formatClock(state.clock))} · next thought in ${countdown.toFixed(0)}s${esc(error)}</p>
   `;
 
   const bars = EMOTIONS.map((name) => {
@@ -1238,6 +1246,7 @@ function applySnapshot(snapshot) {
   if (Number.isFinite(snapshot.seenTotal)) state.seenTotal = snapshot.seenTotal;
   if (snapshot.want !== undefined) state.want = snapshot.want;
   if (Array.isArray(snapshot.wantHistory)) state.wantHistory = snapshot.wantHistory;
+  if (snapshot.narrative) state.narrative = snapshot.narrative;
   if (snapshot.preferences) state.preferences = snapshot.preferences;
   state.current = snapshot.current || null;
   if (snapshot.body) state.body = snapshot.body;

@@ -102,6 +102,11 @@ draw calls, triangles, phase and the in-world clock.
 - **Preferences, earned not assigned.** The Preferences window ranks the
   memories he holds most strongly and returns to most often, plus the actions he
   actually chooses most. Both lists start empty and fill only as he lives.
+- **A narrator's summary.** The top of the Now window reads like a short dispatch:
+  **right now**, **why he is there**, **where things stand**, **what he means to
+  do** and **what changed lately**. It is built from live state and the last
+  journal window, so it updates as he moves rather than being a technical status
+  line.
 - A **Journal** that keeps the per-decision detail out of sight and writes one
   summary every 15 minutes (written by the model, or from a template when the
   model is off), with stats and a mood sparkline. Stored in
@@ -219,6 +224,8 @@ real authentication.
 - `src/world-build.js` — manifest → three.js scene, fallbacks and GLB loading.
 - `src/camera.js` — drone/freecam controller.
 - `src/clock.js` — one real hour = one in-world day.
+- `src/narrative.js` — the narrator's five-part summary (right now, why, where
+  things stand, what he means to do, what changed lately).
 - `src/offerings.js` — offering store, perception, standing and caps.
 - `src/judge.js` — the separate offering verdict call.
 - `src/offering-ui.js`, `src/offering-markers.js` — the Offerings window and the

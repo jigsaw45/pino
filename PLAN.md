@@ -301,6 +301,9 @@ probe from the page any more, so the browser console stays clean.
 - HUD windows open from the rail (Now / Offerings / Journal / Memory /
   Preferences / Admin), can be dragged and closed, and remember their position
   and open state.
+- The Now window opens with a narrator's five-part summary: **right now**, **why
+  he is there**, **where things stand**, **what he means to do**, **what changed
+  lately**. It is derived from current state and the last journal window.
 - Per-thought text is gone from Recent; it feeds the journal buffer instead.
 - `POST /api/admin/action {action:"flush-journal"}` writes a summary with stats
   and a sparkline (model text with Ollama, template text without). It survives a
@@ -341,7 +344,7 @@ probe from the page any more, so the browser console stays clean.
   refused by the allowlist.
 - **Mind.** The store starts empty; there are no hand-written lines. Sleep at
   23:00 (forced with the Admin button) produced the first first-person memory
-  from the day log, and strength decayed as expected. 73 tests pass, including
+  from the day log, and strength decayed as expected. 75 tests pass, including
   section caps, revisions, associative recall, the consolidation parser and the
   markdown mirror.
 - **M8.** A real HTTP run left an offering, the creature noticed it, walked over

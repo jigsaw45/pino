@@ -91,6 +91,7 @@ import {
   tickNeeds,
 } from "./needs.js";
 import { setWant, tickWant } from "./wants.js";
+import { buildNarrative } from "./narrative.js";
 import { applyTuning, resetTuning, tuningValues } from "./tuning.js";
 import {
   applyApproval,
@@ -327,6 +328,12 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       seenTotal: (world?.props || []).length,
       want: state.want,
       wantHistory: state.wantHistory.slice(-5),
+      narrative: buildNarrative({
+        state,
+        world,
+        journal,
+        now: Date.now(),
+      }),
       // What he reaches for most. Memories are ranked by how strongly they are
       // held and how often he has recalled them, not by a hand-written label.
       preferences: {
