@@ -4,12 +4,10 @@ import { SEED_FACTS } from "./memory-seed.js";
 // Memory is its own store, not prompt text. A fact is plain data:
 // what it is about, the fact itself, where it came from, and how much the
 // creature trusts it. Recall is the only thing that ever puts facts in a
-// prompt, and only when the current situation matches the topic.
-const STORAGE_KEY = "pino.memory.v1";
-const META_KEY = "pino.memory.meta.v1";
-const ENDPOINT = "/api/memory";
+// prompt, and only when the current situation matches the topic. The server
+// owns the durable copy in data/memory.json; this module is pure data logic so
+// the same rules run in Node and in tests.
 const MAX_FACTS = 200;
-const SAVE_DELAY_MS = 1500;
 const DAY_MS = 86400000;
 
 const STOPWORDS = new Set([
@@ -83,114 +81,20 @@ export function seedFacts(now = Date.now()) {
   ).filter(Boolean);
 }
 
-function readLocal() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map(normalizeFact).filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-function writeLocal(facts) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(facts.slice(-MAX_FACTS)));
-  } catch {
-    // A full or blocked storage must not break recall.
-  }
-}
-
-export function loadMemory() {
-  const local = readLocal();
-  if (local.length) return local;
-  const seeds = seedFacts();
-  writeLocal(seeds);
-  return seeds;
-}
-
-// Counters that belong to the store rather than to a single fact: when the
-// last decay sweep ran, and how many facts have been forgotten in total.
-export function loadMemoryMeta() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(META_KEY) || "{}");
-    return {
-      sweepAt: Number(parsed?.sweepAt) || 0,
-      forgotten: Math.max(0, Math.floor(Number(parsed?.forgotten) || 0)),
-    };
-  } catch {
-    return { sweepAt: 0, forgotten: 0 };
-  }
-}
-
-export function saveMemoryMeta(meta) {
-  try {
-    localStorage.setItem(META_KEY, JSON.stringify(meta));
-  } catch {
-    // Losing the counter is better than breaking the store.
-  }
-}
-
-let saveTimer = 0;
-
-// localStorage is the immediate cache; the server owns data/memory.json. The
-// POST is debounced because a think every few seconds should not mean a write
-// every few seconds.
-export function saveMemory(facts) {
-  writeLocal(facts);
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = 0;
-    postMemory(facts).catch(() => {});
-  }, SAVE_DELAY_MS);
-}
-
-async function postMemory(facts) {
-  const res = await fetch(ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ facts }),
-  });
-  if (!res.ok) throw new Error(`memory save failed (${res.status})`);
-  return res.json();
-}
-
-// Loads the durable copy from the server when it is reachable. The server file
-// wins because it survives reloads and eventually the closed tab; localStorage
-// stays as the fallback when the server is down.
-export async function hydrateMemory(localFacts) {
-  try {
-    const res = await fetch(ENDPOINT);
-    if (!res.ok) return localFacts;
-    const data = await res.json();
-    const facts = Array.isArray(data?.facts)
-      ? data.facts.map(normalizeFact).filter(Boolean)
-      : [];
-    if (!facts.length) {
-      if (localFacts.length) await postMemory(localFacts).catch(() => {});
-      return localFacts;
-    }
-    writeLocal(facts);
-    return facts;
-  } catch {
-    return localFacts;
-  }
-}
-
 // How strongly a fact is held. Seeing the same fact again, or recalling it,
-// makes it fade slower: this is the "memorable" part of the 3EYES idea.
+// makes it fade slower. The bonus is deliberately modest: recency and the
+// confidence boost from recall already carry most of it, and 3EYES's baseline
+// is a plain three-week half-life.
 function memorability(fact) {
-  return (
-    1 +
-    Math.max(0, Number(fact.uses) || 0) * 0.9 +
-    Math.max(0, (Number(fact.timesSeen) || 1) - 1) * 0.6
-  );
+  const uses = Math.min(6, Math.max(0, Number(fact.uses) || 0));
+  const seen = Math.min(6, Math.max(1, Number(fact.timesSeen) || 1));
+  return Math.min(2, 1 + uses * 0.15 + (seen - 1) * 0.25);
 }
 
-// Exponential forgetting since the fact was last reinforced. A fact that was
-// read once and never touched again drops under `forgetBelow` in about two
-// weeks; a fact that keeps being recalled can last months. Seeds are the
-// baseline and never decay.
+// Exponential forgetting since the fact was last reinforced. With the default
+// 21-day half-life, a fact read once and never touched again drops under
+// `forgetBelow` in about six weeks, while a fact that keeps being recalled
+// lasts much longer. Seeds are the baseline and never decay.
 export function decayFacts(
   facts,
   {
@@ -262,12 +166,82 @@ function evictLowest(facts, now) {
   return next;
 }
 
+// Subject caps. The 3EYES write-up keeps a fixed number of slots per subject:
+// one word owns at most four memories and one pair of words at most two. That
+// is what stops the store from filling with fifty facts about moss.
+function topicWords(fact) {
+  return normalizeTopic(fact.topic)
+    .split(" ")
+    .filter((word) => word.length > 1 && !STOPWORDS.has(word));
+}
+
+function topicPairs(words) {
+  const pairs = [];
+  for (let i = 0; i < words.length; i += 1) {
+    for (let j = i + 1; j < words.length; j += 1) {
+      pairs.push([words[i], words[j]]);
+    }
+  }
+  return pairs;
+}
+
+function sharesKey(fact, key) {
+  const words = topicWords(fact);
+  if (key.kind === "word") return words.includes(key.value);
+  return words.includes(key.value[0]) && words.includes(key.value[1]);
+}
+
+function overCapKeys(facts, fact) {
+  const words = [...new Set(topicWords(fact))];
+  const keys = [];
+  for (const word of words) {
+    const count = facts.filter((item) => topicWords(item).includes(word)).length;
+    if (count >= CONFIG.memory.maxPerWord) keys.push({ kind: "word", value: word });
+  }
+  for (const pair of topicPairs(words)) {
+    const count = facts.filter((item) => {
+      const itemWords = topicWords(item);
+      return itemWords.includes(pair[0]) && itemWords.includes(pair[1]);
+    }).length;
+    if (count >= CONFIG.memory.maxPerPair) keys.push({ kind: "pair", value: pair });
+  }
+  return keys;
+}
+
+// A new fact is only stored if it beats the weakest fact already holding a
+// slot in the same word or pair. Seeds are the baseline, so they are counted
+// but never displaced.
+function enforceTopicCaps(facts, fact, now) {
+  let next = [...facts];
+  for (let guard = 0; guard < 12; guard += 1) {
+    const keys = overCapKeys(next, fact);
+    if (!keys.length) return { facts: next, ok: true };
+    let victim = null;
+    for (const key of keys) {
+      const pool = next.filter((item) => !item.seed && sharesKey(item, key));
+      if (!pool.length) return { facts, ok: false };
+      const weakest = pool.reduce((a, b) =>
+        keepScore(a, now) <= keepScore(b, now) ? a : b,
+      );
+      if (!victim || keepScore(weakest, now) < keepScore(victim, now)) {
+        victim = weakest;
+      }
+    }
+    if (keepScore(fact, now) <= keepScore(victim, now)) {
+      return { facts, ok: false };
+    }
+    next = next.filter((item) => item !== victim);
+  }
+  return { facts, ok: false };
+}
+
 // Store a new fact. Seeing the same topic + fact again raises confidence
 // instead of duplicating the line.
 export function addFact(facts, incoming) {
+  const now = Date.now();
   const fact = normalizeFact({
     ...incoming,
-    addedAt: incoming?.addedAt || Date.now(),
+    addedAt: incoming?.addedAt || now,
   });
   if (!fact) return { facts, added: false };
 
@@ -283,7 +257,9 @@ export function addFact(facts, incoming) {
     return { facts, added: false, fact: existing };
   }
 
-  return { facts: evictLowest([...facts, fact], Date.now()), added: true, fact };
+  const capped = enforceTopicCaps(facts, fact, now);
+  if (!capped.ok) return { facts, added: false, rejected: "topic cap" };
+  return { facts: evictLowest([...capped.facts, fact], now), added: true, fact };
 }
 
 export function queryTokens(query) {

@@ -1,9 +1,9 @@
 import { CONFIG, CREATURE } from "./config.js";
 import { moodOf } from "./scoring.js";
 
-// Journal entries live in localStorage because the whole simulation still runs
-// in the tab. When the loop moves server-side this becomes a JSON file.
-const STORAGE_KEY = "pino.journal.v1";
+// Journal entries are summaries of a window, not individual thoughts. The
+// server keeps them in data/journal.json; this module is the window math and
+// the text, so it stays free of storage code.
 
 const ACTION_PHRASES = {
   walk: "walking around",
@@ -25,43 +25,6 @@ function list(words) {
   if (words.length <= 1) return words[0] || "nothing much";
   if (words.length === 2) return `${words[0]} and ${words[1]}`;
   return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-}
-
-function isEntry(entry) {
-  return (
-    entry &&
-    typeof entry === "object" &&
-    typeof entry.at === "number" &&
-    typeof entry.text === "string"
-  );
-}
-
-export function loadJournal() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed.filter(isEntry) : [];
-  } catch {
-    // Private mode, a quota error, or corrupted JSON: start empty instead of
-    // breaking the whole loop.
-    return [];
-  }
-}
-
-export function saveJournal(state) {
-  try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(state.journal.slice(-CONFIG.journal.maxEntries)),
-    );
-  } catch {
-    // Losing persistence is better than losing the creature.
-  }
-}
-
-export function clearJournal(state) {
-  state.journal = [];
-  state.journalBuffer = [];
-  saveJournal(state);
 }
 
 // One row per decision, kept in memory until the window closes. This is the

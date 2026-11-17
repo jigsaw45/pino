@@ -56,9 +56,8 @@ export const CONFIG = {
     fakeFallback: true,
   },
 
-  // Web lookups, served by server.js.
+  // Web lookups, served by server.js. The browser never fetches a page.
   lookup: {
-    endpoint: "/api/lookup",
     maxWords: 150,
     timeoutMs: 8000,
     // Do not offer look_up again until this much wall clock has passed. The
@@ -84,14 +83,21 @@ export const CONFIG = {
     wonderTtlMs: 10 * 60 * 1000,
   },
 
-  // Memory fades unless it is reminded. This is the 3EYES shape: a fact that
-  // was never reinforced is gone in about a couple of weeks, while a fact that
-  // keeps coming up can stay for months. Seeds are the immutable baseline.
+  // Memory fades unless it is reminded. This matches the 3EYES write-up:
+  // strength halves every three weeks without reinforcement, so a one-off
+  // fact is gone in about six weeks. A fact that keeps being recalled lasts
+  // much longer, because recall refreshes and raises it. Seeds are the
+  // immutable baseline.
   memory: {
-    halfLifeDays: 7,
+    halfLifeDays: 21,
     forgetBelow: 0.15,
     recallBoost: 0.03,
     maxConfidence: 0.95,
+    // One word can own at most four memories and one pair of words at most
+    // two. A new fact has to beat the weakest fact in that subject to replace
+    // it, so he cannot fixate on one thing.
+    maxPerWord: 4,
+    maxPerPair: 2,
     // The browser applies decay on a timer; the formula itself is continuous,
     // so an hourly sweep is only about how often the numbers are rewritten.
     sweepEveryMin: 60,

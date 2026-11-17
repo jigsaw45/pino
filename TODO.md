@@ -5,14 +5,43 @@ what to build next. Order is roughly the order I would do it in.
 
 ## Build order
 
-0. **Server-side simulation** — everything that must run while nobody watches
-   depends on it. Do it before economy, not after.
+0. **Server-side simulation** — done (M2.5). Everything unattended depends on
+   it, so it came before economy.
 1. **UI** (white, clean, bubbly) — visible, fast, and it makes reviewing
    everything else easier.
 2. **Journal** — replaces per-thought output and gives the log a home.
 3. **Admin panel** — much easier once the journal and memory files exist.
 4. **Learning** — memory, distill, recall.
 5. **Creation + economy** — tools, ledger, shop.
+
+---
+
+## 0. Server-side simulation (M2.5)
+
+The browser is a viewer. The Node server owns the clock, mood, energy, locks,
+newsletters, reading, journal, memory and saves. Close every tab and the day
+continues.
+
+- [x] Move the think loop, emotion drift, locks, newsletters and journal flush
+      to the server (`src/sim.js`) on a 1 Hz tick; thoughts stay async on the
+      4–12 s schedule.
+- [x] SSE from `server.js` (`GET /api/stream`): `state` about once a second,
+      `journal` and `memory` only when those stores change. The viewer animates
+      between snapshots and holds no authoritative state.
+- [x] Viewer (`src/viewer.js`) renders from the stream and POSTs intents: talk,
+      lookup, memory ask, sliders, admin actions.
+- [x] Sliders, journal, memory and admin actions are server routes;
+      `window.pino` and the old browser loop (`src/main.js`) are gone.
+- [x] Persistence: atomic JSON in `data/` (`src/persist.js`), written on change
+      at most every 30 s and synchronously on SIGINT/SIGTERM. A restart
+      continues mood, messages, locks, journal, memory and slider overrides.
+- [x] `localStorage` removed from memory and journal.
+- [x] Server-side fetches (`src/fetch-page.js`) with a hop-by-hop allowlist, so
+      the browser never decides what is read.
+- [ ] Bind `/api/admin/*` to loopback and require a token for mutating calls.
+      Still a local toy.
+- [ ] A faster tick (20 Hz) and real movement, once there is a modeled world to
+      walk around. 1 Hz is enough while the scene is one yard and no physics.
 
 ---
 
@@ -53,8 +82,9 @@ sentence.
 - [x] Every ~15 minutes (`CONFIG.journal.everyMin`, default 15) summarize the
       collected window into 2–4 sentences: what it did, how it felt, what
       changed. One extra model call per window (~1s); nothing per think.
-- [x] Persist summaries in `localStorage` for now (`pino.journal.v1`). Moving
-      them to `data/journal.json` belongs with the server-side loop.
+- [x] Persist summaries in `data/journal.json` (done with the server loop in
+      M2.5); the raw window is buffered and autosaved every 30 seconds so a
+      restart does not lose the next summary.
 - [x] New **Journal** tab lists summaries newest first, grouped by day.
 - [x] Drop the per-thought line from each Recent row; keep action, target and
       mood delta there.
@@ -118,8 +148,9 @@ whole web in its context, only the handful of facts tied to what it is doing.
       `confidence × recency × use`, and seeds are only evicted when nothing
       else is left. M4.
 - [x] Forgetting. Facts fade exponentially from the last time they were
-      recalled or seen again. A one-off fact is gone in about two weeks; a fact
-      that keeps coming up lasts months. Seeds never decay. M4.
+      recalled or seen again. The half-life is 21 days, matching 3EYES, so a
+      one-off fact is gone in about six weeks; a fact that keeps coming up lasts
+      months. Seeds never decay. M4.
 - [ ] Append every fetch to `data/fetch-log.jsonl` (url, bytes, status, at) so
       the Admin panel can show what it actually read.
 - [x] Keep the distilled facts short (one sentence each) or the prompt and the
@@ -129,11 +160,12 @@ whole web in its context, only the handful of facts tied to what it is doing.
 ### Milestones
 
 - [x] **M1** `src/memory.js` + `data/memory.json` + recall, seeded by hand with
-      a few facts. The server owns `data/memory.json` through `GET`/`POST
-      /api/memory`; the browser keeps a `localStorage` copy as the offline
-      fallback. Twelve hand-written yard facts ship in `src/memory-seed.js`.
-      `buildBrief` injects only matching facts, the Memory tab lists them and
-      has an "ask what he knows" box, and `/data/*` is not served statically.
+      a few facts. The server is the only writer of `data/memory.json`; recall
+      is a GET and asking a question is a POST because it reinforces the facts
+      it returns. `localStorage` was removed in M2.5. Twelve hand-written yard
+      facts ship in `src/memory-seed.js`. `buildBrief` injects only matching
+      facts, the Memory tab lists them and has an "ask what he knows" box, and
+      `/data/*` is not served statically.
 - [x] **M2** Distill after the existing `look_up` action and store the result.
       One model call per reading turns the page into 1–2 short facts, each with
       a `quote` that is only kept when it matches a full sentence in the page
@@ -146,16 +178,19 @@ whole web in its context, only the handful of facts tied to what it is doing.
 - [x] **M3** `wonder` field + allowlisted second fetch so it can follow a
       thread. The decision schema accepts `"wonder": "a short question"`; it is
       shown in the Now tab, carried into the brief, recall and the journal. The
-      distiller also names the next page, and the browser follows it at most two
+      distiller also names the next page, and the server follows it at most two
       pages deep (`CONFIG.learn.maxThreadDepth`), never back to a page already
       read in that thread. Fetching is server-side only, and `?url=` must be on
       `CONFIG.learn.allowDomains` on every redirect hop.
 - [x] **M4** Confidence-weighted eviction, a recency-aware recall score, and
       forgetting. Memory `confidence` decays exponentially from the last time
-      a fact was seen or recalled (`halfLifeDays: 7`); a one-off fact falls
-      under `forgetBelow` in about two weeks, a repeatedly recalled one lasts
-      months. Seeds are the immutable baseline. `MAX_FACTS` eviction now drops
-      the lowest `confidence × recency × use` fact instead of the oldest.
+      a fact was seen or recalled (`halfLifeDays: 21`, the 3EYES figure); a
+      one-off fact falls under `forgetBelow` in about six weeks, a repeatedly
+      recalled one lasts months. Seeds are the immutable baseline. Subject caps
+      match the write-up too: one word owns at most `maxPerWord: 4` memories and
+      one word pair at most `maxPerPair: 2`, and a new fact has to beat the
+      weakest fact in that subject to take its slot. `MAX_FACTS` eviction still
+      drops the lowest `confidence × recency × use` fact.
 - [x] **M5** Recall endpoint + memory diagnostics. `GET
       /api/memory/recall?q=tree&limit=3` runs the same matcher the browser
       uses, for a future server-side loop. The Memory tab shows "sure", uses,
@@ -173,21 +208,23 @@ For you, not for the creature. Same page, extra tab, no build step.
 - [ ] Server endpoints under `/api/admin/*`, bound to loopback, guarded by a
       token generated into `data/admin-token` and required on every mutating
       call. Explicitly not real auth: local tool only, and say so in the README.
-- [x] Live config sliders in the browser: `boost`, `repeatMultiplier`, `drift`,
-      `moodCap`, both think intervals, lock duration, with reset to defaults.
-      Persisting overrides to `data/config.json` comes with the server loop.
+- [x] Live config sliders: `boost`, `repeatMultiplier`, `drift`, `moodCap`,
+      both think intervals, lock duration, with reset to defaults. Overrides
+      persist to `data/config.json` and the server clamps every value.
 - [x] Actions: force a think, send a newsletter, lock a random action, trigger
       a lookup, and age memory by two weeks (a decay test without waiting).
-      Force a specific action exists on `window.pino.act`, not yet as a button;
-      sending a message as the user and resetting emotions are open.
+      Forcing a specific action and sending a message as the user exist as
+      routes (`/api/admin/action`, `/api/message`), not as buttons; resetting
+      emotions is still open.
 - [ ] Brain diagnostics: last raw model object (`brain.lastRaw` already exists),
       last error, latency, token counts, current mode.
 - [ ] Memory and Journal: browse, edit, delete, clear. Fetch log viewer. The
       Journal tab and its Clear button exist, and the Memory tab lists facts
       with confidence/uses/age plus a forget counter; editing and deleting
       individual facts are still open.
-- [ ] State persistence: `POST /api/state` to save emotions/log/locks and a
-      reset button. Makes reloads stop resetting the creature.
+- [x] State persistence: the server saves world, journal, memory and config to
+      `data/`; a reload no longer resets the creature. A reset button is still
+      open.
 
 ---
 
@@ -213,9 +250,10 @@ His three machines, kept separate on purpose:
 | **World** | Node server at 20Hz. Owns position, needs, mood, entities, weather, clock and the tool catalog. |
 | **Brain** | A separate box over WebSocket. `THINK → VALIDATE → ACT → REFLECT → ADAPT`. |
 
-- [ ] **Server-side simulation first.** Move state out of the tab into
-      `server.js` on a fixed tick, push changes to the browser over WebSocket.
-      Prerequisite for anything unattended, and it makes persistence free.
+- [x] **Server-side simulation first.** Done in M2.5: state lives in
+      `src/sim.js` on a 1 Hz tick, pushes snapshots to the browser over SSE,
+      and persists world/journal/memory/config to `data/`. The browser is a
+      renderer only; closing every tab does not pause anything.
 - [ ] **Tool catalog.** Replace the flat `ACTIONS` list with tools carrying
       preconditions (cooldown, need, cost, location) and a hard budget. If it
       is not in the catalog it cannot happen.

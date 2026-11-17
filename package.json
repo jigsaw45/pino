@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A body-agnostic autonomous creature framework: emotions, repetition scoring, fake/Ollama brain, and a small lookup server.",
+  "description": "A body-agnostic autonomous creature: a server-owned simulation, an emotion and repetition model, a fake/Ollama brain, memory that forgets, and a render-only Three.js viewer.",
   "scripts": {
     "start": "node server.js"
   },

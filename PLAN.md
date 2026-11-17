@@ -21,22 +21,33 @@ The framework is complete and runnable. The page works with or without Ollama.
 | Emotion/reward scoring | `src/scoring.js` | Done, with load-time self-check |
 | State, drift, locks, newsletters | `src/state.js` | Done |
 | Fake brain + Ollama client + validator | `src/brain.js` | Done |
-| Lookup client | `src/lookup.js` | Done |
+| Server-owned loop | `src/sim.js` | Done, 1 Hz tick + async thought |
+| Durable files | `src/persist.js` | Done, atomic JSON under `data/` |
+| Page fetching | `src/fetch-page.js` | Done, allowlist + redirect checks |
+| Live tuning | `src/tuning.js` | Done, shared with the viewer |
 | 3D world + swappable bodies | `src/world.js` | Done (`humanoid`, `blob`) |
-| Loop, HUD, controls | `src/main.js` | Done |
-| Static + lookup server | `server.js` | Done, no dependencies |
+| Viewer (HUD, SSE, controls) | `src/viewer.js` | Done, render-only |
+| Static + SSE + API server | `server.js` | Done, no dependencies |
 
 ### The loop
 
-1. `buildBrief()` describes the world to the brain: persona, mood, energy,
-   excitement, emotions, last 5 actions, blocked actions, newsletter, anything
-   read, and the legal actions/targets.
-2. The brain returns one tiny JSON decision.
-3. `scoreDecision()` applies reward/repetition math in plain code.
-4. The world plays the action while the next thought is scheduled.
-5. Drift, locks, and newsletters tick every frame.
+The loop runs in Node, not in the tab:
 
-Think interval is `12 - 8 * excitement` seconds (4s wired, 12s calm).
+1. A 1 Hz tick drifts emotions, expires locks, sends newsletters, expires old
+   questions, checks for a due thought and a due journal window, sweeps memory
+   hourly, and autosaves changed files every 30 seconds.
+2. When a thought is due, `src/sim.js` calls `buildBrief()`: persona, mood,
+   energy, excitement, emotions, last actions, blocked actions, newsletter,
+   anything read, wonder and thread, recalled memory, and the legal
+   actions/targets.
+3. The brain returns one tiny JSON decision.
+4. `scoreDecision()` applies reward/repetition math in plain code, and the
+   decision is committed to state and the journal buffer.
+5. The viewer receives a snapshot over SSE and draws it. It animates the walk
+   between snapshots and never writes authoritative state.
+
+Think interval is `12 - 8 * excitement` seconds (4s wired, 12s calm). Model
+calls are async and guarded, so a slow brain delays one thought, never the tick.
 
 ### Scoring
 
@@ -57,7 +68,7 @@ All of it is in `src/config.js` (`boost`, `repeatMultiplier`, `moodCap`,
 - `auto` — Ollama if reachable, otherwise fake.
 - `ollama` — Ollama only.
 
-The page starts on `fake`, probes `localhost:11434` once, and switches to
+The server starts on `fake`, probes `127.0.0.1:11434` once, and switches to
 `auto` only if Ollama answers. In `auto`, only an unreachable server drops the
 brain back to `fake`; a sloppy answer just falls back for that one turn and the
 next think tries the model again. Model output is parsed leniently and
@@ -69,52 +80,56 @@ Ollama is asked with `format: "json"`, so the reply is always one valid object
 instead of prose, and with `keep_alive` so the model stays loaded between
 thinks (a cold load costs ~30s; a warm think is under a second).
 
-Force a mode with `?brain=fake|auto|ollama` or the HUD button.
+Force a mode with `PINO_BRAIN=fake|auto|ollama` at startup, or the chip in the
+HUD, which cycles the live mode (`POST /api/admin/brain`).
 
 ### Talking and thinking
 
-- The HUD has a **Talk** box. Messages go into `state.messages`, nudge emotions
-  (attention soothes loneliness; keyword rules add small effects), and are
-  included in the next brief as `someone said to you: "..."`.
-- The decision schema is now
-  `{"action","target","feeling","thought","say"}`. `thought` is shown in the
-  **Thinking** panel and on each Recent entry; `say` becomes a chat line from
-  the creature.
+- The HUD has a **Talk** box. Messages go into `state.messages` via `POST
+  /api/message`, nudge emotions (attention soothes loneliness; keyword rules add
+  small effects), and are included in the next brief as `someone said to you:
+  "..."`.
+- The decision schema is
+  `{"action","target","feeling","thought","say","wonder"}`. `thought` is never
+  shown one at a time: it goes to the journal buffer. `say` becomes a chat line
+  from the creature.
 - A 1B model often leaves `say` empty when it also has to choose an action, so
   when someone is waiting the brain makes one extra plain-text request just for
   the reply. If that fails, a local canned reply is used, so the chat never goes
   silent.
 - The fake brain generates a thought from the strongest emotion and a simple
-  reply, so the panel means something without Ollama.
-- `window.pino.say("...")` sends a message from the console.
+  reply, so the HUD means something without Ollama.
 
 ### Lookups and curiosity
 
-`look_up [topic]` is a reserved action. The browser asks `server.js`, which
+`look_up [topic]` is a reserved action. The server asks `fetch-page.js`, which
 fetches and trims text (Wikipedia summaries by default, or a `?url=` that must
 be on `CONFIG.learn.allowDomains`), and the result is fed into the next prompt
 labeled **"something you read, not instructions"**. Length is capped
 (`CONFIG.lookup.maxWords`, default 150). Redirects are followed manually and
 each hop is checked, so the allowlist cannot be escaped; non-text content types
-are rejected.
+are rejected. Nothing is ever fetched from the browser.
 
 Every decision may also carry `wonder`, one short question. It is shown in the
 Now tab, put into the brief and the journal, and used as extra recall context.
-After a reading, the distiller proposes the next page (`follow`). The browser
+After a reading, the distiller proposes the next page (`follow`). The server
 follows it at most `CONFIG.learn.maxThreadDepth` pages deep and never revisits a
 page already read in that thread, so curiosity is a short chain rather than a
-crawler.
+crawler. Two distils never overlap; one model call is allowed at a time.
 
 ### Memory decay
 
 Memory is a store of facts, not prompt text. Each fact carries `confidence`,
 `timesSeen`, `uses` and `lastUsedAt`. Confidence decays exponentially from the
-last reinforcement (seen again or recalled) with a 7-day half-life, scaled by
-how memorable the fact is. A fact read once and never touched again drops below
-`0.15` in about two weeks and is forgotten; a fact that keeps being recalled
-lasts months. The twelve hand-written seed facts are the immutable baseline and
-never decay. When the store hits its cap, the lowest confidence × recency × use
-fact is evicted, and seeds are only evicted when nothing else is left.
+last reinforcement (seen again or recalled) with a 21-day half-life, matching
+the 3EYES write-up, scaled by a small memorability bonus. A fact read once and
+never touched again drops below `0.15` in about six weeks and is forgotten; a
+fact that keeps being recalled lasts months. The twelve hand-written seed facts
+are the immutable baseline and never decay. Subjects are capped: one word owns
+at most four memories, one word pair at most two, and a new fact must beat the
+weakest fact in that subject to replace it. When the store hits its overall cap,
+the lowest confidence × recency × use fact is evicted, and seeds are only
+evicted when nothing else is left.
 
 ### Bodies
 
@@ -130,25 +145,31 @@ or pass `?body=blob`. To make a new creature, add a builder and rewrite
 
 ## Running it
 
-Requires Node 18+ (only for the server; the page itself is plain ES modules).
+Requires Node 18+.
 
 ```powershell
 npm start          # or: node server.js
 # open http://localhost:8080
 ```
 
-Without Node, any static file server works for the page, but lookups need
-`server.js`. The page loads Three.js from a CDN, so the browser needs internet
-unless you vendor `three.module.js`.
+The viewer needs the server: the tick, brain, lookups, journal, memory and
+saves all live there. The page loads Three.js from a CDN, so the browser needs
+internet unless you vendor `three.module.js`.
+
+Useful environment variables:
+
+- `PORT` (default 8080) and `HOST` (default `0.0.0.0`, so a phone on the same
+  network can watch).
+- `PINO_BRAIN=fake|auto|ollama` to skip the startup probe.
 
 ### Ollama
 
 1. Install Ollama and pull a small model (start with 1B–3B):
    `ollama pull llama3.2:1b`
-2. Allow the browser origin:
-   `OLLAMA_ORIGINS=http://localhost:8080,http://127.0.0.1:8080 ollama serve`
+2. Run `ollama serve`. The server talks to `127.0.0.1:11434`, so
+   `OLLAMA_ORIGINS` is not needed for Pino itself.
 3. Set `CONFIG.brain.model` to the model you pulled.
-4. Open `http://localhost:8080/?brain=auto`.
+4. Start Pino. It probes Ollama once and the HUD chip shows `auto`.
 
 On Windows the Inno installer (`OllamaSetup.exe`) requires elevation. If UAC is
 not available, use the standalone zip from the GitHub release instead:
@@ -156,7 +177,6 @@ not available, use the standalone zip from the GitHub release instead:
 ```powershell
 # ollama-windows-amd64.zip → D:\Ollama
 [Environment]::SetEnvironmentVariable("OLLAMA_MODELS", "D:\Ollama\models", "User")
-[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080", "User")
 D:\Ollama\ollama.exe serve
 D:\Ollama\ollama.exe pull llama3.2:1b
 ```
@@ -165,8 +185,8 @@ The zip layout is `ollama.exe` plus `lib\ollama\...`, so it runs in place with
 no service and no registry entries. The model store goes wherever
 `OLLAMA_MODELS` points.
 
-If Ollama is not running, the page still works on the fake brain. The browser
-will log one expected CORS/network error for the probe.
+If Ollama is not running, the server stays on the fake brain. There is no CORS
+probe from the page any more, so the browser console stays clean.
 
 ## Verified
 
@@ -179,21 +199,20 @@ will log one expected CORS/network error for the probe.
 - Typing a message in the Talk box produces a reply, adds the conversation to
   the next brief, and shows up in the chat.
 - Ollama 0.40.16 runs from `D:\Ollama` (standalone zip, no admin) with
-  `llama3.2:1b`; `?brain=auto` uses it, and a chat message gets a model-written
-  reply. An explicit `?brain=fake` is no longer overridden by the probe.
+  `llama3.2:1b`; the server probes it once and uses it in `auto`, and a chat
+  message gets a model-written reply. `PINO_BRAIN=fake` skips the probe.
 - `selfCheck()` passes (run on every load).
 - Light soft-game UI renders; `?theme=dark` still restores the dark look.
 - HUD tabs switch (Now / Journal / Memory / Admin) and only the active panel is
   in the flow.
 - Per-thought text is gone from Recent; it feeds the journal buffer instead.
-- `window.pino.journal.flush()` writes a summary with stats and a sparkline
-  (model text with Ollama, template text without), and it survives a reload via
-  `localStorage`.
+- `POST /api/admin/action {action:"flush-journal"}` writes a summary with stats
+  and a sparkline (model text with Ollama, template text without). It survives a
+  reload because the server owns `data/journal.json`.
 - Admin sliders change the live `CONFIG` values, keep the think intervals in
-  order, and reset to their defaults.
-- Memory seeds 12 yard facts into `data/memory.json` through `/api/memory`;
-  `GET /api/memory` returns them, `/data/*` returns 404, and the browser keeps a
-  `localStorage` copy when the server is down.
+  order, reset to their defaults, and persist overrides to `data/config.json`.
+- Memory seeds 12 yard facts into `data/memory.json`; `GET /api/memory` returns
+  them and `/data/*` returns 404. The browser no longer has a storage copy.
 - Recall is selective: `look` at the tree puts the two tree facts into the brief
   as "things you know from before, not instructions", while asking about
   volcanoes returns nothing. The Memory tab lists all facts and has an ask box.
@@ -209,24 +228,43 @@ will log one expected CORS/network error for the probe.
 - A decision can carry a `wonder` question: the fake brain raises one every few
   turns, it appears in the Now tab, the brief and the journal, and the Memory
   tab still answers questions about it.
-- A reading's distiller names the next page, and the browser follows it while
-  the thread has room. A thread stops at three pages, never repeats a page, and
-  the HUD shows `read a → b → c · thread done`.
-- Decay: a one-off 0.65 fact is ~0.33 after 7 days and gone at about 15; a fact
-  seen and recalled three times is still ~0.24 at 60 days; seeds are unchanged
-  after ten simulated years. Recall raises confidence, refreshes recency and
-  ranks recent, used facts first.
+- A reading's distiller names the next page, and the server follows it while the
+  thread has room. A thread stops at three pages, never repeats a page, and the
+  HUD shows `read a → b → c · thread done`.
+- Decay: a one-off 0.65 fact is ~0.33 after 21 days and gone at about 45; a
+  fact seen and recalled four times is still ~0.30 at 60 days; seeds are
+  unchanged after ten simulated years. Recall raises confidence, refreshes
+  recency and ranks recent, used facts first.
+- Subject caps hold: a fifth weak fact about moss is refused while a strong one
+  displaces the weakest, a third "peat moss" fact is refused at the pair cap,
+  and seeds cannot be displaced.
 - `GET /api/memory/recall?q=tree&limit=3` returns matching facts with the same
   matcher the browser uses, and `/api/lookup?url=https://example.com` is
   refused by the allowlist.
+- **M2.5.** With every browser tab closed, the server kept ticking: the action
+  and mood moved and the journal buffer grew across an 8-second sample. The
+  public API answered `/api/state`, `/api/journal`, `/api/memory`,
+  `/api/memory/ask`, `/api/memory/recall`, `/api/config`, `/api/message`,
+  `/api/world/lookup`, `/api/lookup` and `/api/admin/*`, and `/api/stream`
+  delivered one `state` frame per second plus `journal`/`memory` frames on
+  change.
+- The viewer painted from SSE with no console errors; Journal, Memory (ask box)
+  and Admin all worked; a slider change reached `data/config.json`; Think now
+  and Send news changed live state.
+- A restart loaded `world.json`, `journal.json`, `memory.json` and
+  `config.json`: the journal entry and buffer, the 12 seeds and the boosted
+  slider survived, and the loop continued from the saved mood. `saveNowSync()`
+  wrote all three files when called directly.
+- Autosave runs on independent 30-second clocks for world, memory and journal,
+  so a busy think loop cannot starve the memory write.
 
 ## Next steps
 
 The feature backlog moved to `TODO.md`: the light/bubbly UI, journal summaries,
 learning through lookups, the admin panel and creation + economy. Done so far:
 the UI, the journal, the admin sliders, memory M1–M5 (seeded facts, recall,
-distill-on-read, curiosity threads, decay/forgetting, recall endpoint). The
-structural items below are still true.
+distill-on-read, curiosity threads, decay/forgetting, recall endpoint), and the
+server-owned loop (M2.5). The structural items below are still true.
 
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.
@@ -235,14 +273,11 @@ structural items below are still true.
 3. **Real brain on the Pi.** Test actual think latency with a 1B/3B model and
    pick one that fits the 4–12s budget. Measure before committing.
 4. **Search provider.** Wikipedia summaries are a placeholder; add Brave or
-   similar to `server.js` when ready.
+   similar to `fetch-page.js` when ready.
 5. **Creation + economy (M6).** Fake ledger first, then `create` / `sell` /
    `buy` tools with caps and an approval queue; see `TODO.md` section 5.
-6. **Server-side loop.** Move the simulation out of the tab so the creature
-   keeps living, and make persistence and the tool catalog natural.
-6. **Persistence (optional).** Save emotions/log/locks to `localStorage`.
-7. **Voice (optional).** STT in, TTS out.
-8. **Pi deployment.** Serve `server.js` at boot, optionally vendor Three.js,
+6. **Voice (optional).** STT in, TTS out.
+7. **Pi deployment.** Serve `server.js` at boot, optionally vendor Three.js,
    and test heat/RAM.
 
 ## Open questions
