@@ -28,6 +28,13 @@ export const FALLBACK_NAMES = [
   "bush",
   "internet-cafe",
   "restaurant",
+  "sidewalk",
+  "crosswalk",
+  "road-lines",
+  "neon-lamp",
+  "neon-lamp-dim",
+  "neon-sign",
+  "slab",
   "generic",
 ];
 
@@ -184,6 +191,8 @@ export function validateWorld(raw) {
         model = candidate;
       }
     }
+    const modelNode = clean(input.modelNode, 60) || null;
+    const normalize = input.normalize === true;
 
     const collider = isObject(input.collider) ? input.collider : { kind: "none" };
     let normalizedCollider = { kind: "none" };
@@ -233,6 +242,8 @@ export function validateWorld(raw) {
     props.push({
       id,
       model,
+      modelNode,
+      normalize,
       fallback,
       at,
       rotY: number(input.rotY, 0),
@@ -347,6 +358,8 @@ export function describeProps(world) {
     id: prop.id,
     fallback: prop.fallback,
     model: prop.model,
+    modelNode: prop.modelNode || null,
+    normalize: Boolean(prop.normalize),
     at: { ...prop.at },
     rotY: prop.rotY,
     scale: prop.scale,

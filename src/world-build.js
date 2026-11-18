@@ -10,10 +10,14 @@ export { describeProps };
 
 const GROUND_COLORS = {
   grass: 0x7ea86a,
-  stone: 0xb9b3a7,
+  stone: 0x6d7480,
   dirt: 0xb58e63,
   sand: 0xd8c79a,
   water: 0x7aa8bf,
+  asphalt: 0x232832,
+  concrete: 0x474e59,
+  pavement: 0x5b6470,
+  plaza: 0x4c5562,
 };
 
 const LABEL_HEIGHT = {
@@ -83,6 +87,29 @@ function labelSprite(text) {
   );
   sprite.scale.set(1.35, 0.34, 1);
   return sprite;
+}
+
+function neonLamp(lit) {
+  const group = new THREE.Group();
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07, 0.09, 4.2, 8),
+    mat(0x222a35, { metalness: 0.4 }),
+  );
+  pole.position.y = 2.1;
+  const glow = box(
+    0.7,
+    0.12,
+    0.24,
+    mat(0x7fe7ff, { emissive: 0x27bfe8, emissiveIntensity: 2.4 }),
+  );
+  glow.position.set(0.25, 4.1, 0);
+  group.add(pole, glow);
+  if (lit) {
+    const light = new THREE.PointLight(0x67d9ff, 10, 16, 2);
+    light.position.set(0.25, 4, 0);
+    group.add(light);
+  }
+  return group;
 }
 
 /* -------------------------------------------------------------- fallbacks -- */
@@ -287,6 +314,79 @@ const FALLBACK_BUILDERS = {
     group.add(wall, roof, door, awning, sign);
     return group;
   },
+  sidewalk() {
+    const group = new THREE.Group();
+    const slab = box(8, 0.08, 3, mat(0x565e69, { roughness: 0.95 }));
+    slab.position.y = 0.04;
+    const edge = box(8.02, 0.03, 0.08, mat(0x8c98a8));
+    edge.position.set(0, 0.09, 1.48);
+    group.add(slab, edge);
+    return group;
+  },
+  crosswalk() {
+    const group = new THREE.Group();
+    const base = box(8, 0.02, 4, mat(0x252b35, { roughness: 1 }));
+    base.position.y = 0.01;
+    group.add(base);
+    for (let i = -3; i <= 3; i += 1) {
+      const stripe = box(0.48, 0.03, 3.7, mat(0xd6e2ea));
+      stripe.position.set(i * 1.05, 0.03, 0);
+      group.add(stripe);
+    }
+    return group;
+  },
+  "road-lines"() {
+    const group = new THREE.Group();
+    const paint = mat(0xc9d5df, {
+      roughness: 0.9,
+      emissive: 0x1b2530,
+      emissiveIntensity: 0.2,
+    });
+    for (const arm of [-1, 1]) {
+      for (let d = 14; d <= 46; d += 6.5) {
+        const along = box(0.24, 0.02, 2.8, paint);
+        along.position.set(0, 0.02, arm * d);
+        const across = box(2.8, 0.02, 0.24, paint);
+        across.position.set(arm * d, 0.02, 0);
+        group.add(along, across);
+      }
+    }
+    return group;
+  },
+  "neon-lamp"() {
+    return neonLamp(true);
+  },
+  "neon-lamp-dim"() {
+    return neonLamp(false);
+  },
+  "neon-sign"() {
+    const group = new THREE.Group();
+    const back = box(0.18, 3.2, 1.15, mat(0x141923));
+    back.position.y = 1.6;
+    const a = box(
+      0.06,
+      1.25,
+      0.72,
+      mat(0xff5cc8, { emissive: 0xff2f9f, emissiveIntensity: 2.8 }),
+    );
+    a.position.set(0.11, 2.25, 0);
+    const b = box(
+      0.06,
+      0.75,
+      0.72,
+      mat(0x77e9ff, { emissive: 0x25b8e0, emissiveIntensity: 2.8 }),
+    );
+    b.position.set(0.11, 1.05, 0);
+    group.add(back, a, b);
+    return group;
+  },
+  slab() {
+    const group = new THREE.Group();
+    const body = box(40, 0.06, 40, mat(0x242a33, { roughness: 1 }));
+    body.position.y = -0.03;
+    group.add(body);
+    return group;
+  },
   generic() {
     const group = new THREE.Group();
     const body = box(0.6, 0.8, 0.6, mat(0x9aa3b2));
@@ -318,6 +418,96 @@ function disposeObject(object) {
 
 /* ----------------------------------------------------------------- world -- */
 
+function worldBounds(world) {
+  const bounds = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
+  for (const area of world.areas) {
+    for (const [x, z] of area.walk) {
+      bounds.minX = Math.min(bounds.minX, x);
+      bounds.minZ = Math.min(bounds.minZ, z);
+      bounds.maxX = Math.max(bounds.maxX, x);
+      bounds.maxZ = Math.max(bounds.maxZ, z);
+    }
+  }
+  return bounds;
+}
+
+// A cheap ring of procedural towers outside the walkable district. It gives
+// the street ends a skyline instead of an empty horizon without adding art
+// assets or collision. Two instanced draws total.
+function buildSkyline(world) {
+  const bounds = worldBounds(world);
+  if (!Number.isFinite(bounds.minX)) return new THREE.Group();
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  const centerZ = (bounds.minZ + bounds.maxZ) / 2;
+  const half = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2;
+
+  let seed = 20261117;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  const count = 36;
+  const bodies = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x1d2433, roughness: 1, metalness: 0 }),
+    count,
+  );
+  const bands = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    count * 2,
+  );
+  bodies.frustumCulled = false;
+  bands.frustumCulled = false;
+
+  const palette = [0x35d7ff, 0xff4fd8, 0xffb347, 0x7d8bff];
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  let bandIndex = 0;
+  for (let i = 0; i < count; i += 1) {
+    const angle = (i / count) * Math.PI * 2 + (random() - 0.5) * 0.14;
+    const ring = half + 46 + random() * 46;
+    const x = centerX + Math.cos(angle) * ring;
+    const z = centerZ + Math.sin(angle) * ring;
+    const width = 7 + random() * 9;
+    const depth = 7 + random() * 9;
+    const height = 12 + random() * 24;
+
+    dummy.position.set(x, height / 2, z);
+    dummy.rotation.set(0, random() * 0.3, 0);
+    dummy.scale.set(width, height, depth);
+    dummy.updateMatrix();
+    bodies.setMatrixAt(i, dummy.matrix);
+
+    for (const level of [0.42, 0.72]) {
+      dummy.position.y = height * level;
+      dummy.scale.set(width + 0.5, 0.32, depth + 0.5);
+      dummy.updateMatrix();
+      bands.setMatrixAt(bandIndex, dummy.matrix);
+      bands.setColorAt(
+        bandIndex,
+        color.setHex(palette[Math.floor(random() * palette.length)]),
+      );
+      bandIndex += 1;
+    }
+  }
+  const group = new THREE.Group();
+  group.name = "skyline";
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(600, 600),
+    mat(0x1a202c, { roughness: 1 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(centerX, -0.12, centerZ);
+  group.add(floor);
+  if (bands.instanceColor) bands.instanceColor.needsUpdate = true;
+  bodies.instanceMatrix.needsUpdate = true;
+  bands.instanceMatrix.needsUpdate = true;
+  group.add(bodies, bands);
+  return group;
+}
+
 export function buildFromManifest(scene, world, options = {}) {
   const root = new THREE.Group();
   root.name = "world";
@@ -341,6 +531,8 @@ export function buildFromManifest(scene, world, options = {}) {
     ground.name = `ground:${area.id}`;
     root.add(ground);
   }
+
+  root.add(buildSkyline(world));
 
   for (const prop of world.props) {
     const holder = new THREE.Group();
@@ -371,15 +563,50 @@ export function buildFromManifest(scene, world, options = {}) {
       }
       modelCache.get(url).then((model) => {
         if (!model) return;
-        const instance = model.clone(true);
+        model.updateMatrixWorld(true);
+        let source = model;
+        if (prop.modelNode) {
+          source = model.getObjectByName(prop.modelNode);
+          if (!source) {
+            console.warn(`asset ${prop.model} has no node ${prop.modelNode}`);
+            return;
+          }
+        }
+        const instance = source.clone(true);
+        if (prop.modelNode) {
+          const pos = new THREE.Vector3();
+          const quat = new THREE.Quaternion();
+          const scale = new THREE.Vector3();
+          source.matrixWorld.decompose(pos, quat, scale);
+          instance.position.copy(pos);
+          instance.quaternion.copy(quat);
+          instance.scale.copy(scale);
+        }
+        if (prop.normalize) {
+          const wrapper = new THREE.Group();
+          wrapper.add(instance);
+          wrapper.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(wrapper);
+          if (Number.isFinite(box.min.x)) {
+            const center = new THREE.Vector3();
+            box.getCenter(center);
+            instance.position.x -= center.x;
+            instance.position.z -= center.z;
+            instance.position.y -= box.min.y;
+          }
+          disposeObject(holder);
+          holder.clear();
+          holder.add(wrapper);
+        } else {
+          disposeObject(holder);
+          holder.clear();
+          holder.add(instance);
+        }
         instance.traverse((child) => {
           child.castShadow = false;
           child.receiveShadow = false;
           if (child.isMesh) child.frustumCulled = true;
         });
-        disposeObject(holder);
-        holder.clear();
-        holder.add(instance);
       });
     }
 

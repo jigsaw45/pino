@@ -173,7 +173,7 @@ export function tickLocks(state, now) {
 
 export function makeNewsletter(places = []) {
   const template = pick(NEWS_TEMPLATES);
-  const place = places.length ? pick(places) : "yard";
+  const place = places.length ? pick(places) : "district";
   return {
     text: template.text.replace("{place}", place),
     effects: { ...template.effects },

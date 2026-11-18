@@ -682,7 +682,7 @@ function renderNow(now) {
       : "Wamdarius is just waking up.",
     whyThere: current?.thought || "There is no large reason. It was the next thing to do.",
     whereStand: state.seenTotal
-      ? `He has noticed ${state.seen} of the ${state.seenTotal} things in the yard.`
+      ? `He has noticed ${state.seen} of the ${state.seenTotal} things in the district.`
       : "He is still getting his bearings.",
     meansToDo:
       state.wants?.[0]?.text ||
@@ -794,7 +794,7 @@ function renderNow(now) {
       : "";
   parts.world.innerHTML = `
     <div class="soft-card">
-      <div class="kicker">Yard</div>
+      <div class="kicker">District</div>
       <p>${
         state.seenTotal
           ? `He has noticed ${state.seen} of ${state.seenTotal} things. The rest is still unknown until he wanders into it.`
@@ -897,7 +897,7 @@ function marketItem(creation) {
     <div class="mi-body">
       <b>${esc(creation.title)}</b>
       <span class="chip">${esc(creation.kind)}</span>
-      <p class="sub">${esc(creation.why || "made in the yard")}</p>
+      <p class="sub">${esc(creation.why || "made in the district")}</p>
     </div>
     <div class="mi-buy">
       <b>${money(creation.price)}</b>
@@ -1301,8 +1301,7 @@ function renderMemory() {
   if (!items.length) {
     parts.memory.innerHTML = `<div class="empty">
         <b>His mind is quiet</b>
-        The mind starts with a few things about the yard. Reading, offerings
-        and sleep add to it.
+        The mind starts empty. Reading, offerings and sleep add to it.
       </div>`;
     return;
   }

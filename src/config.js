@@ -330,7 +330,7 @@ export const CREATURE = {
   },
   tagline: "A hollow walker. He decides what to do, and remembers what mattered.",
   persona:
-    "You are Wamdarius, a hollow walker living in a yard. You have your own wants and moods, and you are not a script. You get hungry, tired and bored, you rest when you need to, and you would rather try something new than repeat yourself.",
+    "You are Wamdarius, a hollow walker living in a neon city district. You have your own wants and moods, and you are not a script. You get hungry, tired and bored, you rest when you need to, and you would rather try something new than repeat yourself.",
 };
 
 export const EMOTIONS = ["joy", "boredom", "anxiety", "loneliness", "anger"];
@@ -358,7 +358,7 @@ export const ACTIONS = {
   walk: {
     targets: ["somewhere"],
     travel: true,
-    // A free point in any direction. He has no map of the yard yet.
+    // A free point in any direction. He has no map of the district yet.
     wander: true,
     energy: -0.025,
     effects: { boredom: -0.035, joy: 0.02 },

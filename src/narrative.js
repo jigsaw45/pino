@@ -21,7 +21,7 @@ const PLACES = {
   here: "here",
   ground: "the ground",
   somewhere: "somewhere new",
-  around: "the yard",
+  around: "the district",
 };
 
 const ACTIVITY = {
@@ -150,10 +150,10 @@ function rightNow(state) {
   if (current.action === "look") {
     return current.target && current.target !== "around"
       ? `Wamdarius is looking at ${placeOf(current.target)}.`
-      : "Wamdarius is looking around the yard.";
+      : "Wamdarius is looking around the district.";
   }
   if (current.action === "call_out") {
-    return "Wamdarius is calling out across the yard.";
+    return "Wamdarius is calling out across the district.";
   }
   if (current.action === "reach") {
     return current.target && current.target !== "around"
@@ -188,7 +188,7 @@ function whyThere(state) {
     return "He is tired enough that resting is the only thing that makes sense.";
   }
   if ((emotions.boredom || 0) > 0.62) {
-    return "He is bored, and the yard has not shown him anything new for a while.";
+    return "He is bored, and the district has not shown him anything new for a while.";
   }
   if ((emotions.anxiety || 0) > 0.58) {
     return "He is uneasy, and moving is how he settles himself.";
@@ -212,8 +212,8 @@ function whereStand(state, world) {
   if (total) {
     bits.push(
       seen >= total
-        ? `He has noticed all ${total} things in the yard.`
-        : `He has noticed ${seen} of the ${total} things in the yard.`,
+        ? `He has noticed all ${total} things in the district.`
+        : `He has noticed ${seen} of the ${total} things in the district.`,
     );
   }
   bits.push(

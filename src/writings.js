@@ -44,7 +44,7 @@ function visibleLine(state, world) {
     }))
     .sort((a, b) => a.d - b.d)
     .slice(0, 8);
-  if (!visible.length) return "the empty yard";
+  if (!visible.length) return "the empty street";
   return visible
     .map(
       ({ prop, d }) =>
@@ -122,8 +122,8 @@ export function templateWriting(state, now = Date.now()) {
   const lines = [];
   lines.push(
     mood >= 0.55
-      ? "Today the yard feels less like a place I am stuck in and more like somewhere I chose."
-      : "Today the yard is the same size it always is, and I am still inside it.",
+      ? "Today the district feels less like a place I am stuck in and more like somewhere I chose."
+      : "Today the streets are the same size they always are, and I am still inside them.",
   );
   if (thought) lines.push(thought);
   if (wonder) lines.push(`I keep wondering ${wonder.replace(/[.?]+$/, "")}.`);
@@ -139,7 +139,7 @@ export function templateWriting(state, now = Date.now()) {
   const love = clamp01(0.42 + mood * 0.32 + (wonder ? 0.08 : 0));
   return makeWriting(
     {
-      title: wonder ? `On ${wonder.replace(/[?.!]+$/, "")}` : "A note from the yard",
+      title: wonder ? `On ${wonder.replace(/[?.!]+$/, "")}` : "A note from the district",
       body,
       kind: "note",
       love,

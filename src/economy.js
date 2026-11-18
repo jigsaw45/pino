@@ -369,7 +369,7 @@ const PRICE_TITLES = {
     "Light on the fence",
     "A small horizon",
     "Afternoon, kept",
-    "Something from the yard",
+    "Something from the district",
   ],
   study: [
     "Study in green",
@@ -390,13 +390,13 @@ const PRICE_TITLES = {
 const WHY = {
   postcard: [
     "the light was sitting on the fence and I wanted to keep it",
-    "I wanted to send someone a small piece of the yard",
+    "I wanted to send someone a small piece of the district",
     "it looked like a place I had already been",
   ],
   study: [
     "I wanted to see what a shape would do if I left it alone",
     "the colors were arguing and I let them",
-    "I was trying to understand a corner of the yard",
+    "I was trying to understand a corner of the district",
   ],
   pattern: [
     "the same thing kept happening and I made it into a pattern",

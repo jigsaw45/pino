@@ -402,7 +402,7 @@ export function wantFor(state) {
   if ((emotions.loneliness || 0) > 0.55) {
     return {
       text: "I want someone to sit with me until the sun goes down.",
-      why: "The yard feels louder when I am alone.",
+      why: "The streets feel louder when I am alone.",
       kind: "anything",
       about: "company",
       keywords: ["sit", "stay", "talk", "song", "company", "visit"],
@@ -410,8 +410,8 @@ export function wantFor(state) {
   }
   if ((emotions.boredom || 0) > 0.65) {
     return {
-      text: "I want one new thing in the yard that I have never seen before.",
-      why: "I know every stone now, and the day is starting to feel small.",
+      text: "I want one new thing in the district that I have never seen before.",
+      why: "I know every corner now, and the day is starting to feel small.",
       kind: "world",
       about: "novelty",
       keywords: ["new", "story", "song", "drawing", "strange", "look"],

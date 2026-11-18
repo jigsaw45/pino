@@ -66,7 +66,7 @@ test("the editor cannot save a dead affordance or a prop without tags", () => {
 
 test("a prop cannot be dragged outside the area or onto the spawn", () => {
   const outside = clone();
-  outside.props[0].at = { x: 40, z: 0 };
+  outside.props[0].at = { x: 60, z: 0 };
   assert.ok(problemsOf(outside).some((problem) => /outside/.test(problem)));
 
   const onSpawn = clone();

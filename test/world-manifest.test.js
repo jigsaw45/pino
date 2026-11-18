@@ -36,10 +36,20 @@ function problemsOf(raw) {
 
 test("the shipped template validates", () => {
   const world = validateWorld(shipped);
-  assert.equal(world.areas.length, 1);
+  assert.ok(world.areas.length >= 5);
   assert.ok(world.props.length >= 6);
-  assert.deepEqual(spawnPoint(world), { x: 0.2, z: 0.8 });
-  for (const tag of ["path", "tree", "rock", "fence", "window", "bench", "puddle"]) {
+  assert.deepEqual(spawnPoint(world), { x: 0, z: 0 });
+  for (const tag of [
+    "path",
+    "tree",
+    "rock",
+    "fence",
+    "window",
+    "bench",
+    "puddle",
+    "internet-cafe",
+    "restaurant",
+  ]) {
     assert.ok(tagsOf(world).has(tag), `missing action tag ${tag}`);
   }
 });

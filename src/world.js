@@ -618,13 +618,13 @@ export function createWorld(container, options = {}) {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xbcd7f2);
-  scene.fog = new THREE.Fog(0xbcd7f2, 26, 52);
+  scene.background = new THREE.Color(0x141a2b);
+  scene.fog = new THREE.Fog(0x141a2b, 40, 150);
 
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 140);
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 260);
   const spawn = spawnPoint(manifest);
 
-  const hemi = new THREE.HemisphereLight(0xfff6e8, 0x6d915c, 1.35);
+  const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x3a3550, 1.35);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff8ef, 1.4);
   sun.position.set(10, 16, 7);
@@ -633,14 +633,14 @@ export function createWorld(container, options = {}) {
   // One real hour is one in-world day. Light is interpolated from a small
   // keyframe table rather than a physical sky, which is enough for a template.
   const CLOCK_KEYS = [
-    { at: 0, sky: 0x0b1220, sun: 0.12, hemi: 0.24 },
-    { at: 300, sky: 0x101a2e, sun: 0.12, hemi: 0.26 },
+    { at: 0, sky: 0x141a2b, sun: 0.34, hemi: 0.55 },
+    { at: 300, sky: 0x1a2036, sun: 0.34, hemi: 0.56 },
     { at: 360, sky: 0xf0b880, sun: 0.9, hemi: 0.85 },
     { at: 440, sky: 0xbcd7f2, sun: 1.4, hemi: 1.35 },
     { at: 1000, sky: 0xbcd7f2, sun: 1.4, hemi: 1.35 },
     { at: 1080, sky: 0xf0a070, sun: 1.0, hemi: 0.9 },
-    { at: 1140, sky: 0x1a2035, sun: 0.14, hemi: 0.3 },
-    { at: 1440, sky: 0x0b1220, sun: 0.12, hemi: 0.24 },
+    { at: 1140, sky: 0x242a44, sun: 0.36, hemi: 0.58 },
+    { at: 1440, sky: 0x141a2b, sun: 0.34, hemi: 0.55 },
   ];
   let lastClock = -1;
   const skyA = new THREE.Color();
@@ -705,13 +705,22 @@ export function createWorld(container, options = {}) {
   newsMarker.visible = false;
   scene.add(newsMarker);
 
-  const start = options.watch
-    ? { x: 13, y: 10, z: 16 }
-    : { x: 9, y: 6.5, z: 11 };
+  // ?overview lifts the drone above the district for layout checks.
+  const overview = new URLSearchParams(location.search).has("overview");
+  if (overview) {
+    scene.fog.near = 130;
+    scene.fog.far = 240;
+  }
+  const start = overview
+    ? { x: 0, y: 118, z: 0.01 }
+    : options.watch
+      ? { x: 13, y: 10, z: 16 }
+      : { x: 9, y: 6.5, z: 11 };
   const cameraRig = createFreecam(camera, renderer.domElement, {
     world: manifest,
     position: start,
-    target: { x: spawn.x, y: 1.1, z: spawn.z },
+    target: overview ? { x: 0, y: 0, z: 0 } : { x: spawn.x, y: 1.1, z: spawn.z },
+    ceiling: overview ? 150 : 60,
     focusProvider: () => ({
       x: figure.group.position.x,
       y: 1.05,
@@ -758,7 +767,7 @@ export function createWorld(container, options = {}) {
         from = { ...to };
         blend = { elapsed: 1, duration: 0.1 };
       }
-      if (!framed) {
+      if (!framed && !overview) {
         framed = true;
         // Start near the creature instead of at a fixed spawn framing. A body
         // that has wandered to the far side otherwise opens as a tiny speck.
@@ -903,6 +912,12 @@ export function createWorld(container, options = {}) {
     setEditing: (value) => cameraRig.suspend(value),
     setLabelsVisible: built.setLabelsVisible,
     getCameraPosition: () => camera.position.clone(),
+    setCameraPose: (position, target) => {
+      if (position) {
+        camera.position.set(position.x, position.y ?? camera.position.y, position.z);
+      }
+      if (target) cameraRig.lookAtPoint(target);
+    },
     getStats: () => ({ ...stats }),
     getScene: () => scene,
     getCamera: () => camera,

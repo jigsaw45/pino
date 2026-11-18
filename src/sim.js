@@ -991,7 +991,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       if (!piece && raw && wordCount(raw) >= 30) {
         piece = makeWriting(
           {
-            title: "A note from the yard",
+            title: "A note from the district",
             body: raw.replace(/```[\s\S]*?```/g, "").trim(),
             kind: "note",
             love: 0.58,
@@ -1313,7 +1313,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     if (thoughts.length) return thoughts.join(" ");
     const texts = entries.map((entry) => entry.text);
     if (texts.length) return texts.join(" ");
-    return "A quiet day. I mostly stayed with the yard.";
+    return "A quiet day. I mostly stayed in the district.";
   }
 
   async function compressDayCycle() {

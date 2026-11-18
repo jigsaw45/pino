@@ -1,6 +1,6 @@
 // What the creature has actually seen. He does not start with a map: a prop
 // becomes a place he knows only after it enters his sight. Discovery is
-// permanent for the life of the world, so wandering teaches him the yard.
+// permanent for the life of the world, so wandering teaches him the district.
 import { CONFIG } from "./config.js";
 import { distance } from "./physics.js";
 

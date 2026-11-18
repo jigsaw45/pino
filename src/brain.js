@@ -277,7 +277,7 @@ function observationLines(state, world) {
     .slice(0, 10);
   const lines = [
     `the time: ${dayPart(state.clockMinutes)} ${formatClock(state.clockMinutes)}.`,
-    "the place: a small fenced yard with grass and a path.",
+    "the place: a neon-lit district of four city blocks around the crossing of a main avenue and a side street, with storefronts, a metro cafe, a night market and apartment slabs.",
   ];
   if (visible.length) {
     lines.push(
@@ -292,11 +292,11 @@ function observationLines(state, world) {
     );
   } else {
     lines.push(
-      "what you can see right now: the empty yard. nothing else is in sight.",
+      "what you can see right now: the empty street. nothing else is in sight.",
     );
   }
   lines.push(
-    "only describe what is in the list above, your own body, your memory or something you read. there are no other animals, birds, people or vehicles in this yard. if you are not sure, say you are not sure instead of inventing it.",
+    "only describe what is in the list above, your own body, your memory or something you read. there are no other animals, birds, people or vehicles in these streets. if you are not sure, say you are not sure instead of inventing it.",
   );
   return lines;
 }
@@ -357,7 +357,7 @@ export function buildBrief(state, now, world = null) {
     `last actions: ${recent.length ? recent.join("; ") : "none"}`,
     `blocked: ${locks.length ? locks.join("; ") : "none"}`,
     `newsletter: ${state.newsletter ? state.newsletter.text : "none"}`,
-    `you have only seen the parts of the yard you have explored (${Object.keys(state.seen || {}).length} things so far); nothing else is on your map.`,
+    `you have only seen the parts of the district you have explored (${Object.keys(state.seen || {}).length} things so far); nothing else is on your map.`,
     "you get one new want per real day. if today's want is already set, leave want empty and keep it. choose something specific that matters enough to last all day.",
     "do not use the words feature, field, schema, or 'specific thing' in a want. name the thing itself. do not repeat a recent want.",
     "if you choose order_food, name the dish you want in food. the restaurant can make any dish.",

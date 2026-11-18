@@ -387,12 +387,12 @@ add a prop without editing JS.
 
 ### 6.2 World as data (asset registry)
 
-- [x] Ship one flat template area first: `world/world.json` holds a single
-      32 × 32 m bounded area, a spawn ring and 14 placeholder props. Adding a
-      second area is data-only.
+- [x] Ship the district first: `world/world.json` holds a 96 × 96 m bounded
+      area split into four walkable blocks, an intersection spawn and 91 props.
+      Adding a second area is data-only.
 - [x] `world/world.json` is the single source of truth: areas, spawn points and
       props. Every prop is
-      `{ id, model, fallback, at, rotY, scale, collider, interact, tags }`.
+      `{ id, model, modelNode, normalize, fallback, at, rotY, scale, offsetY, collider, interact, tags }`.
 - [x] `src/world-manifest.js` validates it the way `validateConfig()` validates
       actions: unknown model, duplicate id, prop outside every walkable area, an
       affordance with no handler, a collider blocking a spawn. It fails loudly.
@@ -400,15 +400,16 @@ add a prop without editing JS.
       resolves to the nearest prop tagged `bench`; `validateConfig(world)` checks
       every target.
 - [x] `GLTFLoader` with optional Draco/KTX2; every prop has a procedural
-      fallback so a missing file cannot empty the town. No real GLB is imported
-      yet; the pipeline is wired and tested with fallbacks.
-- [x] Asset budget, measured not assumed: on the target box the template runs
-      at 135–144 fps / 6.9–7.6 ms with ~29–38 draw calls and ~2.2–4k triangles
-      at 1080p. Recorded in `PLAN.md`; per-prop 20k tri guidance is in
+      fallback so a missing file cannot empty the town. Eleven supplied GLBs now
+      load end to end, including nodes split out of one street-object scene.
+- [x] Asset budget, measured not assumed: on the target box the district renders
+      at 144 fps / 6.9 ms with ~322 draw calls and ~554k triangles at 1080p in
+      the overview. Recorded in `PLAN.md`; per-prop 20k tri guidance is in
       `assets/world`.
-- [x] Import one real GLB end to end. `assets/world/box.glb` (CC0, Khronos
-      sample assets) is loaded with a generic fallback and an `offsetY` so a
-      centred model sits on the ground.
+- [x] Import real GLBs end to end. The supplied metro cafe, night market,
+      storefronts, apartment slabs, street objects and bench load with fallbacks;
+      `modelNode` extracts one mesh from a shared scene and `normalize` recentres
+      it on X/Z and grounds it at Y=0.
 - [x] Document the pipeline: Blender → GLB in `assets/world/README.md`.
 - [x] Vendor `three.module.js`, `GLTFLoader` and the decoder path locally under
       `vendor/three/`; the importmap points at it and the page loads offline.
@@ -437,8 +438,8 @@ add a prop without editing JS.
 - [x] Import: drop a `.glb` into `assets/world/`, add a manifest entry (or use
       the editor's asset picker), reload. No build step.
 - [x] Starter kit of fallbacks (tree, bench, rock, puddle, fence, window, path,
-      lamp, bush, plinth) plus four label-free decorative props, so the first
-      area is not a grey box.
+      lamp, bush, plinth, sidewalk, crosswalk, road-lines, neon lamp/sign, slab)
+      plus label-free decorative props, so the district is not a grey box.
 
 ---
 
@@ -523,9 +524,10 @@ world exists to carry.
 - [ ] Uploads, when picture offerings land (M9): `POST /api/offer/image`, type
       and size checked, re-encoded, stored outside the static root, served by id
       only. `data/` stays unreachable.
-- [x] Performance budget with a measured baseline: 131–144 fps, 6.9–7.6 ms
-      frames, ~29–38 draw calls and ~2.2–4k triangles at 1080p on the target
-      box. Recorded in `PLAN.md`; the `?debug=1` overlay shows live numbers.
+- [x] Performance budget with a measured baseline: 144 fps, 6.9 ms frames,
+      ~322 draw calls and ~554k triangles at 1080p on the target box in the
+      district overview. Recorded in `PLAN.md`; the `?debug=1` overlay shows live
+      numbers.
 - [x] A smoke script (`scripts/smoke.mjs`) that starts a real server on a spare
       port, leaves offerings, forces an inspect, restarts and checks the verdict
       and standing survived. It is the acceptance test for the milestone.

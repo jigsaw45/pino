@@ -66,11 +66,11 @@ draw calls, triangles, phase and the in-world clock.
   emotions, locks, newsletters, journal, memory, saves). The browser draws
   interpolated `motion` frames and never writes position. Close every tab and he
   keeps walking.
-- **A data-driven template.** `world/world.json` defines convex areas, props,
+- **A data-driven district.** `world/world.json` defines convex areas, props,
   tags and affordances; action targets are tags, so a new bench needs no code.
-  Every prop has a procedural fallback and an optional GLB. The template is
-  32 × 32 m with 21 props (17 functional, 4 decorative), including one real
-  `box.glb` to prove the loader.
+  Every prop has a procedural fallback and an optional GLB. The template is a
+  96 × 96 m neon district with 91 props, built from the supplied metro cafe,
+  night market, storefront, apartment and street-object GLBs.
 - **A drone camera.** Freecam controls, clamped to the world, with a look-at key
   and a spectator mode.
 - **Free wandering, not a tour of landmarks.** `walk` and `explore` choose a
@@ -78,11 +78,12 @@ draw calls, triangles, phase and the in-world clock.
   consult a list of props. Targeted travel (a berry bush, a puddle, an offering)
   only works after he has actually seen that prop. Discovery is by sight — near
   things are noticed even behind him, farther things have to be in front — and
-  the World card shows how much of the yard he has found.
-- **An internet cafe and a restaurant.** The cafe is a real building in the yard:
-  he has to find it, walk there, and then the web-reading tool starts when he
-  arrives. The restaurant works the same way; when he is hungry he can walk over
-  and order **any food he can name**, which fills him up and lifts his mood.
+  the World card shows how much of the district he has found.
+- **An internet cafe and a restaurant.** The cafe is a real metro-cafe building in
+  the district: he has to find it, walk there, and then the web-reading tool
+  starts when he arrives. The restaurant is the night market; when he is hungry
+  he can walk over and order **any food he can name**, which fills him up and
+  lifts his mood.
 - **Grounded thinking.** Every thought gets a live observation: the time, the
   yard, and what is actually visible with distance and direction. The prompt
   says outright that there are no other animals, birds, people or vehicles
@@ -267,6 +268,8 @@ real authentication.
   crystals/golden arrow in the world.
 - `src/editor.js` — `?edit=1` placement editor.
 - `scripts/smoke.mjs` — real-server offering/restart smoke test.
+- `scripts/make-cyberpunk-world.mjs` — regenerates the 96 × 96 m district layout.
+- `scripts/inspect-glb.mjs` — dependency-free GLB bounds, triangle and clip inspector.
 - `src/persist.js` — atomic JSON files under `data/`.
 - `src/fetch-page.js` - public-web page fetching and search for lookups; private hosts are refused.
 - `src/tuning.js` — slider metadata, clamping and defaults.

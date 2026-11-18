@@ -8,7 +8,7 @@ should have wants, moods, and habits it has to break out of, not play a script.
 
 The original context doc described a bird and called the creature Pino. The
 body is now a rigged Hollow Walker GLB, the world is data-driven, and the
-creature is Wamdarius. Everything except the body and the yard is
+creature is Wamdarius. Everything except the body and the district is
 body-agnostic, so the body can change later without touching the loop.
 Historical notes still say Pino when they refer to the old design or to 3EYES's
 project.
@@ -17,10 +17,10 @@ project.
 
 The framework is complete and runnable. The page works with or without Ollama.
 
-M7 and M8 replace the fixed yard and the chat box with a walkable, data-driven
+M7 and M8 replaced the fixed yard and the chat box with a walkable, data-driven
 world and an offering system. Their implementation contract is
 [PLAN-WORLD.md](./PLAN-WORLD.md); everything in this file still describes the
-loop that will run inside that world.
+loop that runs inside that world.
 
 | Piece | File | State |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ loop that will run inside that world.
 | Live tuning | `src/tuning.js` | Done, shared with the viewer |
 | 3D world + swappable bodies | `src/world.js` | Done, manifest + freecam |
 | Viewer (HUD, SSE, controls) | `src/viewer.js` | Done, render-only |
-| World data | `world/world.json` | Done, 32 × 32 m template, 21 props |
+| World data | `world/world.json` | Done, 96 x 96 m neon district, 91 props |
 | Static + SSE + API server | `server.js` | Done, no dependencies |
 
 ### The loop
@@ -423,6 +423,11 @@ probe from the page any more, so the browser console stays clean.
   also writes the markdown mirrors and the day log.
 - Autosave runs on independent 30-second clocks for world, memory and journal,
   so a busy think loop cannot starve the memory write.
+- The 96 × 96 m cyberpunk district renders the supplied metro cafe, night
+  market, storefronts, apartment slabs, street objects and bench from
+  `assets/world/cyberpunk/`. The overview measured 144 fps / 6.9 ms with ~322
+  draw calls and ~554k triangles at 1080p; `?overview` lifts the drone for
+  layout checks and `?debug=1` exposes live camera stats.
 
 ## Next steps
 
