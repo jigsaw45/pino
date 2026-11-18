@@ -10,7 +10,7 @@ Read in this order: this file → `PLAN.md` → `TODO.md` §6–§8.
 **Status 2026-11-16:** M7 and M8 are complete. Shipped: WS1 (manifest, physics,
 fallbacks, vendored three), WS2 (talk removed), WS3 (server body, 10 Hz step,
 motion SSE), WS4 (freecam, rendering, interpolation), WS5 (offerings, standing,
-judge, crystals), WS6 (in-page editor), the day clock and WS7 (85 tests, a real
+judge, crystals), WS6 (in-page editor), the day clock and WS7 (89 tests, a real
 smoke script, admin guard, debug overlay, measured performance). A post-M8 mind
 revamp replaced the factual store with three first-person sections, a daily log
 and sleep consolidation (see §14). A needs/food/action pass and a public-viewing
@@ -1021,7 +1021,7 @@ Replaced the factual memory store with a first-person mind:
 - Offerings now write a relationship memory; readings are distilled as one
   first-person thing he will remember, not a definition.
 - Admin: **Sleep now**, per-line Forget, fetch log and brain diagnostics.
-- 85 tests pass, including section caps, revisions, associative recall,
+- 89 tests pass, including section caps, revisions, associative recall,
   consolidation parsing, wants and markdown.
 
 

@@ -83,6 +83,11 @@ draw calls, triangles, phase and the in-world clock.
   he has to find it, walk there, and then the web-reading tool starts when he
   arrives. The restaurant works the same way; when he is hungry he can walk over
   and order **any food he can name**, which fills him up and lifts his mood.
+- **Grounded thinking.** Every thought gets a live observation: the time, the
+  yard, and what is actually visible with distance and direction. The prompt
+  says outright that there are no other animals, birds, people or vehicles
+  there. A post-think grounding pass then refuses invented creatures, people,
+  weather or machines unless they appear in the world, a reading or a memory.
 - A fake brain that is weighted by the creature's emotions, so it works with no
   AI installed. It mixes travel with in-place actions (`think`, `listen`,
   `wait`, `dance`, `stretch`), reads the web, forages and sleeps; after a move
@@ -139,10 +144,12 @@ draw calls, triangles, phase and the in-world clock.
   line is learned and every line can fade. Admin has **Sleep now** and
   **Age memory 2 weeks**.
 - Web readings are turned into **one first-person thing he will remember**,
-  not an encyclopedia definition. A `quote` is kept only when it matches the
-  page word for word, as provenance. The tool has a 90-second cooldown, so a
-  reading is a decision rather than a habit; the distiller can name one
-  follow-up page and a thread stops at three.
+  not an encyclopedia definition. At the internet cafe he searches the public web
+  (Bing's RSS result page), reads the first useful page, and falls back to a
+  snippet or Wikipedia summary if a page will not open. A `quote` is kept only
+  when it matches the page word for word, as provenance. The tool has a
+  90-second cooldown, so a reading is a decision rather than a habit; the
+  distiller can name one follow-up page and a thread stops at three.
 - **Creation and a fake economy.** The creature can `create` a small SVG piece,
   `sell` it (which queues an approval in the Admin tab) and `buy` a berry,
   ribbon, stamp or scarf. A ledger with per-purchase, per-day and lifetime caps
@@ -243,7 +250,7 @@ real authentication.
 - `src/editor.js` — `?edit=1` placement editor.
 - `scripts/smoke.mjs` — real-server offering/restart smoke test.
 - `src/persist.js` — atomic JSON files under `data/`.
-- `src/fetch-page.js` — allowlisted page fetching for lookups.
+- `src/fetch-page.js` - public-web page fetching and search for lookups; private hosts are refused.
 - `src/tuning.js` — slider metadata, clamping and defaults.
 - `src/world.js` — Three.js world and body builders.
 - `src/viewer.js` — render-only HUD, SSE client, POST controls.

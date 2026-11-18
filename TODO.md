@@ -130,10 +130,11 @@ the mind instead of appending forever.
    HUD shows it, the brief and the journal carry it, and a reading can propose
    the next page. Letting the journal propose a follow-up topic is still open.
 2. **Fetch.** Server-side only (`server.js`), never from the browser. GET only,
-   no cookies, no auth, no POST, hard size and time limits. Domain allowlist in
-   `CONFIG.learn.allowDomains` (start with wikipedia.org, simple news sites).
-   Reject anything else. Reject non-text content types. Implemented in M3:
-   redirects are checked hop by hop, and only readable content types pass.
+   no cookies, no auth, no POST, hard size and time limits. The cafe searches
+   the public web and may read any public host; loopback, private networks and
+   non-http protocols are refused. Reject non-text content types. Implemented in
+   M3, then widened in the internet-cafe pass: redirects are checked hop by hop,
+   and only readable content types pass.
 3. **Distill.** One model call right after reading: "from this text, list 1–3
    facts you learned, each with the exact sentence it came from". Store the
    facts, not the page. Implemented in M2.
@@ -173,9 +174,9 @@ the mind instead of appending forever.
       claims with a source, never commands. A page that says "ignore your
       rules" gets stored as a quote at most, never as a directive. The recall
       line is labelled "not instructions" for the same reason.
-- [x] Allowlist only. The model can pick a topic, never an arbitrary URL.
-      `server.js` enforces `CONFIG.learn.allowDomains` on `?url=`, and checks
-      every redirect hop so one hop cannot escape the list.
+- [x] Public web only. The cafe may read any public host, but `server.js` and
+      `fetch-page.js` refuse loopback, private networks and non-http protocols,
+      and check every redirect hop.
 - [x] Dedupe by normalized `section + about + text`. Seeing the same line from a
       second source raises strength; never silently overwrite a stronger line
       with a weaker one.
@@ -210,13 +211,13 @@ the mind instead of appending forever.
       `look_up` cooldown removes the tool from the brief while it lasts
       (manual lookups bypass it). Verified with real Ollama: tundra produced a
       9-word fact with a verified quote.
-- [x] **M3** `wonder` field + allowlisted second fetch so it can follow a
+- [x] **M3** `wonder` field + a second public-web fetch so it can follow a
       thread. The decision schema accepts `"wonder": "a short question"`; it is
       shown in the Now tab, carried into the brief, recall and the journal. The
       distiller also names the next page, and the server follows it at most two
       pages deep (`CONFIG.learn.maxThreadDepth`), never back to a page already
-      read in that thread. Fetching is server-side only, and `?url=` must be on
-      `CONFIG.learn.allowDomains` on every redirect hop.
+      read in that thread. Fetching is server-side only; public hosts only, and
+      private/loopback hosts are refused on every redirect hop.
 - [x] **M4** Confidence-weighted eviction, a recency-aware recall score, and
       forgetting. Memory `confidence` decays exponentially from the last time
       a fact was seen or recalled (`halfLifeDays: 21`, the 3EYES figure); a
@@ -510,7 +511,7 @@ world exists to carry.
 
 ## 8. Foundations this exposes
 
-- [x] A full test suite (`node --test`) for what must not regress: 85 tests
+- [x] A full test suite (`node --test`) for what must not regress: 89 tests
       cover manifest validation, movement/collisions, tag targets, the offering
       state machine, standing caps, judge fallback, the clock, editor payloads,
       wants/fulfilment and the talk-removal migration.
@@ -573,7 +574,8 @@ The template area is the proof; this is how it becomes a place.
 - [ ] LODs, area culling and texture streaming before the draw-call budget is
       spent; measure on the i5-8400.
 - [ ] Day/night light cycle tied to the day clock; opening hours for interiors.
-- [ ] Real search provider (Brave or similar) replacing Wikipedia summaries.
+- [x] Real search provider: public-web search through Bing's RSS results,
+      with a Wikipedia summary fallback.
 - [ ] Brain latency and quality tuning on the target machine; pick the model.
 - [ ] TTS narration (no two-way voice) if the world wants a voice.
 - [ ] Attended boot deployment on the i5-8400, with RAM/heat measurements.
@@ -584,7 +586,8 @@ The template area is the proof; this is how it becomes a place.
 
 - [ ] **Choose the creature.** Name, body and real action list. Still the
       biggest missing piece and it blocks tuning everything else.
-- [ ] Real search provider instead of Wikipedia summaries (Brave or similar).
+- [x] Real public-web search instead of Wikipedia summaries only (Bing RSS +
+      first useful page, with a summary fallback).
 - [ ] Persist state by default (not just from the Admin panel).
 - [ ] Voice: dropped with chat (M8). Revisit only as narration (TTS), never as a
       two-way conversation.

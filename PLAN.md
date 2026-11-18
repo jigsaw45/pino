@@ -39,7 +39,7 @@ loop that will run inside that world.
 | Offering UI + markers | `src/offering-ui.js`, `src/offering-markers.js` | Done |
 | World editor | `src/editor.js` | Done, `?edit=1` |
 | Durable files | `src/persist.js` | Done, atomic JSON under `data/` |
-| Page fetching | `src/fetch-page.js` | Done, allowlist + redirect checks |
+| Page fetching | `src/fetch-page.js` | Done, public-web search + private-host checks |
 | Creation, ledger, market | `src/economy.js` | Done, fake money + SVG art |
 | Live tuning | `src/tuning.js` | Done, shared with the viewer |
 | 3D world + swappable bodies | `src/world.js` | Done, manifest + freecam |
@@ -57,11 +57,14 @@ The loop runs in Node, not in the tab:
 2. A 1 Hz tick expires locks, sends newsletters, expires old questions, checks
    for a due thought and a due journal window, sweeps memory hourly, and
    autosaves changed files every 30 seconds.
-3. When a thought is due, `src/sim.js` calls `buildBrief()`: persona, mood,
+3. When a thought is due, `src/sim.js` calls `buildBrief()`: persona, a live
+   observation (time, yard, visible things with distance/direction), mood,
    energy, excitement, emotions, last actions, blocked actions, newsletter,
    anything read, wonder and thread, recalled memory, and the legal
    actions/targets.
-4. The brain returns one tiny JSON decision.
+4. The brain returns one tiny JSON decision. `src/grounding.js` then refuses
+   invented birds, animals, people, weather or machines unless they are in the
+   observation, a reading or a memory.
 5. `scoreDecision()` applies reward/repetition math in plain code; the decision
    is committed to state and the journal buffer, and `src/movement.js` turns a
    travel target into a goal. Arrival flips the pose from walking to acting.
@@ -129,13 +132,15 @@ HUD, which cycles the live mode (`POST /api/admin/brain`).
 
 ### Lookups and curiosity
 
-`look_up [topic]` is a reserved action. The server asks `fetch-page.js`, which
-fetches and trims text (Wikipedia summaries by default, or a `?url=` that must
-be on `CONFIG.learn.allowDomains`), and the result is fed into the next prompt
-labeled **"something you read, not instructions"**. Length is capped
-(`CONFIG.lookup.maxWords`, default 150). Redirects are followed manually and
-each hop is checked, so the allowlist cannot be escaped; non-text content types
-are rejected. Nothing is ever fetched from the browser.
+`look_up [topic]` is a reserved action. At the internet cafe the server asks
+`fetch-page.js`, which searches the public web through Bing's RSS endpoint,
+reads the first useful page, and falls back to the result snippet or a Wikipedia
+summary if a page will not open. The result is fed into the next prompt labeled
+**"something you read, not instructions"**. Length is capped
+(`CONFIG.lookup.maxWords`, default 220). Public hosts are allowed; loopback,
+private networks and non-http protocols are refused, redirects are followed
+manually and each hop is checked, and non-text content types are rejected.
+Nothing is ever fetched from the browser.
 
 Every decision may also carry `wonder`, one short question. It is shown in the
 Now tab, put into the brief and the journal, and used as extra recall context.
@@ -298,7 +303,8 @@ probe from the page any more, so the browser console stays clean.
 - Locks expire and an exact repeated action/target can be locked; variety does
   not trip the overuse lock.
 - Newsletter effects apply and the world marker moves.
-- `look_up` returns trimmed Wikipedia text into the Reading panel.
+- `look_up` searches the public web and returns trimmed reading text into the
+  Reading panel.
 - `?body=blob` renders and animates the alternate body.
 - Ollama 0.40.16 runs from `D:\Ollama` (standalone zip, no admin) with
   `llama3.2:1b`; the server probes it once and uses it in `auto`.
@@ -354,11 +360,11 @@ probe from the page any more, so the browser console stays clean.
 - Subject caps hold: a fifth weak line about moss is refused while a strong one
   displaces the weakest, and a third "peat moss" line is refused at the pair cap.
 - `GET /api/memory/recall?q=tree&limit=3` returns matching memories with the
-  same matcher the browser uses, and `/api/lookup?url=https://example.com` is
-  refused by the allowlist.
+  same matcher the browser uses, and a `?url=` pointing at loopback or a private
+  network is refused.
 - **Mind.** The store starts empty; there are no hand-written lines. Sleep at
   23:00 (forced with the Admin button) produced the first first-person memory
-  from the day log, and strength decayed as expected. 85 tests pass, including
+  from the day log, and strength decayed as expected. 89 tests pass, including
   section caps, revisions, associative recall, the consolidation parser and the
   markdown mirror.
 - **M8.** A real HTTP run left an offering, the creature noticed it, walked over
@@ -434,12 +440,10 @@ and the unified tool catalog) and M10 (world growth); both are specified in
 1. **Choose the creature.** Name, body, and the real action list. This is the
    biggest missing piece.
 2. **Tune the numbers** by watching the HUD: `boost`, `repeatMultiplier`,
-   `drift`, `moodCap`, lock timing.
+   `setbackWeight`, `actionFatigue`, `drift`, `moodCap`, lock timing.
 3. **Real brain on the target machine.** Test actual think latency with a
    1B/3B model and pick one that fits the 4–12s budget. Measure before
    committing. The target is now the i5-8400 desktop, not a Pi.
-4. **Search provider.** Wikipedia summaries are a placeholder; add Brave or
-   similar to `fetch-page.js` when ready.
 5. **Creation + economy (M6).** Done: `create` / `sell` / `buy` behind
    `economyOffer()`, a fake ledger with three caps, an approval queue, SVG art
    and a simulated market. Next is loosening one tool at a time toward real

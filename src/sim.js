@@ -93,6 +93,7 @@ import {
 } from "./needs.js";
 import { addWant, normalizeWant, tickWants } from "./wants.js";
 import { buildNarrative } from "./narrative.js";
+import { groundDecision } from "./grounding.js";
 import { applyTuning, resetTuning, tuningValues } from "./tuning.js";
 import {
   applyApproval,
@@ -710,9 +711,13 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       // The brief is built from the live state, including recall from memory.
       // That is why it must happen right before the model call.
       state.toolOffers = needsOffer(state, world, at);
-      const brief = buildBrief(state, at);
+      const brief = buildBrief(state, at, world);
       state.brief = brief;
-      const decision = await brain.decide(state, at, brief);
+      const decision = groundDecision(
+        await brain.decide(state, at, brief),
+        state,
+        world,
+      );
       decision.wasted = isLocked(state, decision.action, at);
       commit(decision, at);
       notify("state");

@@ -12,7 +12,9 @@ import { recallLine, recallMemories } from "./memory.js";
 import { parseConsolidation } from "./mind.js";
 import { needsLine } from "./needs.js";
 import { normalizeWant, wantFor, wantLine } from "./wants.js";
-import { knownTagNames } from "./perception.js";
+import { canSee, knownTagNames, seenProps } from "./perception.js";
+import { distance } from "./physics.js";
+import { dayPart, formatClock } from "./clock.js";
 import {
   availableEconomyActions,
   economyBrief,
@@ -247,7 +249,55 @@ export function fakeDecide(state, now) {
   };
 }
 
-export function buildBrief(state, now) {
+function directionWord(state, prop) {
+  const dx = prop.at.x - state.body.x;
+  const dz = prop.at.z - state.body.z;
+  const to = Math.atan2(dx, dz);
+  let delta = to - (Number(state.body.heading) || 0);
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  if (Math.abs(delta) < 0.6) return "ahead";
+  if (delta > 0.6 && delta < 2.3) return "to your left";
+  if (delta < -0.6 && delta > -2.3) return "to your right";
+  return "behind you";
+}
+
+function observationLines(state, world) {
+  const visible = seenProps(state, world)
+    .filter((prop) => canSee(state, prop))
+    .map((prop) => ({
+      prop,
+      d: distance(state.body.x, state.body.z, prop.at.x, prop.at.z),
+    }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 10);
+  const lines = [
+    `the time: ${dayPart(state.clockMinutes)} ${formatClock(state.clockMinutes)}.`,
+    "the place: a small fenced yard with grass and a path.",
+  ];
+  if (visible.length) {
+    lines.push(
+      `what you can see right now: ${visible
+        .map(
+          ({ prop, d }) =>
+            `${prop.label || prop.fallback || prop.tags?.[0]} about ${d.toFixed(
+              1,
+            )}m ${directionWord(state, prop)}`,
+        )
+        .join("; ")}.`,
+    );
+  } else {
+    lines.push(
+      "what you can see right now: the empty yard. nothing else is in sight.",
+    );
+  }
+  lines.push(
+    "only describe what is in the list above, your own body, your memory or something you read. there are no other animals, birds, people or vehicles in this yard. if you are not sure, say you are not sure instead of inventing it.",
+  );
+  return lines;
+}
+
+export function buildBrief(state, now, world = null) {
   const mood = moodOf(state.emotions);
   const excitement = excitementOf(state.emotions, state.energy);
   const interval = thinkInterval(excitement);
@@ -293,6 +343,7 @@ export function buildBrief(state, now) {
   const lines = [
     CREATURE.persona,
     `you are ${CREATURE.name}, a ${CREATURE.body}.`,
+    ...observationLines(state, world),
     `mood ${mood.toFixed(2)}, energy ${state.energy.toFixed(2)}, excitement ${excitement.toFixed(2)}`,
     needsLine(state),
     wantLine(state),

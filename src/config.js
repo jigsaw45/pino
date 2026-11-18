@@ -96,8 +96,13 @@ export const CONFIG = {
 
   // Web lookups, served by server.js. The browser never fetches a page.
   lookup: {
-    maxWords: 150,
+    maxWords: 220,
     timeoutMs: 8000,
+    // The internet cafe may read any public host. Loopback, private networks
+    // and non-http protocols are still refused in fetch-page.js.
+    allowAnyHost: true,
+    searchUrl: "https://www.bing.com/search?format=rss&q=",
+    maxResults: 5,
     // Do not offer look_up again until this much wall clock has passed. The
     // tool catalog will own cooldowns later; this keeps M2 from hammering
     // Wikipedia one request per think.
