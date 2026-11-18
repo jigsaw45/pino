@@ -12,6 +12,7 @@ import { recallLine, recallMemories } from "./memory.js";
 import { parseConsolidation } from "./mind.js";
 import { needsLine } from "./needs.js";
 import { canAddWant, normalizeWant, wantFor, wantLine } from "./wants.js";
+import { canWrite } from "./writings.js";
 import { canSee, knownTagNames, seenProps } from "./perception.js";
 import { distance } from "./physics.js";
 import { dayPart, formatClock } from "./clock.js";
@@ -95,6 +96,7 @@ const ACTION_WORDS = {
   call_out: "call out",
   think: "stop and think",
   listen: "listen",
+  write: "write something down",
   dance: "dance",
   forage: "forage",
   eat: "eat",
@@ -196,6 +198,7 @@ export function fakeDecide(state, now) {
     ...availableEconomyActions(state, now),
     ...needActions,
     ...(canLookUp ? ["look_up"] : []),
+    ...(canWrite(state, now) ? ["write"] : []),
   ];
   const locked = activeLocks(state, now).map((lock) => lock.action);
   const open = playable.filter((action) => !locked.includes(action));
@@ -321,6 +324,7 @@ export function buildBrief(state, now, world = null) {
   const actions = playableActions().map(
     (name) => `${name} [${targetsFor(state, ACTIONS[name]).join(", ")}]`,
   );
+  if (canWrite(state, now)) actions.push("write [a piece]");
   const offer = economyOffer(state, now);
   for (const name of ["create", "sell", "buy"]) {
     if (offer[name].ok) {
@@ -794,6 +798,37 @@ class OllamaBrain {
     }
   }
 
+  // One creative call. The writing tool needs the raw text, not the flattened
+  // journal summary, because it is a JSON object with a body and a love score.
+  async write(prompt) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.config.timeoutMs * 2);
+    try {
+      let res;
+      try {
+        res = await fetch(`${this.url}/api/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: this.config.model,
+            prompt,
+            stream: false,
+            keep_alive: this.config.keepAlive,
+            options: { num_predict: 420, temperature: 0.88 },
+          }),
+          signal: controller.signal,
+        });
+      } catch (error) {
+        throw transportError(`could not reach ollama: ${error.message}`);
+      }
+      if (!res.ok) throw transportError(`ollama responded ${res.status}`);
+      const data = await res.json();
+      return String(data.response || "").trim().slice(0, 6000);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // A verdict on something a visitor left. One small object, in persona, with
   // the offering treated explicitly as data. Failure returns null so the local
   // deterministic judge can take over.
@@ -1034,6 +1069,19 @@ export function createBrain(config = CONFIG) {
       if (mode === "fake") return "";
       try {
         const text = await oneAtATime(() => ollama.summarize(prompt));
+        lastError = null;
+        return text;
+      } catch (error) {
+        lastError = error;
+        return "";
+      }
+    },
+    // A creative piece. Returns "" in fake mode or on failure so the simulator
+    // can use its grounded template instead.
+    async write(prompt) {
+      if (mode === "fake") return "";
+      try {
+        const text = await oneAtATime(() => ollama.write(prompt));
         lastError = null;
         return text;
       } catch (error) {

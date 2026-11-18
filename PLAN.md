@@ -338,6 +338,10 @@ probe from the page any more, so the browser console stays clean.
   (`world`, `tool`, `action`, `object`, `anything`). The model is told it can ask
   for anything but must be specific, cannot use schema words like "feature" or
   "field", and cannot repeat a recent want. A matching kept offering fulfils it.
+- **Writings:** a `write` action produces a grounded piece with a title, kind,
+  body and 0–1 love score. Every piece is saved as markdown under
+  `data/writings/`; pieces above `CONFIG.writing.publishAbove` are posted to
+  `/writings` and the Writings window. The rest stay as notebook drafts.
 - Recall is associative: asking about the bench returns the bench lines, and
   "borrowed" also matches the bench line that uses the word. The Memory tab
   shows sections, today's log, strength, uses, age and a per-line Forget.
@@ -365,7 +369,7 @@ probe from the page any more, so the browser console stays clean.
   network is refused.
 - **Mind.** The store starts empty; there are no hand-written lines. Sleep at
   23:00 (forced with the Admin button) produced the first first-person memory
-  from the day log, and strength decayed as expected. 91 tests pass, including
+  from the day log, and strength decayed as expected. 97 tests pass, including
   section caps, revisions, associative recall, the consolidation parser and the
   markdown mirror.
 - **M8.** A real HTTP run left an offering, the creature noticed it, walked over

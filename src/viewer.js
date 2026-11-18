@@ -44,12 +44,13 @@ if (params.get("debug") === "1") {
 
 const parts = {};
 const WINDOW_KEY = "wamdarius.windows.v2";
-const WINDOW_ORDER = ["now", "offerings", "journal", "memory", "preferences", "admin"];
+const WINDOW_ORDER = ["now", "offerings", "journal", "writings", "memory", "preferences", "admin"];
 const windowEls = new Map();
 let windowPrefs = {};
 let zTop = 30;
 let activeWindow = "now";
 let journalEntries = [];
+let writingPieces = [];
 let memoryItems = [];
 let memoryMeta = {
   forgotten: 0,
@@ -214,6 +215,10 @@ function refreshWindow(name) {
   if (name === "journal") {
     renderJournal();
     refreshJournal();
+  }
+  if (name === "writings") {
+    renderWritings();
+    refreshWritings();
   }
   if (name === "memory") {
     renderMemory();
@@ -1028,6 +1033,61 @@ function entryCard(entry) {
   </article>`;
 }
 
+function writingCard(piece) {
+  return `<article class="entry writing-card">
+    <div class="entry-head">
+      <b>${esc(piece.title)}</b>
+      <span class="chip">${esc(piece.kind)}</span>
+    </div>
+    <p class="sub">liked ${Number(piece.love || 0).toFixed(2)} · ${
+      piece.status === "published" ? "posted" : "in the notebook"
+    } · ${esc(dayLabel(piece.createdAt))}</p>
+    <p>${esc(clip(piece.body, 320))}</p>
+    ${
+      piece.body.length > 320
+        ? `<details><summary class="sub">read the rest</summary><p>${esc(
+            piece.body.slice(320),
+          )}</p></details>`
+        : ""
+    }
+  </article>`;
+}
+
+function renderWritings() {
+  if (!parts.writings) return;
+  const published = writingPieces.filter(
+    (piece) => piece.status === "published",
+  );
+  const drafts = writingPieces.filter((piece) => piece.status !== "published");
+  parts.writings.innerHTML = `
+    <div class="row">
+      <a class="btn" href="/writings" target="_blank" rel="noreferrer">Open reading page</a>
+    </div>
+    <h3>Posted</h3>
+    ${
+      published.length
+        ? published.map(writingCard).join("")
+        : `<p class="quiet">Nothing posted yet. He posts the pieces he likes most.</p>`
+    }
+    <h3>In the notebook</h3>
+    ${
+      drafts.length
+        ? drafts.map(writingCard).join("")
+        : `<p class="quiet">No drafts right now.</p>`
+    }
+  `;
+}
+
+async function refreshWritings() {
+  try {
+    const data = await getJson("/api/writings");
+    writingPieces = data.pieces || [];
+    renderWritings();
+  } catch (error) {
+    console.warn("could not load writings:", error.message);
+  }
+}
+
 function renderJournal() {
   if (!journalEntries.length) {
     parts.journal.innerHTML = `<div class="empty">
@@ -1414,6 +1474,15 @@ function connect() {
       dirtyHud = true;
     } catch {
       // Ignore a malformed frame.
+    }
+  });
+  source.addEventListener("writings", (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      writingPieces = data.pieces || [];
+      if (isWindowOpen("writings")) renderWritings();
+    } catch {
+      // Ignore a malformed frame; /api/writings is the fallback.
     }
   });
   source.addEventListener("offerings", (event) => {

@@ -65,6 +65,7 @@ export function createState(now) {
     reading: null,
     lastLookupAt: 0,
     pendingLookup: null,
+    lastWriteAt: 0,
     // Curiosity: one open question, and the chain of pages that led to it.
     // Both are state, not a log of thoughts.
     wonder: null,

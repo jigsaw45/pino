@@ -150,6 +150,11 @@ draw calls, triangles, phase and the in-world clock.
   when it matches the page word for word, as provenance. The tool has a
   90-second cooldown, so a reading is a decision rather than a habit; the
   distiller can name one follow-up page and a thread stops at three.
+- **Writing.** A `write` action produces a short piece (note, story, poem or
+  essay), grounded in what he can see, remember and wonder about. It is saved as
+  a markdown document under `data/writings/` with his own 0–1 “love” score. The
+  pieces he likes most are posted to `/writings` and shown in the **Writings**
+  window; the rest stay in the notebook as drafts.
 - **Creation and a fake economy.** The creature can `create` a small SVG piece,
   `sell` it (which queues an approval in the Admin tab) and `buy` a berry,
   ribbon, stamp or scarf. A ledger with per-purchase, per-day and lifetime caps
@@ -197,6 +202,8 @@ The viewer uses these; they are also the debug surface (there is no
   the visitor cookie on first visit.
 - `POST /api/offering` `{text}` — leave an offering (rate-limited by standing).
 - `GET /api/journal`, `GET /api/memory` — the mind, sections and today's log.
+- `GET /api/writings` — drafts and posted pieces; `GET /writings` is the public
+  reading page.
 - `POST /api/message` — **removed in M8**; returns 404. Use offerings instead.
 - `POST /api/memory/ask` `{q}` — recall and reinforce matching memories.
 - `GET /api/memory/recall?q=…&limit=3` — the same matcher, diagnostic.
@@ -229,6 +236,7 @@ real authentication.
   template fallback.
 - `src/memory.js` — memory entries, sections, caps, decay, recall and markdown.
 - `src/mind.js` — the store, daily log, sleep consolidation and markdown files.
+- `src/writings.js` — writing prompts, parsing, love scores and markdown docs.
 - `src/economy.js` — ledger, goods, creations, approvals, fake market and SVG
   art.
 - `src/sim.js` — the server-owned loop: world step, tick, think, read, learn,

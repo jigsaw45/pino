@@ -15,6 +15,7 @@ const ACTION_PHRASES = {
   stretch: "stretching",
   call_out: "calling out",
   order_food: "ordering a meal",
+  write: "writing something",
   look_up: "reading at the internet cafe",
   create: "making something",
   sell: "getting something ready to sell",

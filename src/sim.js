@@ -59,7 +59,7 @@ import {
   templateSummary,
 } from "./journal.js";
 import { lookupTopic } from "./fetch-page.js";
-import { ROOT, appendText, readJson, readText, writeJson, writeJsonSync } from "./persist.js";
+import { ROOT, appendText, readJson, readText, writeJson, writeJsonSync, writeText } from "./persist.js";
 import { clampToWorld } from "./physics.js";
 import { advanceClock, formatClock } from "./clock.js";
 import { beginTravel, motionFrame, motionKey, stepBody, wanderPoint } from "./movement.js";
@@ -94,6 +94,17 @@ import {
 import { addWant, canAddWant, normalizeWant, tickWants, wantFor } from "./wants.js";
 import { buildNarrative } from "./narrative.js";
 import { groundDecision } from "./grounding.js";
+import {
+  buildWritingPrompt,
+  canWrite,
+  makeWriting,
+  normalizeWriting,
+  parseWriting,
+  publishWriting,
+  templateWriting,
+  wordCount,
+  writingMarkdown,
+} from "./writings.js";
 import { applyTuning, resetTuning, tuningValues } from "./tuning.js";
 import {
   applyApproval,
@@ -257,6 +268,7 @@ function hydrateState(saved, now, world) {
     wonder: saved.wonder && typeof saved.wonder === "object" ? saved.wonder : null,
     thread: saved.thread && typeof saved.thread === "object" ? saved.thread : null,
     lastLookupAt: finite(saved.lastLookupAt, 0),
+    lastWriteAt: finite(saved.lastWriteAt, 0),
     pendingLookup:
       saved.pendingLookup && typeof saved.pendingLookup === "object"
         ? saved.pendingLookup
@@ -281,6 +293,17 @@ async function loadJournalStore(now) {
     entries: entries.slice(-CONFIG.journal.maxEntries),
     buffer: buffer.slice(-CONFIG.journal.bufferMax),
     nextAt: finite(raw?.nextAt, now + CONFIG.journal.everyMin * 60000),
+  };
+}
+
+async function loadWritingStore(now) {
+  const raw = await readJson("writings.json", null);
+  const pieces = Array.isArray(raw?.pieces) ? raw.pieces : [];
+  return {
+    pieces: pieces
+      .map((piece) => normalizeWriting(piece, now))
+      .filter(Boolean)
+      .slice(-CONFIG.writing.maxPieces),
   };
 }
 
@@ -330,6 +353,10 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   let memorySavedAt = 0;
   let journalDirty = false;
   let journalSavedAt = 0;
+  let writings = [];
+  let writingBusy = false;
+  let writingsDirty = false;
+  let writingsSavedAt = 0;
 
   function notify(type) {
     try {
@@ -462,6 +489,22 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     });
   }
 
+  function saveWritings() {
+    writingsDirty = false;
+    writingsSavedAt = Date.now();
+    const docs = writings.map((piece) =>
+      writeText(`writings/${piece.id}.md`, writingMarkdown(piece)).catch(
+        () => {},
+      ),
+    );
+    return Promise.all([
+      writeJson("writings.json", { version: 1, pieces: writings }),
+      ...docs,
+    ]).catch((error) => {
+      log.warn?.("could not save writings:", error?.message || error);
+    });
+  }
+
   function saveOfferings() {
     offeringDirty = false;
     offeringsSavedAt = Date.now();
@@ -475,7 +518,13 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   }
 
   async function saveAll() {
-    await Promise.all([saveWorld(), saveMemory(), saveJournal(), saveOfferings()]);
+    await Promise.all([
+      saveWorld(),
+      saveMemory(),
+      saveJournal(),
+      saveOfferings(),
+      saveWritings(),
+    ]);
     return { ok: true };
   }
 
@@ -490,6 +539,14 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         decision.wasted = true;
         decision.blockedReason = "there is nothing to inspect now";
       }
+    }
+    if (
+      decision.action === "write" &&
+      !decision.wasted &&
+      !canWrite(state, at, writingBusy)
+    ) {
+      decision.wasted = true;
+      decision.blockedReason = "not ready to write again yet";
     }
     // Body tools (food, water, sleep) mutate the inventory and needs before
     // scoring so a stale offer is a wasted turn and an eat when full still
@@ -642,6 +699,9 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         }
       }
     }
+    if (decision.action === "write" && !decision.wasted) {
+      startWriting(at);
+    }
     // Wants are requests, not actions. A thought may add one new specific
     // want to the list; repeating an existing one refreshes it.
     const requested = Array.isArray(decision.wants)
@@ -770,6 +830,87 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
           think();
         }, 0);
       }
+    }
+  }
+
+  function writingsPayload() {
+    return {
+      ok: true,
+      pieces: writings
+        .slice()
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map((piece) => ({ ...piece })),
+    };
+  }
+
+  function publishedWritings() {
+    return writings
+      .filter((piece) => piece.status === "published")
+      .slice()
+      .sort((a, b) => b.publishedAt - a.publishedAt);
+  }
+
+  async function startWriting(at = Date.now()) {
+    if (!ready) return { ok: false, error: "not ready" };
+    if (writingBusy) return { ok: false, error: "already writing" };
+    if (!canWrite(state, at, writingBusy)) {
+      return { ok: false, error: "not ready to write yet" };
+    }
+    writingBusy = true;
+    state.lastWriteAt = at;
+    markDirty();
+    notify("state");
+    try {
+      const prompt = buildWritingPrompt(state, world);
+      const raw = await brain.write(prompt);
+      let piece = parseWriting(raw, state, at);
+      if (!piece && raw && wordCount(raw) >= 30) {
+        piece = makeWriting(
+          {
+            title: "A note from the yard",
+            body: raw.replace(/```[\s\S]*?```/g, "").trim(),
+            kind: "note",
+            love: 0.58,
+            source: "ollama",
+          },
+          at,
+        );
+      }
+      if (!piece) {
+        piece = templateWriting(state, at);
+      }
+      if (!piece) return { ok: false, error: "nothing came out" };
+      piece.status = "draft";
+      if (piece.love >= CONFIG.writing.publishAbove) {
+        publishWriting(piece, at);
+      }
+      writings = [piece, ...writings]
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, CONFIG.writing.maxPieces);
+      writingsDirty = true;
+      await saveWritings();
+      appendDayEntry(mind, {
+        at,
+        clock: formatClock(state.clockMinutes),
+        action: "write",
+        target: piece.title,
+        feeling: piece.love >= CONFIG.writing.publishAbove ? "proud" : "quiet",
+        thought:
+          piece.love >= CONFIG.writing.publishAbove
+            ? `I wrote ${piece.title} and liked it enough to post it.`
+            : `I wrote ${piece.title}. It stays in the notebook for now.`,
+        kind: "writing",
+      });
+      notify("writings");
+      notify("state");
+      return { ok: true, piece };
+    } catch (error) {
+      log.warn?.("writing failed:", error?.message || error);
+      return { ok: false, error: String(error?.message || error) };
+    } finally {
+      writingBusy = false;
+      markDirty();
+      notify("state");
     }
   }
 
@@ -1268,6 +1409,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       if (dirty && at - savedAt > AUTOSAVE_MS) saveWorld();
       if (memoryDirty && at - memorySavedAt > AUTOSAVE_MS) saveMemory();
       if (journalDirty && at - journalSavedAt > AUTOSAVE_MS) saveJournal();
+      if (writingsDirty && at - writingsSavedAt > AUTOSAVE_MS) saveWritings();
       if (offeringDirty && at - offeringsSavedAt > AUTOSAVE_MS) saveOfferings();
       notify("state");
     } finally {
@@ -1307,6 +1449,9 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.journalBuffer = journal.buffer;
     state.journalNextAt = journal.nextAt;
 
+    const savedWritings = await loadWritingStore(at);
+    writings = savedWritings.pieces;
+
     mind = await loadMind(at);
     state.memory = mind.memories;
 
@@ -1332,9 +1477,11 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     await saveMemory();
     await saveJournal();
     await saveOfferings();
+    await saveWritings();
     notify("state");
     notify("journal");
     notify("memory");
+    notify("writings");
     return { state, journal, mind };
   }
 
@@ -1378,6 +1525,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       buffer: state.journalBuffer,
       nextAt: journal.nextAt,
     });
+    writeJsonSync("writings.json", { version: 1, pieces: writings });
     writeJsonSync("offerings.json", {
       version: 1,
       offerings: offeringStores.offerings,
@@ -1563,6 +1711,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.newsletter = null;
     state.reading = null;
     state.pendingLookup = null;
+    state.lastWriteAt = 0;
     state.wonder = null;
     state.thread = null;
     state.clockMinutes = CONFIG.world.startMinutes;
@@ -1714,6 +1863,9 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     },
     think,
     startLookup,
+    startWriting,
+    writingsPayload,
+    publishedWritings,
     flushJournal,
     sweepMemory,
     act,

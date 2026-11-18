@@ -41,6 +41,7 @@ const ACTIVITY = {
   eat: "eating",
   drink: "drinking",
   order_food: "ordering food",
+  write: "writing something down",
   inspect: "inspecting",
   create: "making something",
   sell: "selling something",

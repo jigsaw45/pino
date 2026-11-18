@@ -219,6 +219,15 @@ export const CONFIG = {
   // `create`, `sell` and `buy` when their preconditions pass, and every spend
   // is checked against a per-purchase, per-day and lifetime cap. Money is
   // simulated: nothing here touches a real account.
+  // Writing. A piece is generated, saved as a markdown document, and only the
+  // ones he likes enough are posted to /writings.
+  writing: {
+    cooldownMs: 30 * 60 * 1000,
+    publishAbove: 0.72,
+    maxPieces: 40,
+    maxDrafts: 20,
+  },
+
   economy: {
     currency: "$",
     startingBalance: 6,
@@ -519,6 +528,16 @@ export const ACTIONS = {
     energy: -0.05,
     effects: { joy: 0.05, boredom: -0.06 },
     urge: { boredom: 1.5, joy: 0.8 },
+  },
+  write: {
+    reserved: true,
+    writing: true,
+    targets: ["a piece"],
+    travel: false,
+    energy: -0.02,
+    effects: { joy: 0.05, boredom: -0.07 },
+    needEffects: { curiosity: -0.03 },
+    urge: { boredom: 1.9, joy: 0.8, curiosity: 0.6 },
   },
   sell: {
     reserved: true,

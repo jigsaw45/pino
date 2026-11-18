@@ -59,6 +59,61 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
+function sendHtml(res, status, body) {
+  res.writeHead(status, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+    "Cache-Control": "no-store",
+  });
+  res.end(body);
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function writingsPage(pieces) {
+  const cards = pieces
+    .map(
+      (piece) => `<article id="${escapeHtml(piece.id)}">
+        <h2>${escapeHtml(piece.title)}</h2>
+        <p class="meta">${escapeHtml(piece.kind)} · ${new Date(
+          piece.publishedAt || piece.createdAt,
+        ).toLocaleString()} · liked ${Number(piece.love || 0).toFixed(2)}</p>
+        <p>${escapeHtml(piece.body).replaceAll("\n", "<br>")}</p>
+      </article>`,
+    )
+    .join("");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wamdarius — writings</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; background: #eef1f8; color: #232b3d; font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 22px 80px; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  .intro { color: #7b87a0; margin: 0 0 30px; }
+  article { background: #fff; border-radius: 20px; padding: 24px 26px; margin: 0 0 18px; box-shadow: 0 10px 26px rgba(35,53,92,.08); }
+  h2 { margin: 0 0 4px; font-size: 22px; }
+  .meta { color: #7b87a0; font-size: 12px; letter-spacing: .02em; margin: 0 0 14px; }
+  p { margin: 0 0 12px; }
+  .empty { background: #fff; border-radius: 20px; padding: 26px; color: #7b87a0; }
+</style>
+</head>
+<body><main>
+<h1>Wamdarius — writings</h1>
+<p class="intro">The pieces he liked enough to post.</p>
+${cards || '<div class="empty">Nothing posted yet.</div>'}
+</main></body></html>`;
+}
+
 function broadcast(type, data) {
   const frame = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const client of clients) {
@@ -175,6 +230,8 @@ const sim = createSim({
       broadcast("motion", sim.nextMotion());
     } else if (type === "offerings") {
       broadcastOfferings();
+    } else if (type === "writings") {
+      broadcast("writings", sim.writingsPayload());
     }
   },
 });
@@ -299,6 +356,11 @@ const server = createServer(async (req, res) => {
         buffered: sim.state.journalBuffer.length,
         nextAt: sim.journal.nextAt,
       });
+      return;
+    }
+
+    if (url.pathname === "/api/writings") {
+      sendJson(res, 200, sim.writingsPayload());
       return;
     }
 
@@ -640,6 +702,11 @@ const server = createServer(async (req, res) => {
 
     if (url.pathname.startsWith("/api/")) {
       sendJson(res, 404, { ok: false, error: "no such route" });
+      return;
+    }
+
+    if (url.pathname === "/writings" || url.pathname === "/writings/") {
+      sendHtml(res, 200, writingsPage(sim.publishedWritings()));
       return;
     }
 
