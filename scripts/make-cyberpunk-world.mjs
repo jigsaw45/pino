@@ -455,7 +455,7 @@ for (const [index, [x, z, rotY]] of signRows.entries()) {
 
 const world = {
   version: 1,
-  name: "the neon yard",
+  name: "the neon district",
   spawn: { x: 0, z: 0 },
   areas,
   places: [
