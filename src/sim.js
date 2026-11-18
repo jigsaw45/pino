@@ -91,7 +91,7 @@ import {
   needsOffer,
   tickNeeds,
 } from "./needs.js";
-import { addWant, normalizeWant, tickWants } from "./wants.js";
+import { addWant, canAddWant, normalizeWant, tickWants, wantFor } from "./wants.js";
 import { buildNarrative } from "./narrative.js";
 import { groundDecision } from "./grounding.js";
 import { applyTuning, resetTuning, tuningValues } from "./tuning.js";
@@ -171,6 +171,23 @@ function hydrateState(saved, now, world) {
     }
   }
 
+  const wantsVersion = Number(saved.wantVersion) || 0;
+  const savedWants =
+    wantsVersion >= 2
+      ? (() => {
+          const raw = Array.isArray(saved.wants)
+            ? saved.wants
+            : saved.want && typeof saved.want === "object"
+              ? [saved.want]
+              : [];
+          return raw
+            .map((want) => normalizeWant(want, now))
+            .filter(Boolean)
+            .sort((a, b) => (a.at || 0) - (b.at || 0))
+            .slice(-CONFIG.want.maxActive);
+        })()
+      : [];
+
   return {
     ...base,
     emotions,
@@ -210,22 +227,15 @@ function hydrateState(saved, now, world) {
       saved.pendingMeal && typeof saved.pendingMeal === "object"
         ? saved.pendingMeal
         : null,
-    wants: (() => {
-      const raw = Array.isArray(saved.wants)
-        ? saved.wants
-        : saved.want && typeof saved.want === "object"
-          ? [saved.want]
-          : [];
-      return raw
-        .map((want) => normalizeWant(want, now))
-        .filter(Boolean)
-        .slice(-CONFIG.want.maxActive);
-    })(),
-    wantHistory: Array.isArray(saved.wantHistory)
-      ? saved.wantHistory
-          .filter((item) => item && typeof item === "object" && item.text)
-          .slice(-CONFIG.want.maxHistory)
-      : [],
+    wants: savedWants,
+    lastWantAt: wantsVersion >= 2 ? finite(saved.lastWantAt, 0) : 0,
+    wantVersion: 2,
+    wantHistory:
+      wantsVersion >= 2 && Array.isArray(saved.wantHistory)
+        ? saved.wantHistory
+            .filter((item) => item && typeof item === "object" && item.text)
+            .slice(-CONFIG.want.maxHistory)
+        : [],
     body,
     goal,
     phase: goal
@@ -350,6 +360,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       seenTotal: (world?.props || []).length,
       want: state.wants[0] || null,
       wants: state.wants,
+      wantNextAt: (state.lastWantAt || 0) + CONFIG.want.everyMs,
       wantHistory: state.wantHistory.slice(-5),
       narrative: buildNarrative({
         state,
@@ -638,8 +649,25 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       : decision.want
         ? [{ text: decision.want }]
         : [];
+    let wantsAdded = 0;
     for (const request of requested) {
-      addWant(state, { ...request, origin: request.origin || "thinking" }, at);
+      const added = addWant(
+        state,
+        { ...request, origin: request.origin || "thinking" },
+        at,
+      );
+      if (added) wantsAdded += 1;
+    }
+    // If the model leaves today's one want empty or malformed, fall back to a
+    // concrete need. One choice per day is the point; it should not be skipped
+    // because of a bad JSON habit.
+    if (
+      !wantsAdded &&
+      !state.wants.length &&
+      canAddWant(state, at)
+    ) {
+      const fallback = wantFor(state);
+      if (fallback) addWant(state, { ...fallback, origin: "need" }, at);
     }
     // A new question replaces the open one. A plain think leaves it in the HUD;
     // a reading is what actually follows up on it.
@@ -1520,6 +1548,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.actionCounts = {};
     state.wants = [];
     state.wantHistory = [];
+    state.lastWantAt = 0;
+    state.wantVersion = 2;
     state.lastForageAt = 0;
     state.lastDrinkAt = 0;
     state.lastOrderAt = 0;

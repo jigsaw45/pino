@@ -177,17 +177,17 @@ export const CONFIG = {
     orderHungerAbove: 0.35,
   },
 
-  // Wants are a list of specific things he is asking for. A want can be an
-  // object, a world change, a tool, an action or anything else; each carries a
-  // short reason. Wants expire so the list keeps moving.
+  // Wants are one specific request per real day. The long life is the point:
+  // he has to choose something that matters enough to keep all day.
   want: {
-    ttlMs: 30 * 60 * 1000,
-    fulfilledTtlMs: 10 * 60 * 1000,
-    maxActive: 5,
-    maxHistory: 12,
+    ttlMs: 24 * 60 * 60 * 1000,
+    everyMs: 24 * 60 * 60 * 1000,
+    maxActive: 1,
+    maxHistory: 14,
     maxChars: 160,
     maxWhyChars: 160,
     maxPerThink: 1,
+    minContentWords: 2,
     fakeChance: 0.2,
   },
 

@@ -11,7 +11,7 @@ import { excitementOf, moodOf, thinkInterval } from "./scoring.js";
 import { recallLine, recallMemories } from "./memory.js";
 import { parseConsolidation } from "./mind.js";
 import { needsLine } from "./needs.js";
-import { normalizeWant, wantFor, wantLine } from "./wants.js";
+import { canAddWant, normalizeWant, wantFor, wantLine } from "./wants.js";
 import { canSee, knownTagNames, seenProps } from "./perception.js";
 import { distance } from "./physics.js";
 import { dayPart, formatClock } from "./clock.js";
@@ -223,6 +223,7 @@ export function fakeDecide(state, now) {
       : targetOptions;
   const wants = Array.isArray(state.wants) ? state.wants : [];
   const requestedWant =
+    canAddWant(state, now) &&
     wants.length < CONFIG.want.maxActive &&
     Math.random() < CONFIG.want.fakeChance
       ? wantFor(state)
@@ -346,21 +347,24 @@ export function buildBrief(state, now, world = null) {
     ...observationLines(state, world),
     `mood ${mood.toFixed(2)}, energy ${state.energy.toFixed(2)}, excitement ${excitement.toFixed(2)}`,
     needsLine(state),
-    wantLine(state),
+    wantLine(state, now),
     `next thought in about ${interval.toFixed(1)}s`,
     `emotions: ${emotions}`,
     `last actions: ${recent.length ? recent.join("; ") : "none"}`,
     `blocked: ${locks.length ? locks.join("; ") : "none"}`,
     `newsletter: ${state.newsletter ? state.newsletter.text : "none"}`,
     `you have only seen the parts of the yard you have explored (${Object.keys(state.seen || {}).length} things so far); nothing else is on your map.`,
-    "you can want anything: a new feature or object in the world, a tool you could use, an action you could take, or a change to the yard. be specific. give a short reason why.",
-    "you may add at most one new want per thought. do not repeat a want that is already in your list.",
-    "if you choose order_food, name any dish that exists in the food field. the restaurant can make it.",
+    "you get one new want per real day. if today's want is already set, leave want empty and keep it. choose something specific that matters enough to last all day.",
+    "do not use the words feature, field, schema, or 'specific thing' in a want. name the thing itself. do not repeat a recent want.",
+    "if you choose order_food, name the dish you want in food. the restaurant can make any dish.",
     "if you choose look_up, you will walk to the internet cafe first and read the page when you arrive.",
   ];
-  if (!Array.isArray(state.wants) || state.wants.length === 0) {
+  if (
+    canAddWant(state, now) &&
+    (!Array.isArray(state.wants) || state.wants.length === 0)
+  ) {
     lines.push(
-      "your want list is empty. add one specific want now, with a short why and a kind.",
+      "today's want is still open. put one specific want in want.text now; this is your one request for the day.",
     );
   }
   const previous = state.log.at(-1);
@@ -408,8 +412,8 @@ export function buildBrief(state, now, world = null) {
   }
   lines.push(`you can: ${[...actions, ...offeredLookups].join(", ")}`);
   lines.push(
-    'answer with only one json object, no other text: {"action":"one action word from the list above","target":"one of that action\'s targets","feeling":"one word","thought":"one short sentence on why","food":"if the action is order_food, name any food you want; otherwise empty","want":{"text":"a specific thing you want, starting with I want","why":"one short reason","kind":"world|tool|action|object|anything"},"wonder":"a short question you are curious about, or empty"}',
-    "a want is a request, not an action. it can be anything: a new world feature, a tool you could use, an action you could take, an object, or a change to the yard. be specific, and say why in a short phrase. use an empty object if you do not need to add one.",
+    'answer with only one json object, no other text: {"action":"one action word from the list above","target":"one of that action\'s targets","feeling":"one word","thought":"one short sentence on why","food":"if the action is order_food, name the dish; otherwise empty","want":{"text":"","why":"","kind":"world|tool|action|object|anything"},"wonder":"a short question you are curious about, or empty"}',
+    "put a want in want.text only if you are allowed to add today's one want and it matters enough to keep. otherwise leave want.text empty. never copy this instruction or a schema word into the want.",
   );
   return lines.join("\n");
 }
@@ -717,7 +721,9 @@ export function validateDecision(data, state, now) {
     target,
     feeling,
     thought,
-    food: /^(none|null|nil|n\/a|empty|string|food)$/i.test(food) ? "" : food,
+    food: /^(none|null|nil|n\/a|empty|string|food|\{\})$|^\{\s*\}$/i.test(food)
+      ? ""
+      : food,
     want: wants[0]?.text || "",
     wants,
     wonder,

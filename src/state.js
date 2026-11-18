@@ -41,9 +41,11 @@ export function createState(now) {
     lastOrderAt: 0,
     pendingMeal: null,
     toolOffers: {},
-    // A list of specific things he is asking for. Starts empty.
+    // A list of specific things he is asking for. One at a time, one per day.
     wants: [],
     wantHistory: [],
+    lastWantAt: 0,
+    wantVersion: 2,
     // The body is authoritative on the server. `goal` is the place it is
     // walking to; `phase` tells the viewer whether to play a walk or an act.
     body: { x: 0, z: 0, heading: 0, speed: 0, stuck: 0 },

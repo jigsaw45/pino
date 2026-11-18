@@ -78,6 +78,7 @@ const state = {
   seenTotal: 0,
   want: null,
   wants: [],
+  wantNextAt: 0,
   wantHistory: [],
   narrative: null,
   preferences: { memories: [], activities: [] },
@@ -485,9 +486,19 @@ function renderWant() {
       ? [state.want]
       : [];
   const history = Array.isArray(state.wantHistory) ? state.wantHistory : [];
+  const nextAt = Number(state.wantNextAt) || 0;
   if (!wants.length) {
-    parts.want.innerHTML = `<div class="kicker">Not asking for anything</div>
-      <p class="quiet">He is between wants right now.</p>
+    const canAsk = !state.lastWantAt || Date.now() >= nextAt;
+    const left = nextAt > Date.now() ? nextAt - Date.now() : 0;
+    const hours = Math.ceil(left / (60 * 60 * 1000));
+    parts.want.innerHTML = `<div class="kicker">No want today</div>
+      <p class="quiet">${
+        canAsk
+          ? "He has not chosen today's want yet."
+          : `He is between wants. The next one comes in about ${hours} hour${
+              hours === 1 ? "" : "s"
+            }.`
+      }</p>
       ${
         history.length
           ? `<p class="sub">last: “${esc(history.at(-1).text)}” ${
@@ -497,15 +508,23 @@ function renderWant() {
       }`;
     return;
   }
+  const seenText = new Set();
   const recent = history
-    .slice(-3)
+    .slice()
     .reverse()
+    .filter((item) => {
+      const key = String(item.text || "").toLowerCase();
+      if (!key || seenText.has(key)) return false;
+      seenText.add(key);
+      return true;
+    })
+    .slice(0, 3)
     .map(
       (item) =>
         `<li>“${esc(item.text)}” <em>${item.fulfilled ? "fulfilled" : "let go"}</em></li>`,
     )
     .join("");
-  parts.want.innerHTML = `<div class="kicker">His list</div>
+  parts.want.innerHTML = `<div class="kicker">He wants</div>
     <ul class="want-list">
       ${wants
         .map((want) => {
@@ -524,7 +543,7 @@ function renderWant() {
         .join("")}
     </ul>
     ${recent ? `<div class="kicker want-recent">Lately</div><ul class="list want-history">${recent}</ul>` : ""}
-    <p class="sub want-scope">Anything can go on this list: an object, a tool, an action, or a change to the world.</p>`;
+    <p class="sub want-scope">One new want per real day. Anything can be asked for: an object, a tool, an action, or a change to the world.</p>`;
 }
 
 function renderPreferences() {
@@ -1279,6 +1298,7 @@ function applySnapshot(snapshot) {
   if (Number.isFinite(snapshot.seenTotal)) state.seenTotal = snapshot.seenTotal;
   if (snapshot.want !== undefined) state.want = snapshot.want;
   if (Array.isArray(snapshot.wants)) state.wants = snapshot.wants;
+  if (Number.isFinite(snapshot.wantNextAt)) state.wantNextAt = snapshot.wantNextAt;
   if (Array.isArray(snapshot.wantHistory)) state.wantHistory = snapshot.wantHistory;
   if (snapshot.narrative) state.narrative = snapshot.narrative;
   if (snapshot.preferences) state.preferences = snapshot.preferences;

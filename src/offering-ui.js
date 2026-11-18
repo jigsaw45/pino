@@ -84,6 +84,7 @@ export function mountOfferingUI({ root, onChange = () => {} }) {
                 .join("")}</ul>`
             : `<p class="quiet">Nothing right now. He will ask when something is on his mind.</p>`
         }
+        <p class="sub">One new want a real day; he keeps today's until it is fulfilled or the day turns.</p>
       </div>
       <form id="offering-form" class="offering-form">
         <textarea id="offering-text" maxlength="280" rows="3"

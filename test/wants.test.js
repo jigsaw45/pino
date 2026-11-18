@@ -5,6 +5,7 @@ import { createState } from "../src/state.js";
 import { fakeDecide } from "../src/brain.js";
 import {
   addWant,
+  canAddWant,
   fulfillWant,
   makeWant,
   tickWants,
@@ -17,6 +18,7 @@ function fresh() {
   const state = createState(1000);
   state.wants = [];
   state.wantHistory = [];
+  state.lastWantAt = 0;
   state.needs = { hunger: 0.2, rest: 0.2, curiosity: 0.2 };
   state.emotions = {
     joy: 0.4,
@@ -28,47 +30,89 @@ function fresh() {
   return state;
 }
 
-test("wants are a list, and a repeated want refreshes instead of duplicating", () => {
+test("a want is cleaned into a specific desire with its reason", () => {
   const state = fresh();
-  const first = addWant(
+  const want = addWant(
     state,
     {
-      text: "I want a blue ribbon.",
-      why: "It would look good on the fence.",
-      kind: "object",
-      keywords: ["ribbon"],
+      text: "I want a new feature that allows me to walk on water -- because it would be amazing to cross the pond",
+      kind: "world",
     },
     1000,
   );
+  assert.equal(want.text, "I want to walk on water");
+  assert.equal(want.why, "it would be amazing to cross the pond");
+  assert.equal(want.kind, "world");
   assert.equal(state.wants.length, 1);
-  assert.equal(state.wants[0].text, first.text);
-  assert.equal(state.wants[0].why, "It would look good on the fence.");
-  assert.equal(state.wants[0].kind, "object");
-
-  const again = addWant(
-    state,
-    { text: "I want a blue ribbon.", why: "I keep thinking about the colour.", kind: "object" },
-    2000,
-  );
-  assert.equal(state.wants.length, 1);
-  assert.equal(again.why, "I keep thinking about the colour.");
-
-  addWant(state, { text: "I want somewhere quiet to sleep.", why: "The ground is cold.", kind: "world" }, 3000);
-  assert.equal(state.wants.length, 2);
-  assert.equal(state.wantHistory.length, 0);
+  assert.equal(state.lastWantAt, 1000);
 });
 
-test("the active list is capped and the oldest want goes to history", () => {
+test("a bare phrase from a small model is turned into a first-person want", () => {
+  assert.equal(
+    makeWant({ text: "get some new seeds for my garden." }, 0).text,
+    "I want to get some new seeds for my garden.",
+  );
+  assert.equal(
+    makeWant({ text: "new seeds for my garden" }, 0).text,
+    "I want new seeds for my garden",
+  );
+  assert.equal(
+    makeWant({ text: "I want join a Creative Community of Writers" }, 0).text,
+    "I want to join a Creative Community of Writers",
+  );
+});
+
+test("only one new want per real day, and the old one moves to history", () => {
   const state = fresh();
-  for (let i = 0; i < CONFIG.want.maxActive + 1; i += 1) {
-    addWant(state, { text: `I want specific thing ${i}.` }, 1000 + i);
-  }
-  assert.equal(state.wants.length, CONFIG.want.maxActive);
-  assert.ok(!state.wants.some((want) => want.text === "I want specific thing 0."));
+  addWant(state, { text: "I want to walk on water", why: "The pond looks close." }, 1000);
+  assert.equal(canAddWant(state, 1000 + 60 * 60 * 1000), false);
+  assert.equal(
+    addWant(state, { text: "I want a red kite", why: "The sky is empty." }, 1000 + 60 * 60 * 1000),
+    null,
+  );
+  assert.equal(state.wants.length, 1);
+
+  const next = addWant(
+    state,
+    { text: "I want a red kite", why: "The sky is empty." },
+    1000 + CONFIG.want.everyMs + 1,
+  );
+  assert.ok(next);
+  assert.equal(state.wants[0].text, "I want a red kite");
   assert.equal(state.wantHistory.at(-1).replaced, true);
 });
 
-test("wants expire and move to history", () => {
+test("a want already in recent history is not repeated", () => {
+  const state = fresh();
+  addWant(state, { text: "I want to walk on water", why: "The pond." }, 1000);
+  fulfillWant(state, { text: "walk on water" }, 2000);
+  assert.equal(state.wants.length, 0);
+  const repeat = addWant(
+    state,
+    { text: "I want to walk on water", why: "Still the pond." },
+    1000 + CONFIG.want.everyMs + 1,
+  );
+  assert.equal(repeat, null);
+  assert.equal(state.wants.length, 0);
+});
+
+test("vague model text is rejected", () => {
+  const state = fresh();
+  assert.equal(makeWant({ text: "nothing" }, 0), null);
+  assert.equal(makeWant({ text: "a new feature or object in the world" }, 0), null);
+  assert.equal(
+    makeWant({ text: "I want a meal that exists in the food field" }, 0),
+    null,
+  );
+  assert.equal(makeWant({ text: "I want two things" }, 0), null);
+  assert.equal(
+    makeWant({ text: "it's been a while since I've had any real excitement" }, 0),
+    null,
+  );
+  assert.equal(state.wants.length, 0);
+});
+
+test("wants expire after a real day", () => {
   const state = fresh();
   addWant(state, { text: "I want to know what is beyond the fence." }, 0);
   assert.equal(tickWants(state, CONFIG.want.ttlMs - 1), false);
@@ -79,20 +123,17 @@ test("wants expire and move to history", () => {
 
 test("matching uses keywords and the subject", () => {
   const want = makeWant(
-    { text: "I want something to eat.", about: "food", keywords: ["berry"] },
+    { text: "I want something warm to eat.", about: "food", keywords: ["berry"] },
     0,
   );
   assert.equal(wantMatches(want, "a handful of berries"), true);
   assert.equal(wantMatches(want, "a blue ribbon"), false);
   assert.equal(wantMatches({ ...want, keywords: [], about: "food" }, "some food"), true);
-  assert.equal(makeWant({ text: "nothing" }, 0), null);
-  assert.equal(makeWant({ text: "a new feature or object in the world" }, 0), null);
 });
 
-test("fulfilling one want removes only that want and lifts joy", () => {
+test("fulfilling the want clears it and lifts joy", () => {
   const state = fresh();
   addWant(state, { text: "I want a blue ribbon.", keywords: ["ribbon"] }, 0);
-  addWant(state, { text: "I want a smooth stone.", keywords: ["stone"] }, 0);
   const before = state.emotions.joy;
   const fulfilled = fulfillWant(
     state,
@@ -100,22 +141,10 @@ test("fulfilling one want removes only that want and lifts joy", () => {
     5000,
   );
   assert.ok(fulfilled);
-  assert.equal(fulfilled.text, "I want a blue ribbon.");
-  assert.equal(state.wants.length, 1);
-  assert.equal(state.wants[0].text, "I want a smooth stone.");
+  assert.equal(state.wants.length, 0);
   assert.equal(state.wantHistory.at(-1).fulfilled, true);
   assert.equal(state.wantHistory.at(-1).fulfilledBy, "v-testvisitor-01");
   assert.ok(state.emotions.joy > before);
-});
-
-test("a non-matching kept offering leaves the list alone", () => {
-  const state = fresh();
-  addWant(state, { text: "I want a blue ribbon.", keywords: ["ribbon"] }, 0);
-  assert.equal(
-    fulfillWant(state, { text: "a smooth stone" }, 5000),
-    null,
-  );
-  assert.equal(state.wants.length, 1);
 });
 
 test("the fake brain asks from the loudest need, with a reason and kind", () => {
@@ -133,7 +162,7 @@ test("the fake brain asks from the loudest need, with a reason and kind", () => 
   assert.equal(wantFor(state).about, "fence");
 });
 
-test("the fake brain only asks while the list has room", () => {
+test("the fake brain only asks while today's want is open", () => {
   const state = fresh();
   state.needs.hunger = 0.8;
   const now = 10 * 60 * 1000;
@@ -143,26 +172,24 @@ test("the fake brain only asks while the list has room", () => {
     const decision = fakeDecide(state, now);
     assert.equal(decision.wants.length, 1);
     assert.equal(decision.wants[0].text, "I want a bowl of something warm to eat.");
-    for (let i = 0; i < CONFIG.want.maxActive; i += 1) {
-      addWant(state, { text: `I want a listed thing ${i}.` }, now);
-    }
+    addWant(state, decision.wants[0], now);
     assert.deepEqual(fakeDecide(state, now).wants, []);
   } finally {
     Math.random = original;
   }
 });
 
-test("wantLine lists every want with its reason", () => {
+test("wantLine explains the once-a-day rule", () => {
   const state = fresh();
+  assert.match(wantLine(state, 1000), /one specific want today/);
   addWant(
     state,
     { text: "I want a quiet place.", why: "The yard is loud today.", kind: "world" },
-    0,
+    1000,
   );
-  const line = wantLine(state);
+  const line = wantLine(state, 2000);
+  assert.match(line, /already have today's want/);
   assert.match(line, /I want a quiet place/);
-  assert.match(line, /because The yard is loud today/);
-  assert.match(line, /\[world\]/);
   state.wants = [];
-  assert.match(wantLine(state), /do not want anything/);
+  assert.match(wantLine(state, 2000), /cannot add another until tomorrow/);
 });

@@ -7,6 +7,77 @@ import { queryTokens } from "./memory.js";
 
 export const WANT_KINDS = ["world", "tool", "action", "object", "anything"];
 
+const WANT_VERBS = new Set([
+  "get",
+  "find",
+  "see",
+  "build",
+  "make",
+  "walk",
+  "explore",
+  "learn",
+  "have",
+  "eat",
+  "drink",
+  "visit",
+  "draw",
+  "write",
+  "play",
+  "own",
+  "grow",
+  "plant",
+  "sleep",
+  "sit",
+  "talk",
+  "call",
+  "read",
+  "travel",
+  "fly",
+  "swim",
+  "climb",
+  "meet",
+  "keep",
+  "change",
+  "fix",
+  "create",
+  "join",
+  "start",
+  "stop",
+  "live",
+  "work",
+  "become",
+  "help",
+  "save",
+  "spend",
+  "give",
+  "catch",
+  "send",
+  "bring",
+  "take",
+  "put",
+  "set",
+  "turn",
+  "open",
+  "close",
+  "use",
+  "try",
+  "win",
+  "share",
+  "teach",
+  "show",
+  "tell",
+  "ask",
+  "answer",
+  "follow",
+  "watch",
+  "listen",
+  "sing",
+  "dance",
+  "cook",
+  "bake",
+  "paint",
+]);
+
 function clean(value, max = CONFIG.want.maxChars) {
   return String(value ?? "")
     .replace(/\s+/g, " ")
@@ -29,11 +100,63 @@ function hash(value) {
 
 export function normalizeWant(raw, now = Date.now()) {
   if (!raw || typeof raw !== "object") return null;
-  const line = clean(raw.text ?? raw.want, CONFIG.want.maxChars);
+  let line = clean(raw.text ?? raw.want, CONFIG.want.maxChars);
   if (!line) return null;
+
+  let kind = raw.kind;
+  const kindTag = line.match(/\s*\[(world|tool|action|object|anything)\]\s*$/i);
+  if (kindTag) {
+    kind = kindTag[1];
+    line = line.slice(0, kindTag.index).trim();
+  }
+
+  // Models sometimes put the reason inside the want. Split it out rather than
+  // storing "I want X -- because Y" as the thing itself.
+  let why = clean(raw.why ?? raw.reason, CONFIG.want.maxWhyChars);
+  const because = line.match(/^(.*?)\s+(?:--\s*)?because\s+(.+)$/i);
+  if (because) {
+    line = because[1].trim();
+    if (!why) why = because[2].trim();
+  }
+  why = why.replace(/^because\s+/i, "");
+
+  // Small models frequently return a bare phrase even when the schema asks for
+  // first person. Turn a verb phrase into "I want to ..." and a noun phrase into
+  // "I want ...", without changing what was actually asked for.
+  if (/^I['’]d like\b/i.test(line)) line = line.replace(/^I['’]d like\b/i, "I want");
+  if (/^I need\b/i.test(line)) line = line.replace(/^I need\b/i, "I want");
+  if (/^(it|it['’]s|there|that|this|i['’]m|we|they|he|she|you)\b/i.test(line)) {
+    return null;
+  }
+  if (!/^I want\b/i.test(line)) {
+    const first = line.split(/\s+/)[0]?.toLowerCase() || "";
+    line = WANT_VERBS.has(first) ? `I want to ${line}` : `I want ${line}`;
+  } else {
+    const bareVerb = line.match(/^I want\s+([a-z']+)\b(.*)$/i);
+    if (bareVerb && WANT_VERBS.has(bareVerb[1].toLowerCase())) {
+      line = `I want to ${line.slice("I want ".length)}`;
+    }
+  }
+
+  // Turn implementation language back into a desire: "a new feature that lets
+  // me walk on water" means "I want to walk on water".
+  line = line
+    .replace(
+      /^I want (?:a|the) (?:new )?(?:world )?feature (?:that|which) (?:allows|lets|would allow|would let) me (?:to )?/i,
+      "I want to ",
+    )
+    .replace(
+      /^I want (?:a|the) (?:new )?tool (?:that|which) (?:allows|lets) me (?:to )?/i,
+      "I want to ",
+    )
+    .replace(/\s+that exists in the (?:food )?field.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
   // Wants are first person and specific. Generic placeholders from the model
   // (or from an old single-want store) are not useful in a list.
   if (!/^I want\b/i.test(line)) return null;
+  if (/\b(feature|field|schema|specific thing)\b/i.test(line)) return null;
   if (
     /^(i\s+want\s+)?(a\s+)?(new feature(\s+or\s+object)?(\s+in\s+the\s+world)?|specific thing(\s+you\s+want)?|thing|something|anything|object(\s+in\s+the\s+world)?)[.!]?$/i.test(
       line,
@@ -48,10 +171,6 @@ export function normalizeWant(raw, now = Date.now()) {
   ) {
     return null;
   }
-  const why = clean(raw.why ?? raw.reason, CONFIG.want.maxWhyChars).replace(
-    /^because\s+/i,
-    "",
-  );
   const body = line.replace(/^I want\s+/i, "").replace(/[.!?]+$/, "");
   const bodyWords = body.split(/\s+/).filter(Boolean);
   const generic = new Set([
@@ -81,18 +200,34 @@ export function normalizeWant(raw, now = Date.now()) {
     "to",
     "of",
   ]);
-  if (bodyWords.length < 3) return null;
-  if (bodyWords.every((word) => generic.has(word.toLowerCase()))) return null;
+  if (bodyWords.length < 2) return null;
+  const contentWords = bodyWords.filter(
+    (word) => !generic.has(word.toLowerCase()),
+  );
+  if (contentWords.length < CONFIG.want.minContentWords) return null;
   const keywords = [...new Set(
     (Array.isArray(raw.keywords) ? raw.keywords : [])
       .map((word) => clean(word, 30).toLowerCase())
       .filter(Boolean),
   )].slice(0, 10);
+  const finalKind = kindOf(kind);
+  if (!why) {
+    why =
+      finalKind === "world"
+        ? "Because I want to see what else could be here."
+        : finalKind === "tool"
+          ? "Because it would let me do something I cannot do now."
+          : finalKind === "action"
+            ? "Because I want to know what it feels like."
+            : finalKind === "object"
+              ? "Because I keep thinking about it."
+              : "Because it has been on my mind.";
+  }
   return {
     id: clean(raw.id, 80) || `w-${hash(`${line.toLowerCase()}|${why.toLowerCase()}`)}`,
     text: line,
     why,
-    kind: kindOf(raw.kind),
+    kind: finalKind,
     about: clean(raw.about, 40).toLowerCase(),
     keywords,
     origin: clean(raw.origin, 30) || "thinking",
@@ -121,35 +256,51 @@ function pushHistory(state, want, endedAt, extra = {}) {
   ].slice(-CONFIG.want.maxHistory);
 }
 
+function sameText(a, b) {
+  return clean(a?.text).toLowerCase() === clean(b?.text).toLowerCase();
+}
+
 function sameWant(a, b) {
-  return (
-    clean(a?.text).toLowerCase() === clean(b?.text).toLowerCase() &&
-    (a?.about || "") === (b?.about || "")
+  return sameText(a, b) && (a?.about || "") === (b?.about || "");
+}
+
+function repeatsHistory(state, next) {
+  const history = (state.wantHistory || []).slice(-CONFIG.want.maxHistory);
+  return history.some(
+    (want) =>
+      sameText(want, next) ||
+      (next.about && want.about && want.about === next.about),
   );
 }
 
-// Add a want to the list. Repeating the same text refreshes its reason and
-// timestamp instead of creating a duplicate. When the list is full, the oldest
-// open want is let go first.
+export function canAddWant(state, now = Date.now()) {
+  const last = Number(state.lastWantAt) || 0;
+  return !last || now - last >= CONFIG.want.everyMs;
+}
+
+// One want per real day. Repeating the same want refreshes its reason but does
+// not reset the day, and a want that already exists in recent history is
+// refused so the list does not fill with the same request.
 export function addWant(state, request, now = Date.now()) {
   const next = normalizeWant(request, now);
   if (!next) return null;
   const wants = activeWants(state);
   const existing = wants.find((want) => sameWant(want, next));
   if (existing) {
-    existing.at = now;
     if (next.why) existing.why = next.why;
     if (next.kind !== "anything") existing.kind = next.kind;
     return existing;
   }
-  if (wants.length >= CONFIG.want.maxActive) {
-    const oldest = [...wants].sort((a, b) => (a.at || 0) - (b.at || 0))[0];
-    pushHistory(state, oldest, now, { expired: false, replaced: true });
-    state.wants = wants.filter((want) => want !== oldest);
-  } else {
-    state.wants = wants;
+  if (!canAddWant(state, now)) return null;
+  if (repeatsHistory(state, next)) return null;
+  if (wants.length) {
+    for (const want of wants) {
+      pushHistory(state, want, now, { expired: false, replaced: true });
+    }
+    state.wants = [];
   }
   state.wants.push(next);
+  state.lastWantAt = now;
   return next;
 }
 
@@ -165,11 +316,7 @@ export function tickWants(state, now = Date.now()) {
   const kept = [];
   for (const want of wants) {
     if (want.fulfilledAt) {
-      if (now - want.fulfilledAt > CONFIG.want.fulfilledTtlMs) {
-        changed = true;
-        continue;
-      }
-      kept.push(want);
+      changed = true;
       continue;
     }
     if (now - (want.at || 0) > CONFIG.want.ttlMs) {
@@ -265,12 +412,27 @@ export function wantFor(state) {
   return null;
 }
 
-export function wantLine(state) {
+export function wantLine(state, now = Date.now()) {
   const wants = activeWants(state);
-  if (!wants.length) return "you do not want anything in particular right now.";
-  const lines = wants.map((want) => {
-    const why = want.why ? ` — because ${want.why}` : "";
-    return `- ${want.text}${why} [${want.kind}]`;
-  });
-  return `things you want right now:\n${lines.join("\n")}`;
+  const recent = (state.wantHistory || [])
+    .slice(-3)
+    .map((want) => `"${want.text}"`)
+    .join(" | ");
+  if (wants.length) {
+    const lines = wants.map((want) => {
+      const why = want.why ? ` — because ${want.why}` : "";
+      return `- ${want.text}${why} [${want.kind}]`;
+    });
+    return `you already have today's want. keep it and do not add another.\n${lines.join(
+      "\n",
+    )}${recent ? `\nrecent wants you have already asked for: ${recent}` : ""}`;
+  }
+  if (!canAddWant(state, now)) {
+    return `you already asked for today's want. you cannot add another until tomorrow.${
+      recent ? `\nrecent wants you have already asked for: ${recent}` : ""
+    }`;
+  }
+  return `today's want is still open. you must add one specific want today. choose something that matters enough to keep all day.${
+    recent ? `\ndo not repeat a recent want: ${recent}` : ""
+  }`;
 }

@@ -97,11 +97,11 @@ draw calls, triangles, phase and the in-world clock.
   **Admin** open as floating windows you can drag by the header and close with
   the ×. Their position and open/closed state survive a reload, and the rail
   buttons reopen them. The world gets the rest of the screen.
-- **Wants are a list of specific requests.** He can ask for an object, a new
-  world feature, a tool, an action, or anything else he can name, with a short
-  reason attached. The **Wants** section in the Now window and the offerings
-  panel show the list; a kept offering that matches one fulfils it, writes a
-  memory and lifts his mood. Wants expire, so the list keeps moving.
+- **One want per real day.** He gets a single specific request at a time — an
+  object, a tool, an action, or a change to the world — with a short reason. The
+  **Wants** section and the offerings panel show it; a kept offering that matches
+  fulfils it, writes a memory and lifts his mood. He cannot choose another until
+  the next real day, so the choice has to be worth keeping.
 - An optional Ollama brain with output validation and fake fallback. The mode
   comes from `PINO_BRAIN=fake|auto|ollama` at startup, or the chip in the HUD
   (`POST /api/admin/brain`). By default the server probes Ollama once.
