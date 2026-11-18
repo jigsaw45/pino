@@ -1019,6 +1019,10 @@ export function createBrain(config = CONFIG) {
   let lastError = null;
   let lastRaw = null;
   let lastLatency = 0;
+  // Auto mode stays auto when Ollama is briefly unreachable. It falls back to
+  // the fake brain for the current think, waits out a short cooldown, then
+  // tries the model again instead of latching onto fake for the session.
+  let retryAt = 0;
   // One generation at a time. A think and a distil arriving together can make
   // Ollama answer 500 on a small machine, which used to silently cost a whole
   // reading. Queueing also makes the latency budget predictable.
@@ -1035,7 +1039,7 @@ export function createBrain(config = CONFIG) {
 
   async function decide(state, now, brief) {
     const started = Date.now();
-    if (mode === "fake") {
+    if (mode === "fake" || Date.now() < retryAt) {
       return { ...fakeDecide(state, now), source: "fake" };
     }
     try {
@@ -1043,14 +1047,17 @@ export function createBrain(config = CONFIG) {
       lastRaw = raw;
       const decision = validateDecision(raw, state, now);
       lastError = null;
+      retryAt = 0;
       return { ...decision, source: "ollama" };
     } catch (error) {
       lastError = error;
       if (!config.brain.fakeFallback) throw error;
-      // Auto means "use Ollama if it is there". Only an unreachable server is
-      // worth giving up on; a model that answered badly just gets another try
-      // on the next think instead of being abandoned for the session.
-      if (mode === "auto" && error.transport) mode = "fake";
+      // Auto means "use Ollama if it is there". Never permanently switch the
+      // mode here: a busy model or a single timeout must not turn the user's
+      // choice into the fake brain forever. Retry after a short cooldown.
+      if (error.transport) {
+        retryAt = Date.now() + (Number(config.brain.retryMs) || 30_000);
+      }
       return { ...fakeDecide(state, now), source: "fake", fallback: true };
     } finally {
       lastLatency = Date.now() - started;
@@ -1067,6 +1074,7 @@ export function createBrain(config = CONFIG) {
       try {
         const text = await oneAtATime(() => ollama.summarize(prompt));
         lastError = null;
+        retryAt = 0;
         return text;
       } catch (error) {
         lastError = error;
@@ -1080,6 +1088,7 @@ export function createBrain(config = CONFIG) {
       try {
         const text = await oneAtATime(() => ollama.write(prompt));
         lastError = null;
+        retryAt = 0;
         return text;
       } catch (error) {
         lastError = error;
@@ -1091,7 +1100,9 @@ export function createBrain(config = CONFIG) {
     async distill(topic, text) {
       if (mode === "fake" || !text) return { facts: [], wonder: "", follow: "" };
       try {
-        return await oneAtATime(() => ollama.distill(topic, text));
+        const result = await oneAtATime(() => ollama.distill(topic, text));
+        retryAt = 0;
+        return result;
       } catch (error) {
         lastError = error;
         return { facts: [], wonder: "", follow: "" };
@@ -1104,6 +1115,7 @@ export function createBrain(config = CONFIG) {
       try {
         const result = await oneAtATime(() => ollama.judge(context));
         lastError = null;
+        retryAt = 0;
         return result;
       } catch (error) {
         lastError = error;
@@ -1117,6 +1129,7 @@ export function createBrain(config = CONFIG) {
       try {
         const result = await oneAtATime(() => ollama.consolidate(prompt));
         lastError = null;
+        retryAt = 0;
         return result;
       } catch (error) {
         lastError = error;
@@ -1125,7 +1138,10 @@ export function createBrain(config = CONFIG) {
     },
     async probe() {
       const ok = await ollama.probe();
-      if (ok) mode = "auto";
+      if (ok) {
+        mode = "auto";
+        retryAt = 0;
+      }
       return ok;
     },
     get mode() {
@@ -1148,6 +1164,7 @@ export function createBrain(config = CONFIG) {
       }
       mode = next;
       lastError = null;
+      retryAt = 0;
     },
   };
 }

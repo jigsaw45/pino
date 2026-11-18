@@ -110,7 +110,9 @@ draw calls, triangles, phase and the in-world clock.
   into a single 24-day archive entry in the same Library.
 - An optional Ollama brain with output validation and fake fallback. The mode
   comes from `PINO_BRAIN=fake|auto|ollama` at startup, or the chip in the HUD
-  (`POST /api/admin/brain`). By default the server probes Ollama once.
+  (`POST /api/admin/brain`). By default the server probes Ollama once. Auto stays
+  auto: a busy or unreachable model falls back for that think, then retries after
+  a 30-second cooldown instead of latching onto the fake brain.
 - **A Pino-style felt model.** A new move gives a small lift; a setback weighs
   7.5× more. Repeating the *same exact thing* with nothing changed earns
   nothing, then turns into a rut and lowers mood. Looking at different things,
@@ -291,8 +293,10 @@ ollama serve
 
 Then start the server; it probes `127.0.0.1:11434` once and switches to `auto`
 when Ollama answers. Set `CONFIG.brain.model` to your model. Without Ollama the
-server runs on the fake brain. `PINO_BRAIN=fake` forces fake, and the HUD chip
-cycles fake / auto / ollama at runtime.
+server starts on the fake brain. `PINO_BRAIN=fake` forces fake, and the HUD chip
+cycles fake / auto / ollama at runtime. Once auto is selected it stays selected:
+if a model call fails, that turn uses the fake brain and the next model attempt
+is made after a short cooldown.
 
 On Windows the `OllamaSetup.exe` installer needs admin rights. This machine runs
 Ollama from the standalone zip instead, no elevation needed:

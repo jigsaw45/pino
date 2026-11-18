@@ -91,6 +91,9 @@ export const CONFIG = {
     maxTokens: 200,
     temperature: 0.7,
     keepAlive: "1h",
+    // After an unreachable or busy Ollama, keep auto mode but wait this long
+    // before trying again. One failed call must not disable the real brain.
+    retryMs: 30000,
     fakeFallback: true,
   },
 
