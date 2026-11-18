@@ -363,12 +363,9 @@ export function buildBrief(state, now, world = null) {
     "if you choose order_food, name the dish you want in food. the restaurant can make any dish.",
     "if you choose look_up, you will walk to the internet cafe first and read the page when you arrive.",
   ];
-  if (
-    canAddWant(state, now) &&
-    (!Array.isArray(state.wants) || state.wants.length === 0)
-  ) {
+  if (canAddWant(state, now)) {
     lines.push(
-      "today's want is still open. put one specific want in want.text now; this is your one request for the day.",
+      "today's one new want is still open. put one specific want in want.text now; this is your one request for the day.",
     );
   }
   const previous = state.log.at(-1);

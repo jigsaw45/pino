@@ -6,6 +6,7 @@ import { fakeDecide } from "../src/brain.js";
 import {
   addWant,
   canAddWant,
+  completeWant,
   fulfillWant,
   makeWant,
   tickWants,
@@ -62,7 +63,7 @@ test("a bare phrase from a small model is turned into a first-person want", () =
   );
 });
 
-test("only one new want per real day, and the old one moves to history", () => {
+test("one new want per day, but unresolved wants stack", () => {
   const state = fresh();
   addWant(state, { text: "I want to walk on water", why: "The pond looks close." }, 1000);
   assert.equal(canAddWant(state, 1000 + 60 * 60 * 1000), false);
@@ -78,8 +79,9 @@ test("only one new want per real day, and the old one moves to history", () => {
     1000 + CONFIG.want.everyMs + 1,
   );
   assert.ok(next);
-  assert.equal(state.wants[0].text, "I want a red kite");
-  assert.equal(state.wantHistory.at(-1).replaced, true);
+  assert.equal(state.wants.length, 2);
+  assert.equal(state.wants[0].text, "I want to walk on water");
+  assert.equal(state.wants[1].text, "I want a red kite");
 });
 
 test("a want already in recent history is not repeated", () => {
@@ -179,17 +181,60 @@ test("the fake brain only asks while today's want is open", () => {
   }
 });
 
+test("resolving a want records the note and leaves the other wants active", () => {
+  const state = fresh();
+  addWant(state, { text: "I want to walk on water", why: "The pond." }, 1000);
+  addWant(
+    state,
+    { text: "I want a red kite", why: "The sky." },
+    1000 + CONFIG.want.everyMs + 1,
+  );
+  const done = completeWant(
+    state,
+    { id: state.wants[0].id, note: "Someone built a little bridge over the pond.", by: "a visitor" },
+    2000,
+  );
+  assert.ok(done);
+  assert.equal(state.wants.length, 1);
+  assert.equal(state.wants[0].text, "I want a red kite");
+  assert.equal(state.wantHistory.at(-1).fulfilled, true);
+  assert.match(state.wantHistory.at(-1).resolution, /bridge/);
+});
+
+test("the active shelf is capped", () => {
+  const state = fresh();
+  for (let i = 0; i < CONFIG.want.maxActive; i += 1) {
+    addWant(
+      state,
+      { text: `I want a numbered stone ${i}` },
+      1000 + i * CONFIG.want.everyMs,
+    );
+  }
+  assert.equal(state.wants.length, CONFIG.want.maxActive);
+  assert.equal(
+    addWant(
+      state,
+      { text: "I want one more numbered stone" },
+      1000 + (CONFIG.want.maxActive + 1) * CONFIG.want.everyMs,
+    ),
+    null,
+  );
+});
+
 test("wantLine explains the once-a-day rule", () => {
   const state = fresh();
-  assert.match(wantLine(state, 1000), /one specific want today/);
+  assert.match(wantLine(state, 1000), /one new want/);
   addWant(
     state,
     { text: "I want a quiet place.", why: "The yard is loud today.", kind: "world" },
     1000,
   );
   const line = wantLine(state, 2000);
-  assert.match(line, /already have today's want/);
+  assert.match(line, /cannot add another until tomorrow/);
   assert.match(line, /I want a quiet place/);
+  const tomorrow = wantLine(state, CONFIG.want.everyMs + 2000);
+  assert.match(tomorrow, /one new want is still open/);
+  assert.match(tomorrow, /still carrying/);
   state.wants = [];
   assert.match(wantLine(state, 2000), /cannot add another until tomorrow/);
 });

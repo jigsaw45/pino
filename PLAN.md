@@ -334,10 +334,13 @@ probe from the page any more, so the browser console stays clean.
 - **Preferences:** a window ranks the memories with the most strength/recall and
   the activities chosen most often. Both lists are derived from lived state, not
   hand-written labels.
-- **Wants:** one active request per real day, with a reason and a kind
-  (`world`, `tool`, `action`, `object`, `anything`). The model is told it can ask
-  for anything but must be specific, cannot use schema words like "feature" or
-  "field", and cannot repeat a recent want. A matching kept offering fulfils it.
+- **Wants:** one new request per real day, stacked while unresolved. Each has a
+  reason and a kind. A **Mark resolved** note moves it to the Library. The model
+  must be specific, cannot use schema words, and cannot repeat a recent want.
+- **Library and journal compaction:** each in-world day compacts its journal into
+  one daily summary. Every 24 daily summaries compress into one archive entry.
+  Completed wants and day-cycle entries share `data/library.json` and the
+  `/library` page.
 - **Writings:** a `write` action produces a grounded piece with a title, kind,
   body and 0–1 love score. Every piece is saved as markdown under
   `data/writings/`; pieces above `CONFIG.writing.publishAbove` are posted to
@@ -369,7 +372,7 @@ probe from the page any more, so the browser console stays clean.
   network is refused.
 - **Mind.** The store starts empty; there are no hand-written lines. Sleep at
   23:00 (forced with the Admin button) produced the first first-person memory
-  from the day log, and strength decayed as expected. 97 tests pass, including
+  from the day log, and strength decayed as expected. 102 tests pass, including
   section caps, revisions, associative recall, the consolidation parser and the
   markdown mirror.
 - **M8.** A real HTTP run left an offering, the creature noticed it, walked over

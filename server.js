@@ -76,6 +76,45 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+function libraryPage(entries) {
+  const cards = entries
+    .map(
+      (entry) => `<article>
+        <h2>${escapeHtml(entry.title)}</h2>
+        <p class="meta">${escapeHtml(
+          entry.kind === "want" ? "completed want" : "24-day archive",
+        )} · ${new Date(entry.at).toLocaleString()}</p>
+        <p>${escapeHtml(entry.summary).replaceAll("\n", "<br>")}</p>
+        ${entry.body ? `<details><summary>the working</summary><p>${escapeHtml(entry.body).replaceAll("\n", "<br>")}</p></details>` : ""}
+      </article>`,
+    )
+    .join("");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wamdarius — library</title>
+<style>
+  body { margin: 0; background: #eef1f8; color: #232b3d; font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 22px 80px; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  .intro { color: #7b87a0; margin: 0 0 30px; }
+  article { background: #fff; border-radius: 20px; padding: 24px 26px; margin: 0 0 18px; box-shadow: 0 10px 26px rgba(35,53,92,.08); }
+  h2 { margin: 0 0 4px; font-size: 21px; }
+  .meta { color: #7b87a0; font-size: 12px; margin: 0 0 14px; }
+  p { margin: 0 0 12px; }
+  details { margin-top: 10px; color: #7b87a0; }
+  .empty { background: #fff; border-radius: 20px; padding: 26px; color: #7b87a0; }
+</style>
+</head>
+<body><main>
+<h1>Wamdarius — library</h1>
+<p class="intro">Completed wants and the long stretches of his life.</p>
+${cards || '<div class="empty">Nothing archived yet.</div>'}
+</main></body></html>`;
+}
+
 function writingsPage(pieces) {
   const cards = pieces
     .map(
@@ -223,6 +262,8 @@ const sim = createSim({
         entries: sim.state.journal,
         buffered: sim.state.journalBuffer.length,
         nextAt: sim.journal.nextAt,
+        days: sim.journal.days,
+        cycles: sim.journal.cycles,
       });
     } else if (type === "memory") {
       broadcast("memory", memoryPayload());
@@ -232,6 +273,8 @@ const sim = createSim({
       broadcastOfferings();
     } else if (type === "writings") {
       broadcast("writings", sim.writingsPayload());
+    } else if (type === "library") {
+      broadcast("library", sim.libraryPayload());
     }
   },
 });
@@ -254,6 +297,8 @@ function statePayload() {
       entries: sim.state.journal,
       buffered: sim.state.journalBuffer.length,
       nextAt: sim.journal.nextAt,
+      days: sim.journal.days,
+      cycles: sim.journal.cycles,
     },
     memory: memoryPayload(),
   };
@@ -355,12 +400,19 @@ const server = createServer(async (req, res) => {
         entries: sim.state.journal,
         buffered: sim.state.journalBuffer.length,
         nextAt: sim.journal.nextAt,
+        days: sim.journal.days,
+        cycles: sim.journal.cycles,
       });
       return;
     }
 
     if (url.pathname === "/api/writings") {
       sendJson(res, 200, sim.writingsPayload());
+      return;
+    }
+
+    if (url.pathname === "/api/library") {
+      sendJson(res, 200, sim.libraryPayload());
       return;
     }
 
@@ -418,6 +470,29 @@ const server = createServer(async (req, res) => {
         ok: false,
         error: "chat was removed; leave an offering instead",
       });
+      return;
+    }
+
+    if (url.pathname === "/api/wants/resolve") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
+        return;
+      }
+      const body = await readBody(req);
+      const note = String(body?.note || "").trim().slice(0, 500);
+      if (note.length < 3) {
+        sendJson(res, 400, {
+          ok: false,
+          error: "say what you did to solve it first",
+        });
+        return;
+      }
+      const result = sim.resolveWant(
+        String(body?.id || ""),
+        note,
+        "a visitor",
+      );
+      sendJson(res, result.ok ? 200 : 404, result);
       return;
     }
 
@@ -707,6 +782,11 @@ const server = createServer(async (req, res) => {
 
     if (url.pathname === "/writings" || url.pathname === "/writings/") {
       sendHtml(res, 200, writingsPage(sim.publishedWritings()));
+      return;
+    }
+
+    if (url.pathname === "/library" || url.pathname === "/library/") {
+      sendHtml(res, 200, libraryPage(sim.libraryPayload().entries));
       return;
     }
 

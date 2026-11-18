@@ -504,6 +504,26 @@
       .want-kind { font-size: 10px; padding: 2px 8px; margin-right: 4px; }
       .want-recent { margin-top: 14px; }
       .want-scope { margin-top: 10px; }
+      .want-resolve { margin-top: 8px; }
+      .want-resolve textarea {
+        width: 100%;
+        min-height: 54px;
+        resize: vertical;
+        border: 0;
+        border-radius: 12px;
+        padding: 8px 10px;
+        font: inherit;
+        font-size: 12.5px;
+        color: var(--text);
+        background: var(--panel);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .want-resolve textarea:focus {
+        outline: none;
+        box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+      }
+      .want-resolve .btn { margin-top: 6px; padding: 6px 12px; font-size: 12px; }
+      .want-resolve-error { color: #c94f47; }
       .want-offer .btn { margin-top: 8px; }
       .pref-memories li { line-height: 1.45; }
       .pref-activities li { line-height: 1.5; }
@@ -920,6 +940,9 @@
           <button class="rail-btn" type="button" data-open="writings" aria-pressed="false" title="Writings">
             <span class="rail-icon">✎</span><span>Writings</span>
           </button>
+          <button class="rail-btn" type="button" data-open="library" aria-pressed="false" title="Library">
+            <span class="rail-icon">▤</span><span>Library</span>
+          </button>
           <button class="rail-btn" type="button" data-open="memory" aria-pressed="false" title="Memory">
             <span class="rail-icon">❖</span><span>Memory</span>
           </button>
@@ -980,6 +1003,16 @@
           </header>
           <div class="window-body">
             <div data-part="writings"></div>
+          </div>
+        </section>
+
+        <section class="panel window" data-panel="library" hidden>
+          <header class="window-head">
+            <span class="window-title">Library</span>
+            <button class="window-close" type="button" data-close aria-label="Close Library">×</button>
+          </header>
+          <div class="window-body">
+            <div data-part="library"></div>
           </div>
         </section>
 

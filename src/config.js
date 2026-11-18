@@ -177,13 +177,13 @@ export const CONFIG = {
     orderHungerAbove: 0.35,
   },
 
-  // Wants are one specific request per real day. The long life is the point:
-  // he has to choose something that matters enough to keep all day.
+  // Wants: one new request per real day, but unresolved wants stack up. The
+  // library keeps the ones that get done, with the note that resolved them.
   want: {
-    ttlMs: 24 * 60 * 60 * 1000,
+    ttlMs: 30 * 24 * 60 * 60 * 1000,
     everyMs: 24 * 60 * 60 * 1000,
-    maxActive: 1,
-    maxHistory: 14,
+    maxActive: 12,
+    maxHistory: 30,
     maxChars: 160,
     maxWhyChars: 160,
     maxPerThink: 1,
@@ -226,6 +226,14 @@ export const CONFIG = {
     publishAbove: 0.72,
     maxPieces: 40,
     maxDrafts: 20,
+  },
+
+  // The archive: completed wants plus one compressed entry for every 24
+  // in-world days (one real day).
+  library: {
+    maxEntries: 300,
+    daysPerCycle: 24,
+    maxSummaryChars: 1200,
   },
 
   economy: {

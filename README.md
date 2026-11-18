@@ -97,11 +97,16 @@ draw calls, triangles, phase and the in-world clock.
   **Admin** open as floating windows you can drag by the header and close with
   the ×. Their position and open/closed state survive a reload, and the rail
   buttons reopen them. The world gets the rest of the screen.
-- **One want per real day.** He gets a single specific request at a time — an
-  object, a tool, an action, or a change to the world — with a short reason. The
-  **Wants** section and the offerings panel show it; a kept offering that matches
-  fulfils it, writes a memory and lifts his mood. He cannot choose another until
-  the next real day, so the choice has to be worth keeping.
+- **One new want per real day, stacked.** Unresolved wants stay on the shelf, so
+  more than one can be active at once. Each has a specific request, a short
+  reason, and a **Mark resolved** box: write what you did to solve it, and the
+  note goes with the want into the **Library**.
+- **A Library.** Completed wants and compressed spans of his life share one
+  archive window and `/library` page. Each completed want keeps the note that
+  resolved it; every 24 in-world days become one compressed entry.
+- **Compacted journal.** At the end of each in-world day the journal is reduced
+  to one daily summary. After 24 of those daily summaries, they are compressed
+  into a single 24-day archive entry in the same Library.
 - An optional Ollama brain with output validation and fake fallback. The mode
   comes from `PINO_BRAIN=fake|auto|ollama` at startup, or the chip in the HUD
   (`POST /api/admin/brain`). By default the server probes Ollama once.
@@ -204,6 +209,10 @@ The viewer uses these; they are also the debug surface (there is no
 - `GET /api/journal`, `GET /api/memory` — the mind, sections and today's log.
 - `GET /api/writings` — drafts and posted pieces; `GET /writings` is the public
   reading page.
+- `GET /api/library` — completed wants and 24-day archive entries;
+  `GET /library` is the public archive page.
+- `POST /api/wants/resolve` `{id, note}` — mark a want resolved with the note
+  describing what was done.
 - `POST /api/message` — **removed in M8**; returns 404. Use offerings instead.
 - `POST /api/memory/ask` `{q}` — recall and reinforce matching memories.
 - `GET /api/memory/recall?q=…&limit=3` — the same matcher, diagnostic.
@@ -237,6 +246,7 @@ real authentication.
 - `src/memory.js` — memory entries, sections, caps, decay, recall and markdown.
 - `src/mind.js` — the store, daily log, sleep consolidation and markdown files.
 - `src/writings.js` — writing prompts, parsing, love scores and markdown docs.
+- `src/library.js` — completed wants and 24-day archive entries.
 - `src/economy.js` — ledger, goods, creations, approvals, fake market and SVG
   art.
 - `src/sim.js` — the server-owned loop: world step, tick, think, read, learn,

@@ -91,7 +91,7 @@ import {
   needsOffer,
   tickNeeds,
 } from "./needs.js";
-import { addWant, canAddWant, normalizeWant, tickWants, wantFor } from "./wants.js";
+import { addWant, canAddWant, completeWant, normalizeWant, tickWants, wantFor } from "./wants.js";
 import { buildNarrative } from "./narrative.js";
 import { groundDecision } from "./grounding.js";
 import {
@@ -105,6 +105,11 @@ import {
   wordCount,
   writingMarkdown,
 } from "./writings.js";
+import {
+  libraryMarkdown,
+  makeLibraryEntry,
+  normalizeLibraryEntry,
+} from "./library.js";
 import { applyTuning, resetTuning, tuningValues } from "./tuning.js";
 import {
   applyApproval,
@@ -293,6 +298,8 @@ async function loadJournalStore(now) {
     entries: entries.slice(-CONFIG.journal.maxEntries),
     buffer: buffer.slice(-CONFIG.journal.bufferMax),
     nextAt: finite(raw?.nextAt, now + CONFIG.journal.everyMin * 60000),
+    days: Array.isArray(raw?.days) ? raw.days.slice(-48) : [],
+    cycles: Math.max(0, Math.floor(finite(raw?.cycles, 0))),
   };
 }
 
@@ -304,6 +311,17 @@ async function loadWritingStore(now) {
       .map((piece) => normalizeWriting(piece, now))
       .filter(Boolean)
       .slice(-CONFIG.writing.maxPieces),
+  };
+}
+
+async function loadLibraryStore(now) {
+  const raw = await readJson("library.json", null);
+  const entries = Array.isArray(raw?.entries) ? raw.entries : [];
+  return {
+    entries: entries
+      .map((entry) => normalizeLibraryEntry(entry, now))
+      .filter(Boolean)
+      .slice(-CONFIG.library.maxEntries),
   };
 }
 
@@ -321,7 +339,13 @@ async function loadWorldManifest() {
 export function createSim({ now = Date.now(), onEvent = () => {}, log = console } = {}) {
   const brain = createBrain(CONFIG);
   const state = createState(now);
-  const journal = { entries: [], buffer: [], nextAt: 0 };
+  const journal = {
+    entries: [],
+    buffer: [],
+    nextAt: 0,
+    days: [],
+    cycles: 0,
+  };
   let mind = emptyMind(now);
   let sleeping = false;
   let world = null;
@@ -357,6 +381,10 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   let writingBusy = false;
   let writingsDirty = false;
   let writingsSavedAt = 0;
+  let library = [];
+  let libraryDirty = false;
+  let librarySavedAt = 0;
+  let summarizingDay = false;
 
   function notify(type) {
     try {
@@ -484,6 +512,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       entries: state.journal,
       buffer: state.journalBuffer,
       nextAt: journal.nextAt,
+      days: journal.days,
+      cycles: journal.cycles,
     }).catch((error) => {
       log.warn?.("could not save journal:", error?.message || error);
     });
@@ -502,6 +532,22 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       ...docs,
     ]).catch((error) => {
       log.warn?.("could not save writings:", error?.message || error);
+    });
+  }
+
+  function saveLibrary() {
+    libraryDirty = false;
+    librarySavedAt = Date.now();
+    const docs = library.map((entry) =>
+      writeText(`library/${entry.id}.md`, libraryMarkdown(entry)).catch(
+        () => {},
+      ),
+    );
+    return Promise.all([
+      writeJson("library.json", { version: 1, entries: library }),
+      ...docs,
+    ]).catch((error) => {
+      log.warn?.("could not save library:", error?.message || error);
     });
   }
 
@@ -524,6 +570,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       saveJournal(),
       saveOfferings(),
       saveWritings(),
+      saveLibrary(),
     ]);
     return { ok: true };
   }
@@ -831,6 +878,83 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         }, 0);
       }
     }
+  }
+
+  function libraryPayload() {
+    return {
+      ok: true,
+      entries: library
+        .slice()
+        .sort((a, b) => b.at - a.at)
+        .map((entry) => ({ ...entry })),
+    };
+  }
+
+  function archiveWant(want, { note, by, at = Date.now(), memory = true } = {}) {
+    if (!want) return null;
+    const resolution =
+      String(note || "").replace(/\s+/g, " ").trim().slice(0, 500) ||
+      want.resolution ||
+      "It got done.";
+    const entry = makeLibraryEntry(
+      {
+        kind: "want",
+        title: want.text,
+        summary: resolution,
+        body: want.why || "",
+        at,
+        meta: {
+          wantKind: want.kind || "anything",
+          askedAt: want.at || 0,
+          resolvedBy: by || want.fulfilledBy || "a visitor",
+        },
+      },
+      at,
+    );
+    if (!entry) return null;
+    library = [entry, ...library].slice(-CONFIG.library.maxEntries);
+    libraryDirty = true;
+    saveLibrary();
+    if (memory && state.memory) {
+      const result = addMemory(state.memory, {
+        section: "memory",
+        about: "wants",
+        text: `I wanted ${want.text
+          .replace(/^I want\s+/i, "")
+          .replace(/[.!?]+$/, "")}. ${resolution}`,
+        source: `want:${want.id}`,
+        strength: 0.85,
+      });
+      state.memory = result.memories;
+      mind.memories = result.memories;
+      memoryDirty = true;
+      saveMemory();
+    }
+    notify("library");
+    notify("state");
+    if (memory) notify("memory");
+    return entry;
+  }
+
+  function resolveWant(id, note, by = "a visitor", at = Date.now()) {
+    const completed = completeWant(state, { id, note, by }, at);
+    if (!completed) return { ok: false, error: "no such want" };
+    const entry = archiveWant(completed, { note, by, at });
+    appendDayEntry(mind, {
+      at,
+      clock: formatClock(state.clockMinutes),
+      action: "want",
+      target: "resolved",
+      feeling: "satisfied",
+      thought: `I wanted ${completed.text
+        .replace(/^I want\s+/i, "")
+        .replace(/[.!?]+$/, "")}. ${String(note || "").slice(0, 200)}`,
+      kind: "want",
+    });
+    markDirty();
+    saveWorld();
+    notify("state");
+    return { ok: true, want: completed, entry };
   }
 
   function writingsPayload() {
@@ -1165,7 +1289,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       } else {
         text = templateSummary(state, span);
       }
-      addSummary(state, { ...span, text, source });
+      addSummary(state, { ...span, text, source, day: mind.dayIndex });
       journal.entries = state.journal;
       await saveJournal();
       // Recall mutates lastUsedAt/uses; persisting once per window keeps decay
@@ -1178,6 +1302,129 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       return true;
     } finally {
       flushing = false;
+    }
+  }
+
+  function daySummaryText(entries, dayLog) {
+    const thoughts = dayLog
+      .filter((entry) => entry.thought)
+      .slice(-6)
+      .map((entry) => entry.thought);
+    if (thoughts.length) return thoughts.join(" ");
+    const texts = entries.map((entry) => entry.text);
+    if (texts.length) return texts.join(" ");
+    return "A quiet day. I mostly stayed with the yard.";
+  }
+
+  async function compressDayCycle() {
+    if (journal.days.length < CONFIG.library.daysPerCycle) return;
+    const batch = journal.days.slice(0, CONFIG.library.daysPerCycle);
+    const fromDay = batch[0]?.day ?? 0;
+    const toDay = batch.at(-1)?.day ?? fromDay;
+    const joined = batch
+      .map((day) => `day ${day.day}: ${day.text}`)
+      .join("\n");
+    let text = "";
+    try {
+      text = await brain.summarize(
+        [
+          CREATURE.persona,
+          `you are ${CREATURE.name}. Compress these ${batch.length} in-world days into one short first-person passage, 120-180 words.`,
+          "Keep the emotional throughline and the things that changed. Do not list every day. No headings, no json.",
+          joined,
+        ].join("\n\n"),
+      );
+    } catch {
+      text = "";
+    }
+    if (!text) {
+      text = joined
+        .replace(/day \d+:\s*/gi, "")
+        .split(/(?<=\.)\s+/)
+        .slice(0, 10)
+        .join(" ")
+        .slice(0, CONFIG.library.maxSummaryChars);
+    }
+    const entry = makeLibraryEntry(
+      {
+        kind: "day-cycle",
+        title: `Days ${fromDay}–${toDay}`,
+        summary: text,
+        body: joined,
+        at: Date.now(),
+        meta: { fromDay, toDay, days: batch.length },
+      },
+      Date.now(),
+    );
+    if (entry) {
+      library = [entry, ...library].slice(-CONFIG.library.maxEntries);
+      libraryDirty = true;
+      await saveLibrary();
+      notify("library");
+    }
+    journal.days = journal.days.slice(CONFIG.library.daysPerCycle);
+    journal.cycles += 1;
+    journalDirty = true;
+    await saveJournal();
+    notify("journal");
+  }
+
+  async function summarizeDay(dayIndex, dayLog = []) {
+    if (!ready || summarizingDay) return false;
+    summarizingDay = true;
+    try {
+      const entries = journal.entries.filter((entry) => entry.day === dayIndex);
+      const material = entries.map((entry) => entry.text).join("\n");
+      const actions = dayLog
+        .filter((entry) => entry.kind === "action")
+        .slice(-30)
+        .map(
+          (entry) =>
+            `${entry.clock || ""} ${entry.action || ""}${
+              entry.target ? ` ${entry.target}` : ""
+            }${entry.thought ? ` — ${entry.thought}` : ""}`,
+        )
+        .join("\n");
+      let text = "";
+      let source = "template";
+      try {
+        text = await brain.summarize(
+          [
+            CREATURE.persona,
+            `you are ${CREATURE.name}. Summarize in-world day ${dayIndex} in 2-3 first-person sentences.`,
+            "Say what happened and how it felt. Do not list every action. No headings, no json.",
+            material ? `the day's journal:\n${material}` : "",
+            actions ? `the day's actions:\n${actions}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+        );
+        if (text) source = "ollama";
+      } catch {
+        text = "";
+      }
+      if (!text) text = daySummaryText(entries, dayLog);
+      const summary = {
+        day: dayIndex,
+        at: Date.now(),
+        text: String(text).slice(0, CONFIG.library.maxSummaryChars),
+        source,
+        count: entries.length,
+      };
+      journal.days = [...journal.days, summary].slice(-48);
+      journalDirty = true;
+      await writeText(
+        `days/day-${String(dayIndex).padStart(4, "0")}-summary.md`,
+        `# day ${dayIndex}\n\n${summary.text}\n`,
+      ).catch(() => {});
+      await saveJournal();
+      notify("journal");
+      if (journal.days.length >= CONFIG.library.daysPerCycle) {
+        await compressDayCycle();
+      }
+      return true;
+    } finally {
+      summarizingDay = false;
     }
   }
 
@@ -1198,6 +1445,12 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         const result = applyVerdict(state, offeringStores, focus.id, verdict, at);
         mind.memories = state.memory;
         if (result?.wantFulfilled) {
+          archiveWant(result.wantFulfilled, {
+            note: `A visitor left ${focus.text || "something"} and I kept it.`,
+            by: focus.from || "a visitor",
+            at,
+            memory: false,
+          });
           appendDayEntry(mind, {
             at,
             clock: formatClock(state.clockMinutes),
@@ -1308,9 +1561,13 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     const nextClock = advanceClock(beforeClock, dt);
     if (nextClock < beforeClock) {
       const finished = mind.dayIndex;
+      const dayLog = mind.dayLog.slice();
       mind.dayIndex = finished + 1;
       archiveDay(mind, finished).catch((error) => {
         log.warn?.("could not archive day:", error?.message || error);
+      });
+      summarizeDay(finished, dayLog).catch((error) => {
+        log.warn?.("could not summarize day:", error?.message || error);
       });
       notify("memory");
     }
@@ -1410,6 +1667,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       if (memoryDirty && at - memorySavedAt > AUTOSAVE_MS) saveMemory();
       if (journalDirty && at - journalSavedAt > AUTOSAVE_MS) saveJournal();
       if (writingsDirty && at - writingsSavedAt > AUTOSAVE_MS) saveWritings();
+      if (libraryDirty && at - librarySavedAt > AUTOSAVE_MS) saveLibrary();
       if (offeringDirty && at - offeringsSavedAt > AUTOSAVE_MS) saveOfferings();
       notify("state");
     } finally {
@@ -1445,12 +1703,22 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     journal.entries = savedJournal.entries;
     journal.buffer = savedJournal.buffer;
     journal.nextAt = savedJournal.nextAt;
+    journal.days = savedJournal.days;
+    journal.cycles = savedJournal.cycles;
     state.journal = journal.entries;
     state.journalBuffer = journal.buffer;
     state.journalNextAt = journal.nextAt;
 
     const savedWritings = await loadWritingStore(at);
     writings = savedWritings.pieces;
+
+    const savedLibrary = await loadLibraryStore(at);
+    library = savedLibrary.entries;
+    if (journal.days.length >= CONFIG.library.daysPerCycle) {
+      compressDayCycle().catch((error) => {
+        log.warn?.("could not compress day cycle:", error?.message || error);
+      });
+    }
 
     mind = await loadMind(at);
     state.memory = mind.memories;
@@ -1478,10 +1746,12 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     await saveJournal();
     await saveOfferings();
     await saveWritings();
+    await saveLibrary();
     notify("state");
     notify("journal");
     notify("memory");
     notify("writings");
+    notify("library");
     return { state, journal, mind };
   }
 
@@ -1524,8 +1794,11 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       entries: state.journal,
       buffer: state.journalBuffer,
       nextAt: journal.nextAt,
+      days: journal.days,
+      cycles: journal.cycles,
     });
     writeJsonSync("writings.json", { version: 1, pieces: writings });
+    writeJsonSync("library.json", { version: 1, entries: library });
     writeJsonSync("offerings.json", {
       version: 1,
       offerings: offeringStores.offerings,
@@ -1575,6 +1848,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.journalBuffer = [];
     journal.entries = state.journal;
     journal.buffer = state.journalBuffer;
+    journal.days = [];
+    journal.cycles = 0;
     saveJournal();
     notify("journal");
     notify("state");
@@ -1866,6 +2141,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     startWriting,
     writingsPayload,
     publishedWritings,
+    libraryPayload,
+    resolveWant,
     flushJournal,
     sweepMemory,
     act,

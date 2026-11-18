@@ -131,6 +131,7 @@ export function addSummary(state, summary) {
     source: summary.source,
     stats: summary.stats,
     points: summary.points,
+    day: Number.isFinite(summary.day) ? summary.day : undefined,
   };
   state.journal = [...state.journal, entry].slice(-CONFIG.journal.maxEntries);
   return entry;

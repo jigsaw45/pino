@@ -278,9 +278,9 @@ export function canAddWant(state, now = Date.now()) {
   return !last || now - last >= CONFIG.want.everyMs;
 }
 
-// One want per real day. Repeating the same want refreshes its reason but does
-// not reset the day, and a want that already exists in recent history is
-// refused so the list does not fill with the same request.
+// One new want per real day, but unresolved wants stack. Repeating the same
+// want refreshes its reason, a want in recent history is refused, and a full
+// shelf refuses another until one is resolved.
 export function addWant(state, request, now = Date.now()) {
   const next = normalizeWant(request, now);
   if (!next) return null;
@@ -293,13 +293,8 @@ export function addWant(state, request, now = Date.now()) {
   }
   if (!canAddWant(state, now)) return null;
   if (repeatsHistory(state, next)) return null;
-  if (wants.length) {
-    for (const want of wants) {
-      pushHistory(state, want, now, { expired: false, replaced: true });
-    }
-    state.wants = [];
-  }
-  state.wants.push(next);
+  if (wants.length >= CONFIG.want.maxActive) return null;
+  state.wants = [...wants, next];
   state.lastWantAt = now;
   return next;
 }
@@ -352,10 +347,32 @@ export function fulfillWant(state, { text, by }, now = Date.now()) {
   if (!fulfilled) return null;
   fulfilled.fulfilledAt = now;
   fulfilled.fulfilledBy = clean(by, 80) || "a visitor";
-  pushHistory(state, fulfilled, now, { fulfilled: true });
+  fulfilled.resolution = `A visitor left ${clean(text, 200)} and I kept it.`;
+  pushHistory(state, fulfilled, now, {
+    fulfilled: true,
+    resolution: fulfilled.resolution,
+  });
   state.wants = wants.filter((want) => want !== fulfilled);
   state.emotions.joy = clamp01((state.emotions.joy || 0) + 0.05);
   return fulfilled;
+}
+
+export function completeWant(state, { id, text, note, by }, now = Date.now()) {
+  const wants = activeWants(state);
+  const wanted = wants.find(
+    (want) => (id && want.id === id) || (text && want.text === text),
+  );
+  if (!wanted) return null;
+  wanted.fulfilledAt = now;
+  wanted.fulfilledBy = clean(by, 80) || "a visitor";
+  wanted.resolution = clean(note, CONFIG.want.maxWhyChars) || "It got done.";
+  pushHistory(state, wanted, now, {
+    fulfilled: true,
+    resolution: wanted.resolution,
+  });
+  state.wants = wants.filter((want) => want !== wanted);
+  state.emotions.joy = clamp01((state.emotions.joy || 0) + 0.05);
+  return wanted;
 }
 
 // The fake brain asks for something when a need is loud enough. The text is
@@ -418,21 +435,16 @@ export function wantLine(state, now = Date.now()) {
     .slice(-3)
     .map((want) => `"${want.text}"`)
     .join(" | ");
-  if (wants.length) {
-    const lines = wants.map((want) => {
-      const why = want.why ? ` — because ${want.why}` : "";
-      return `- ${want.text}${why} [${want.kind}]`;
-    });
-    return `you already have today's want. keep it and do not add another.\n${lines.join(
-      "\n",
-    )}${recent ? `\nrecent wants you have already asked for: ${recent}` : ""}`;
-  }
+  const lines = wants.map((want) => {
+    const why = want.why ? ` — because ${want.why}` : "";
+    return `- ${want.text}${why} [${want.kind}]`;
+  });
   if (!canAddWant(state, now)) {
     return `you already asked for today's want. you cannot add another until tomorrow.${
-      recent ? `\nrecent wants you have already asked for: ${recent}` : ""
-    }`;
+      lines.length ? `\nstill on your shelf:\n${lines.join("\n")}` : ""
+    }${recent ? `\nrecent wants you have already asked for: ${recent}` : ""}`;
   }
-  return `today's want is still open. you must add one specific want today. choose something that matters enough to keep all day.${
-    recent ? `\ndo not repeat a recent want: ${recent}` : ""
-  }`;
+  return `today's one new want is still open. name something specific that matters enough to keep all day.${
+    lines.length ? `\nyou are still carrying:\n${lines.join("\n")}` : ""
+  }${recent ? `\ndo not repeat a recent want: ${recent}` : ""}`;
 }

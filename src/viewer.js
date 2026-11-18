@@ -43,14 +43,17 @@ if (params.get("debug") === "1") {
 }
 
 const parts = {};
+const wantNotes = new Map();
 const WINDOW_KEY = "wamdarius.windows.v2";
-const WINDOW_ORDER = ["now", "offerings", "journal", "writings", "memory", "preferences", "admin"];
+const WINDOW_ORDER = ["now", "offerings", "journal", "writings", "library", "memory", "preferences", "admin"];
 const windowEls = new Map();
 let windowPrefs = {};
 let zTop = 30;
 let activeWindow = "now";
 let journalEntries = [];
+let journalDays = [];
 let writingPieces = [];
+let libraryEntries = [];
 let memoryItems = [];
 let memoryMeta = {
   forgotten: 0,
@@ -220,6 +223,10 @@ function refreshWindow(name) {
     renderWritings();
     refreshWritings();
   }
+  if (name === "library") {
+    renderLibrary();
+    refreshLibrary();
+  }
   if (name === "memory") {
     renderMemory();
     refreshMemory();
@@ -340,6 +347,43 @@ function initHud() {
   parts.tagline.textContent = CREATURE.tagline;
   parts.avatar.textContent = CREATURE.name.slice(0, 1).toUpperCase();
   parts.modeChip = parts.mode.closest("button");
+
+  parts.want?.addEventListener("input", (event) => {
+    const field = event.target.closest("[data-resolve-note]");
+    if (!field) return;
+    wantNotes.set(field.dataset.resolveNote, field.value);
+  });
+  parts.want?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-resolve-want]");
+    if (!button) return;
+    const id = button.dataset.resolveWant;
+    const field = parts.want.querySelector(
+      `[data-resolve-note="${CSS.escape(id)}"]`,
+    );
+    const note = String(field?.value || wantNotes.get(id) || "").trim();
+    const error = button.parentElement?.querySelector("[data-resolve-error]");
+    if (note.length < 3) {
+      if (error) {
+        error.hidden = false;
+        error.textContent = "Say what you did to solve it first.";
+      }
+      field?.focus();
+      return;
+    }
+    button.disabled = true;
+    postJson("/api/wants/resolve", { id, note })
+      .then(() => {
+        wantNotes.delete(id);
+        return Promise.all([refreshAll(), refreshLibrary()]);
+      })
+      .catch((err) => {
+        button.disabled = false;
+        if (error) {
+          error.hidden = false;
+          error.textContent = err.message;
+        }
+      });
+  });
 
   initWindows();
 
@@ -485,6 +529,8 @@ const WANT_KIND_LABELS = {
 
 function renderWant() {
   if (!parts.want) return;
+  const active = document.activeElement;
+  if (active?.tagName === "TEXTAREA" && parts.want.contains(active)) return;
   const wants = Array.isArray(state.wants)
     ? state.wants
     : state.want
@@ -543,12 +589,22 @@ function renderWant() {
             <p class="sub"><span class="chip want-kind">${esc(
               WANT_KIND_LABELS[want.kind] || want.kind || "anything",
             )}</span> asked ${minutes}m ago</p>
+            <div class="want-resolve">
+              <textarea data-resolve-note="${escAttr(want.id)}" rows="2" maxlength="500"
+                placeholder="What did you do to solve it?">${esc(
+                  wantNotes.get(want.id) || "",
+                )}</textarea>
+              <button class="btn" type="button" data-resolve-want="${escAttr(
+                want.id,
+              )}">Mark resolved</button>
+              <p class="sub want-resolve-error" data-resolve-error hidden></p>
+            </div>
           </li>`;
         })
         .join("")}
     </ul>
     ${recent ? `<div class="kicker want-recent">Lately</div><ul class="list want-history">${recent}</ul>` : ""}
-    <p class="sub want-scope">One new want per real day. Anything can be asked for: an object, a tool, an action, or a change to the world.</p>`;
+    <p class="sub want-scope">One new want per real day. Unresolved wants stack up; completed ones go to the Library with the note that resolved them.</p>`;
 }
 
 function renderPreferences() {
@@ -1088,8 +1144,77 @@ async function refreshWritings() {
   }
 }
 
+function libraryCard(entry) {
+  return `<article class="entry library-card">
+    <div class="entry-head">
+      <b>${esc(entry.title)}</b>
+      <span class="chip">${entry.kind === "want" ? "completed want" : "24-day archive"}</span>
+    </div>
+    <p class="sub">${esc(dayLabel(entry.at))} · ${
+      entry.kind === "want" ? "resolved" : "compressed"
+    }</p>
+    <p>${esc(entry.summary)}</p>
+    ${
+      entry.body
+        ? `<details><summary class="sub">the working</summary><p>${esc(
+            clip(entry.body, 900),
+          )}</p></details>`
+        : ""
+    }
+  </article>`;
+}
+
+function renderLibrary() {
+  if (!parts.library) return;
+  const wants = libraryEntries.filter((entry) => entry.kind === "want");
+  const cycles = libraryEntries.filter((entry) => entry.kind === "day-cycle");
+  parts.library.innerHTML = `
+    <div class="row">
+      <a class="btn" href="/library" target="_blank" rel="noreferrer">Open archive page</a>
+    </div>
+    <h3>Completed wants</h3>
+    ${
+      wants.length
+        ? wants.map(libraryCard).join("")
+        : `<p class="quiet">Nothing resolved yet. Mark a want resolved and the note lands here.</p>`
+    }
+    <h3>Day cycles</h3>
+    ${
+      cycles.length
+        ? cycles.map(libraryCard).join("")
+        : `<p class="quiet">Every 24 in-world days become one compressed entry here.</p>`
+    }
+  `;
+}
+
+async function refreshLibrary() {
+  try {
+    const data = await getJson("/api/library");
+    libraryEntries = data.entries || [];
+    renderLibrary();
+  } catch (error) {
+    console.warn("could not load library:", error.message);
+  }
+}
+
 function renderJournal() {
-  if (!journalEntries.length) {
+  const daily = journalDays
+    .slice(-8)
+    .reverse()
+    .map(
+      (day) => `<div class="entry">
+        <div class="entry-head"><b>Day ${day.day}</b><time>${esc(
+          new Date(day.at).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        )}</time></div>
+        <p>${esc(day.text)}</p>
+        <p class="sub">compacted in-game day · ${esc(day.source || "template")}</p>
+      </div>`,
+    )
+    .join("");
+  if (!journalEntries.length && !daily) {
     parts.journal.innerHTML = `<div class="empty">
       <b>No entries yet</b>
       Every ${CONFIG.journal.everyMin} minutes Pino writes one summary of what he
@@ -1107,12 +1232,14 @@ function renderJournal() {
     groups.at(-1).entries.push(entry);
   }
 
-  parts.journal.innerHTML = groups
+  parts.journal.innerHTML = `${
+    daily ? `<h3>Day summaries</h3>${daily}` : ""
+  }${groups
     .map(
       (group) =>
         `<h3>${esc(group.label)}</h3>${group.entries.map(entryCard).join("")}`,
     )
-    .join("");
+    .join("")}`;
 }
 
 function ageLabel(at) {
@@ -1403,6 +1530,7 @@ async function refreshAll() {
     const data = await getJson("/api/state");
     applySnapshot(data.snapshot);
     journalEntries = data.journal?.entries || [];
+    journalDays = data.journal?.days || [];
     memoryItems = data.memory?.memories || [];
     memoryMeta = data.memory || memoryMeta;
     if (isWindowOpen("journal")) renderJournal();
@@ -1418,6 +1546,7 @@ async function refreshJournal() {
   try {
     const data = await getJson("/api/journal");
     journalEntries = data.entries || [];
+    journalDays = data.days || [];
     renderJournal();
   } catch {
     // Keep the last good copy.
@@ -1459,6 +1588,7 @@ function connect() {
     try {
       const data = JSON.parse(event.data);
       journalEntries = data.entries || [];
+      if (Array.isArray(data.days)) journalDays = data.days;
       if (isWindowOpen("journal")) renderJournal();
       dirtyHud = true;
     } catch {
@@ -1483,6 +1613,15 @@ function connect() {
       if (isWindowOpen("writings")) renderWritings();
     } catch {
       // Ignore a malformed frame; /api/writings is the fallback.
+    }
+  });
+  source.addEventListener("library", (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      libraryEntries = data.entries || [];
+      if (isWindowOpen("library")) renderLibrary();
+    } catch {
+      // Ignore a malformed frame; /api/library is the fallback.
     }
   });
   source.addEventListener("offerings", (event) => {
