@@ -1,0 +1,20 @@
+#!/bin/sh
+# Nightly Wamdarius backup. Install as /etc/cron.daily/wamdarius-backup.
+# Runtime state is the creature's life: keep 14 daily copies and copy them
+# off-box. The local copies are not a backup until they leave the machine.
+set -eu
+umask 077
+
+APP=/opt/wamdarius/app
+DEST=/var/backups/wamdarius
+STAMP=$(date +%F)
+
+mkdir -p "$DEST"
+tar czf "$DEST/data-$STAMP.tar.gz" -C "$APP" data world/world.json
+
+# 14-day retention.
+find "$DEST" -name 'data-*.tar.gz' -mtime +14 -delete
+
+# Off-box copy. Configure an rclone remote (or replace with scp/restic) and
+# uncomment. Without this the backup still lives on the machine it protects.
+# rclone copy "$DEST/data-$STAMP.tar.gz" remote:wamdarius-backups/ --no-traverse

@@ -361,6 +361,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   let started = false;
   let timer = null;
   let ticking = false;
+  let lastTickAt = 0;
 
   let thinking = false;
   let queuedThink = false;
@@ -1645,6 +1646,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     ticking = true;
     try {
       const at = Date.now();
+      lastTickAt = at;
       tickLocks(state, at);
       tickNewsletter(state, at, placesOf(world));
       tickWonder(state, at);
@@ -2108,10 +2110,20 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     return creationArt(creation);
   }
 
+  function health() {
+    return {
+      ready,
+      started,
+      ticking: ready && started && lastTickAt > 0 && Date.now() - lastTickAt < 5000,
+      lastTickAt,
+    };
+  }
+
   return {
     init,
     start,
     stop,
+    health,
     snapshot,
     nextMotion() {
       motionSeq += 1;

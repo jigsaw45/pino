@@ -9,16 +9,20 @@ import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const firstPort = 8300 + Math.floor(Math.random() * 200);
+const firstAdminPort = firstPort + 100;
 const secondPort = firstPort + 200;
+const secondAdminPort = firstPort + 300;
 
 let child = null;
 let logs = "";
 
-function start(port) {
+function start(port, adminPort) {
   logs = "";
   const env = {
     ...process.env,
     PORT: String(port),
+    ADMIN_PORT: String(adminPort),
+    ADMIN_HOST: "127.0.0.1",
     HOST: "127.0.0.1",
     PINO_BRAIN: "fake",
   };
@@ -67,10 +71,17 @@ function assert(condition, message) {
 }
 
 const base = `http://127.0.0.1:${firstPort}`;
-start(firstPort);
+const adminBase = `http://127.0.0.1:${firstAdminPort}`;
+start(firstPort, firstAdminPort);
 await waitFor(base);
+await waitFor(adminBase);
 
 try {
+  // The public listener must not expose the admin surface, even from
+  // loopback, because a tunnel or proxy connects from loopback too.
+  const blocked = await fetch(`${base}/api/admin/fetch-log`);
+  assert(blocked.status === 404, "admin route leaked on the public port");
+
   const world = await json(base, "/api/world");
   assert(world.res.ok && world.data.world.props.length > 0, "no world manifest");
 
@@ -93,7 +104,7 @@ try {
   // The second offering is a deliberate rate-limit test target; wait out the
   // minimum gap instead of bypassing the same rule the UI obeys.
   await sleep(5200);
-  const test = await json(base, "/api/admin/action", {
+  const test = await json(adminBase, "/api/admin/action", {
     method: "POST",
     headers,
     body: JSON.stringify({ action: "offer-test", text: "a smoke test feather" }),
@@ -101,7 +112,7 @@ try {
   assert(test.res.ok && test.data.ok, "debug offering failed");
 
   await sleep(400);
-  const inspect = await json(base, "/api/admin/action", {
+  const inspect = await json(adminBase, "/api/admin/action", {
     method: "POST",
     headers,
     body: JSON.stringify({ action: "inspect-offering" }),
@@ -126,16 +137,18 @@ try {
   const beforeRestart = await json(base, "/api/offerings", { headers });
   const keptBefore = beforeRestart.data.standing.kept;
 
-  await json(base, "/api/admin/action", {
+  await json(adminBase, "/api/admin/action", {
     method: "POST",
     headers,
     body: JSON.stringify({ action: "save" }),
   });
   await stop();
 
-  start(secondPort);
+  start(secondPort, secondAdminPort);
   const base2 = `http://127.0.0.1:${secondPort}`;
+  const adminBase2 = `http://127.0.0.1:${secondAdminPort}`;
   await waitFor(base2);
+  await waitFor(adminBase2);
 
   const afterRestart = await json(base2, "/api/offerings", { headers });
   const item = (afterRestart.data.mine || []).find(
@@ -150,7 +163,7 @@ try {
   );
 
   for (const entry of afterRestart.data.mine || []) {
-    await json(base2, "/api/admin/offering", {
+    await json(adminBase2, "/api/admin/offering", {
       method: "POST",
       headers,
       body: JSON.stringify({ id: entry.id }),

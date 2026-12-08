@@ -1,0 +1,20 @@
+# Cloudflare Tunnel ingress for Wamdarius.
+#
+# Install at /etc/cloudflared/config.yml only if you run cloudflared from a
+# config file (named tunnel). If you used `cloudflared service install <TOKEN>`
+# from the dashboard, configure the same public hostname there instead.
+#
+# Route the public hostname to Caddy on :8080. If Caddy is not installed, use
+# http://127.0.0.1:8080 only when the app itself is on PORT=8080.
+# NEVER add an ingress rule for 127.0.0.1:8081 (the admin listener).
+tunnel: wamdarius
+credentials-file: /etc/cloudflared/wamdarius.json
+
+ingress:
+  - hostname: wamdarius.example.com
+    service: http://127.0.0.1:8080
+    originRequest:
+      connectTimeout: 10s
+      # The origin speaks plain HTTP. TLS is terminated at the Cloudflare edge.
+      noTLSVerify: false
+  - service: http_status:404

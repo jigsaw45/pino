@@ -895,6 +895,15 @@
       @media (prefers-reduced-motion: reduce) {
         * { animation: none !important; transition: none !important; }
       }
+      /* Admin controls exist only on the loopback admin listener. The public
+         page is served without the data-admin flag, so these stay out of the
+         way (and the editor script refuses to start). */
+      html:not([data-admin="true"]) [data-open="admin"],
+      html:not([data-admin="true"]) [data-act="brain"],
+      html:not([data-admin="true"]) [data-act="clear-journal"],
+      html:not([data-admin="true"]) [data-panel="admin"] {
+        display: none !important;
+      }
     </style>
     <script type="importmap">
       {

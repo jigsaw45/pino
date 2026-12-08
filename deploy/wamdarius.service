@@ -1,0 +1,29 @@
+[Unit]
+Description=Wamdarius public site
+Documentation=file:/opt/wamdarius/app/RUNBOOK.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wamdarius
+Group=wamdarius
+WorkingDirectory=/opt/wamdarius/app
+EnvironmentFile=/etc/wamdarius/wamdarius.env
+ExecStart=/usr/bin/node /opt/wamdarius/app/server.js
+Restart=always
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=40
+UMask=0077
+
+# The process only needs to write its own runtime state and the authored world.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/wamdarius/app/data /opt/wamdarius/app/world
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

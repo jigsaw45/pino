@@ -11,11 +11,18 @@ and next steps. The world and offering contract is in
 
 ```powershell
 npm start
-# open http://localhost:8080
+# public viewer:  http://localhost:8080
+# admin + editor: http://localhost:8081  (loopback only)
 ```
 
 Node 18+ is needed for the local server. The page is plain ES modules; Three.js
 and the GLTF loader are vendored under `vendor/three/`, so it runs offline.
+
+Two listeners are started: `PORT` (default 8080) serves the public site and
+public API; `ADMIN_PORT` (default 8081, bound to `127.0.0.1`) adds the admin
+routes and the `?edit=1` world editor. The public listener never routes admin
+paths, even from loopback. See [RUNBOOK.md](./RUNBOOK.md) for public deployment
+and [SECURITY.md](./SECURITY.md) for the exposure checklist.
 
 Run the tests with `node --test` (or `npm test`).
 
@@ -219,11 +226,12 @@ The viewer uses these; they are also the debug surface (there is no
 - `POST /api/message` — **removed in M8**; returns 404. Use offerings instead.
 - `POST /api/memory/ask` `{q}` — recall and reinforce matching memories.
 - `GET /api/memory/recall?q=…&limit=3` — the same matcher, diagnostic.
-- `POST /api/world/lookup` `{topic}` — read a page now.
+- `POST /api/world/lookup` `{topic}` — read a page now (admin listener only).
 - `GET /api/created/<id>.svg` — the generated art for one creation.
 - `POST /api/market/buy` `{id}` — a visitor buys one listed piece (fake money).
 - `POST /api/admin/approval` `{id, decision}` — `approve` or `reject` a listing.
-- `GET|POST /api/config` — read or patch the live sliders.
+- `GET /api/config` — read the live sliders. `POST /api/config` is admin-only
+  (admin listener, loopback).
 - `POST /api/admin/action` `{action}` — `think`, `flush-journal`, `news`,
   `lock`, `age-memory`, `clear-journal`, `reset-tuning`, `act`, `save`,
   `reset`, `sleep`, `hungry`, `time`, `offer-test`, `inspect-offering`. `act`

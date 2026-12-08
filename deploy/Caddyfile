@@ -1,0 +1,52 @@
+# Wamdarius edge proxy.
+#
+# Canonical layout (see RUNBOOK.md):
+#   cloudflared -> 127.0.0.1:8080 (this Caddy) -> 127.0.0.1:8082 (app)
+#   admin UI    -> ssh -L 8081:127.0.0.1:8081 -> 127.0.0.1:8081 (app, never Caddy)
+#
+# If you are not using Caddy, run the app on PORT=8080 and point cloudflared
+# straight at it. Do not change the admin port.
+#
+# Option B (origin has a public IP and router forwards 80/443): replace the
+# `:8080` site address with `wamdarius.example.com` and drop the hardcoded
+# `header_up X-Forwarded-Proto https`. Caddy's automatic HTTPS then serves 443
+# and redirects 80 -> 443 for you.
+{
+	admin off
+}
+
+:8080 {
+	# Compression can buffer; never wrap the SSE stream.
+	@compressed not path /api/stream
+	encode @compressed zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	# Defense in depth: the app already 404s these on the public listener.
+	@admin path /api/admin/* /api/config /api/world/lookup /api/lookup
+	respond @admin 404
+
+	# Nothing from the repo or runtime state is a public file.
+	@repo path /data/* /.env /.git/* /world/* /test/* /scripts/* /deploy/* /package.json /server.js /*.md
+	respond @repo 404
+
+	reverse_proxy 127.0.0.1:8082 {
+		# SSE must not be buffered.
+		flush_interval -1
+		# This listener only exists for the HTTPS tunnel. Cloudflare terminates
+		# TLS, so tell the app the original scheme or cookies will lack Secure.
+		header_up X-Forwarded-Proto https
+	}
+
+	log {
+		output stderr
+		format console
+	}
+}

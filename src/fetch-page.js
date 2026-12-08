@@ -1,6 +1,8 @@
 // Node-only page fetching. The browser never decides what gets fetched: the
 // server owns the allowlist, follows redirects by hand and checks every hop,
 // and only accepts readable content types. Nothing here executes page text.
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { CONFIG } from "./config.js";
 
 const MAX_BYTES = 1_500_000;
@@ -29,26 +31,90 @@ const SEARCH_SKIP = [
   "twitter.com",
 ];
 
-function isPrivateHost(hostname) {
-  const host = String(hostname || "")
+function normalizeHost(hostname) {
+  return String(hostname || "")
     .toLowerCase()
     .replace(/^\[|\]$/g, "")
     .replace(/\.$/, "");
+}
+
+function isPrivateV4(host) {
+  const parts = host.split(".").map(Number);
+  if (parts.length !== 4) return true;
+  if (parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return true;
+  }
+  const [a, b, c] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+  if (a === 169 && b === 254) return true; // link-local
+  if (a === 172 && b >= 16 && b <= 31) return true; // private
+  if (a === 192 && b === 168) return true; // private
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // IETF/test
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmark
+  if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
+  if (a >= 224) return true; // multicast/reserved
+  return false;
+}
+
+// The same check is used for hostnames and for the addresses DNS hands back.
+export function isPrivateAddress(address) {
+  const value = normalizeHost(address);
+  const family = isIP(value);
+  if (family === 4) return isPrivateV4(value);
+  if (family === 6) {
+    if (value === "::" || value === "::1") return true;
+    if (/^fe[89ab][0-9a-f]:/.test(value)) return true; // link-local fe80::/10
+    if (/^fe[c-f][0-9a-f]:/.test(value)) return true; // deprecated site-local
+    if (/^f[cd][0-9a-f]{2}:/.test(value)) return true; // unique local fc00::/7
+    if (/^ff[0-9a-f]{2}:/.test(value)) return true; // multicast ff00::/8
+    const mapped = value.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPrivateV4(mapped[1]);
+    return false;
+  }
+  return false;
+}
+
+export function isPrivateHost(hostname) {
+  const host = normalizeHost(hostname);
   if (!host) return true;
   if (host === "localhost" || host.endsWith(".localhost")) return true;
   if (host.endsWith(".local") || host.endsWith(".internal")) return true;
-  if (host === "0.0.0.0" || host === "::1" || host === "::") return true;
-  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const [a, b] = v4.slice(1).map(Number);
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a >= 224) return true;
-  }
-  if (/^[0-9.]+$/.test(host) || host.includes(":")) return true;
+  if (isIP(host)) return isPrivateAddress(host);
+  // A single-label name is never a public site; numeric-looking values that
+  // failed isIP() are malformed and treated as unsafe.
+  if (!host.includes(".")) return true;
+  if (/^[0-9.]+$/.test(host)) return true;
   return false;
+}
+
+// Resolve before connecting and refuse the request if any answer is private.
+// This blocks the common DNS-rebinding trick: a public-looking name whose DNS
+// points at 127.0.0.1, 10/8, 169.254/16, fc00::/7 or similar. The resolver is
+// injectable so the guard can be tested without touching the network.
+export async function assertPublicHost(hostname, resolver = lookup) {
+  const host = normalizeHost(hostname);
+  if (isPrivateHost(host)) {
+    throw new Error(`${hostname} is not a site it is allowed to read`);
+  }
+  if (isIP(host)) return host;
+  let records;
+  try {
+    records = await resolver(host, { all: true, verbatim: true });
+  } catch {
+    throw new Error(`could not resolve ${hostname}`);
+  }
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Error(`could not resolve ${hostname}`);
+  }
+  for (const record of records) {
+    const address = typeof record === "string" ? record : record?.address;
+    if (!address || isPrivateAddress(address)) {
+      throw new Error(`${hostname} resolves to a private address`);
+    }
+  }
+  return host;
 }
 
 // A follow-up may name a page, so the host has to pass the boundary. The
@@ -103,6 +169,7 @@ async function fetchText(url) {
       if (!isAllowedHost(current.hostname)) {
         throw new Error(`${current.hostname} is not a site it is allowed to read`);
       }
+      await assertPublicHost(current.hostname);
       const res = await fetch(current, {
         signal: controller.signal,
         redirect: "manual",
