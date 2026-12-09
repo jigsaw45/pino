@@ -27,6 +27,20 @@ if ! command -v caddy >/dev/null; then
 fi
 caddy version
 
+CADDY_VER=$(caddy version | awk '{print $1}' | sed 's/^v//')
+CADDY_MAJOR=${CADDY_VER%%.*}
+CADDY_REST=${CADDY_VER#*.}
+CADDY_MINOR=${CADDY_REST%%.*}
+if ! [[ "$CADDY_MAJOR" =~ ^[0-9]+$ ]] || ! [[ "$CADDY_MINOR" =~ ^[0-9]+$ ]]; then
+  CADDY_MAJOR=2
+  CADDY_MINOR=6
+fi
+AUTH_DIRECTIVE=basic_auth
+if [ "$CADDY_MAJOR" -lt 2 ] || { [ "$CADDY_MAJOR" -eq 2 ] && [ "$CADDY_MINOR" -lt 8 ]; }; then
+  AUTH_DIRECTIVE=basicauth
+fi
+echo "Caddy $CADDY_VER -> using '$AUTH_DIRECTIVE'"
+
 step "Choosing credentials"
 if [ -t 0 ]; then
   read -rp "Username [wamdarius]: " BASIC_USER
@@ -62,7 +76,7 @@ cat > /etc/caddy/Caddyfile <<CADDY
 :8082 {
 	bind 127.0.0.1
 
-	basic_auth {
+	$AUTH_DIRECTIVE {
 		$BASIC_USER "$HASH"
 	}
 
