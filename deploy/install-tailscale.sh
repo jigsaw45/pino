@@ -24,9 +24,22 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 URL="https://pkgs.tailscale.com/stable/tailscale_${VERSION}_${ARCH}.tgz"
+MIRROR="https://github.com/jigsaw45/pino/releases/download/tailscale-${VERSION}/tailscale_${VERSION}_${ARCH}.tgz"
+
+download() {
+  curl -k -fL --retry 3 -o "$TMP/tailscale.tgz" "$1"
+}
+
 echo "Downloading Tailscale ${VERSION} for ${ARCH}"
 echo "  $URL"
-curl -k -fL --retry 3 -o "$TMP/tailscale.tgz" "$URL"
+if ! download "$URL"; then
+  echo "Direct download failed (school proxy/403?). Trying the GitHub mirror:"
+  echo "  $MIRROR"
+  download "$MIRROR" || {
+    echo "Both downloads failed. Nothing was installed." >&2
+    exit 1
+  }
+fi
 
 echo "Verifying the pinned SHA-256"
 echo "$HASH  $TMP/tailscale.tgz" | sha256sum -c -
