@@ -1,5 +1,10 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { CONFIG, CREATURE } from "./config.js";
 import { createFreecam } from "./camera.js";
 import { buildFromManifest } from "./world-build.js";
@@ -362,10 +367,33 @@ function createModelFigure(options = {}) {
   let ready = false;
 
   const loader = new GLTFLoader();
-  loader.load(
-    options.url,
-    (gltf) => {
-      const root = gltf.scene || gltf.scenes?.[0];
+  const loadModel = new Promise((resolve) => {
+    loader.load(
+      options.url,
+      (gltf) => resolve(gltf),
+      undefined,
+      (error) => {
+        console.warn("creature model failed; keeping the placeholder", error);
+        resolve(null);
+      },
+    );
+  });
+  const loadLibrary = options.animationUrl
+    ? new Promise((resolve) => {
+        loader.load(
+          options.animationUrl,
+          (gltf) => resolve(gltf.animations || []),
+          undefined,
+          (error) => {
+            console.warn("creature animation library failed; using model clips only", error);
+            resolve([]);
+          },
+        );
+      })
+    : Promise.resolve([]);
+
+  Promise.all([loadModel, loadLibrary]).then(([gltf, libraryClips]) => {
+      const root = gltf?.scene || gltf?.scenes?.[0];
       if (!root) return;
 
       // Normalize to metres, feet at y=0, centred on x/z. The source may be
@@ -421,7 +449,8 @@ function createModelFigure(options = {}) {
       root.traverse((child) => {
         if (child.isSkinnedMesh) skinned = true;
       });
-      const hasClips = Boolean(gltf.animations?.length);
+      const clips = [...(gltf.animations || []), ...libraryClips];
+      const hasClips = Boolean(clips.length);
       // Reparenting a bone would break a skin, so only pivot a static mesh.
       if (!hasClips && !skinned) {
         headPivot = pivotFor(options.headNode);
@@ -430,7 +459,6 @@ function createModelFigure(options = {}) {
 
       if (hasClips) {
         mixer = new THREE.AnimationMixer(root);
-        const clips = gltf.animations;
         const explicit = options.clips || {};
         const pickName = (key, ...words) => {
           const wanted = explicit[key];
@@ -469,12 +497,7 @@ function createModelFigure(options = {}) {
       model = root;
       ready = true;
       update(0);
-    },
-    undefined,
-    (error) => {
-      console.warn("creature model failed; keeping the placeholder", error);
-    },
-  );
+  });
 
   function reset() {
     visual.position.set(0, 0, 0);
@@ -598,13 +621,6 @@ export const FIGURES = {
   humanoid: createHumanoid,
   kiwi: createKiwi,
   walker: () => createModelFigure(CREATURE.model),
-  donkey: () =>
-    createModelFigure({
-      url: "/assets/creature/donkey.glb",
-      height: 1.6,
-      headNode: "sm_1_0_0_Head_0",
-      tailNode: "Horse_Tail_Fur_0",
-    }),
   blob: createBlob,
 };
 
@@ -615,36 +631,97 @@ export function createWorld(container, options = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.info.autoReset = false;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x141a2b);
-  scene.fog = new THREE.Fog(0x141a2b, 40, 150);
+  scene.background = new THREE.Color(0x0e1526);
+  scene.fog = new THREE.Fog(0x0e1526, 50, 190);
 
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 260);
   const spawn = spawnPoint(manifest);
 
-  const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x3a3550, 1.35);
+  // Optional bloom (owner-approved Phase 3): opt-in with ?bloom=1; it disables
+  // itself if the frame rate cannot hold up. Off by default so the base scene
+  // keeps its draw-call budget.
+  const query = new URLSearchParams(location.search);
+  let composer = null;
+  let bloomActive = false;
+  let lowFpsWindows = 0;
+  if (query.get("bloom") === "1") {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(640, 360), 0.55, 0.6, 0.72));
+    composer.addPass(new OutputPass());
+    bloomActive = true;
+  }
+
+  const hemi = new THREE.HemisphereLight(0x9fb8e8, 0x262b40, 0.3);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff8ef, 1.4);
-  sun.position.set(10, 16, 7);
+  const sun = new THREE.DirectionalLight(0xdfe9ff, 0.12);
+  sun.position.set(18, 26, 12);
   scene.add(sun);
 
-  // One real hour is one in-world day. Light is interpolated from a small
-  // keyframe table rather than a physical sky, which is enough for a template.
+  // A gradient sky dome that follows the camera; the day clock recolours it.
+  const skyUniforms = {
+    topColor: { value: new THREE.Color(0x0b1020) },
+    horizonColor: { value: new THREE.Color(0x1c2440) },
+  };
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(230, 24, 12),
+    new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: false,
+      fog: false,
+      vertexShader: `
+        varying vec3 vWorldPosition;
+        void main() {
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = worldPosition.xyz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 horizonColor;
+        varying vec3 vWorldPosition;
+        void main() {
+          float h = normalize(vWorldPosition - cameraPosition).y;
+          float t = pow(clamp(h / 0.6, 0.0, 1.0), 0.8);
+          gl_FragColor = vec4(mix(horizonColor, topColor, t), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  sky.frustumCulled = false;
+  sky.renderOrder = -10;
+  scene.add(sky);
+
+  // One real hour is one in-world day. Each key carries the whole mood: sky
+  // gradient, fog, sun/hemi, environment strength and neon glow.
   const CLOCK_KEYS = [
-    { at: 0, sky: 0x141a2b, sun: 0.34, hemi: 0.55 },
-    { at: 300, sky: 0x1a2036, sun: 0.34, hemi: 0.56 },
-    { at: 360, sky: 0xf0b880, sun: 0.9, hemi: 0.85 },
-    { at: 440, sky: 0xbcd7f2, sun: 1.4, hemi: 1.35 },
-    { at: 1000, sky: 0xbcd7f2, sun: 1.4, hemi: 1.35 },
-    { at: 1080, sky: 0xf0a070, sun: 1.0, hemi: 0.9 },
-    { at: 1140, sky: 0x242a44, sun: 0.36, hemi: 0.58 },
-    { at: 1440, sky: 0x141a2b, sun: 0.34, hemi: 0.55 },
+    { at: 0, top: 0x070c1a, horizon: 0x17213f, fog: 0x101a2e, sun: 0.15, hemi: 0.38, env: 0.15, glow: 1.05 },
+    { at: 300, top: 0x081226, horizon: 0x1c2848, fog: 0x121d34, sun: 0.17, hemi: 0.4, env: 0.17, glow: 1.0 },
+    { at: 360, top: 0x243056, horizon: 0xe8a878, fog: 0x9d816f, sun: 0.55, hemi: 0.58, env: 0.27, glow: 0.55 },
+    { at: 440, top: 0x5b6e8e, horizon: 0x9fb2c8, fog: 0x8798ad, sun: 0.95, hemi: 0.9, env: 0.5, glow: 0.18 },
+    { at: 1000, top: 0x5b6e8e, horizon: 0x9fb2c8, fog: 0x8798ad, sun: 0.95, hemi: 0.9, env: 0.5, glow: 0.18 },
+    { at: 1080, top: 0x343966, horizon: 0xe09870, fog: 0x9a7f6f, sun: 0.6, hemi: 0.58, env: 0.27, glow: 0.6 },
+    { at: 1140, top: 0x111936, horizon: 0x28325c, fog: 0x151e36, sun: 0.2, hemi: 0.42, env: 0.19, glow: 0.95 },
+    { at: 1440, top: 0x070c1a, horizon: 0x17213f, fog: 0x101a2e, sun: 0.15, hemi: 0.38, env: 0.15, glow: 1.05 },
   ];
   let lastClock = -1;
-  const skyA = new THREE.Color();
-  const skyB = new THREE.Color();
+  let envIntensity = 0.11;
+  const tmpA = new THREE.Color();
+  const tmpB = new THREE.Color();
+  const mixHex = (target, a, b, t) => {
+    tmpA.setHex(a);
+    tmpB.setHex(b);
+    target.copy(tmpA).lerp(tmpB, t);
+  };
+  let built = null;
 
   function setClock(minutes) {
     if (typeof minutes !== "number" || !Number.isFinite(minutes)) return;
@@ -657,32 +734,83 @@ export function createWorld(container, options = {}) {
     const b = CLOCK_KEYS[Math.min(i + 1, CLOCK_KEYS.length - 1)];
     const span = b.at - a.at || 1;
     const t = Math.max(0, Math.min(1, (value - a.at) / span));
-    skyA.setHex(a.sky);
-    skyB.setHex(b.sky);
-    const color = skyA.lerp(skyB, t);
-    scene.background.copy(color);
-    scene.fog.color.copy(color);
+    mixHex(skyUniforms.topColor.value, a.top, b.top, t);
+    mixHex(skyUniforms.horizonColor.value, a.horizon, b.horizon, t);
+    mixHex(scene.fog.color, a.fog, b.fog, t);
+    scene.background.copy(scene.fog.color);
     sun.intensity = a.sun + (b.sun - a.sun) * t;
     hemi.intensity = a.hemi + (b.hemi - a.hemi) * t;
+    envIntensity = a.env + (b.env - a.env) * t;
+    if (scene.environment) scene.environmentIntensity = envIntensity;
+    built?.setGlow(a.glow + (b.glow - a.glow) * t);
     const angle = (value / 1440) * Math.PI * 2 - Math.PI / 2;
     sun.position.set(
-      Math.cos(angle) * 18,
-      Math.max(1.5, 10 + Math.sin(angle) * 14),
-      Math.sin(angle) * 18,
+      Math.cos(angle) * 22,
+      Math.max(2, 12 + Math.sin(angle) * 16),
+      Math.sin(angle) * 22,
     );
   }
 
-  setClock(CONFIG.world.startMinutes);
+  // Night-city HDRI for PBR reflections and ambient fill. Missing env is fine:
+  // the lighting still works without it.
+  new RGBELoader().load(
+    "/assets/world/sky/shanghai-bund-1k.hdr",
+    (texture) => {
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const envMap = pmrem.fromEquirectangular(texture).texture;
+      scene.environment = envMap;
+      scene.environmentIntensity = envIntensity;
+      texture.dispose();
+      pmrem.dispose();
+    },
+    undefined,
+    (error) => {
+      console.warn("sky environment failed; keeping flat lighting", error);
+    },
+  );
 
-  const built = buildFromManifest(scene, manifest);
+  built = buildFromManifest(scene, manifest);
+  setClock(CONFIG.world.startMinutes);
   const offeringMarkers = createOfferingMarkers(scene);
 
   const bodyName = options.body || CREATURE.body;
-  const buildFigure = FIGURES[bodyName];
+  const buildFigure = FIGURES[bodyName] || FIGURES[CREATURE.body];
   if (!buildFigure) throw new Error(`unknown body: ${bodyName}`);
+  if (!FIGURES[bodyName]) {
+    console.warn(`unknown body "${bodyName}"; using ${CREATURE.body}`);
+  }
   const figure = buildFigure();
   figure.group.position.set(spawn.x, 0, spawn.z);
   scene.add(figure.group);
+
+  // Soft blob under the creature so the body reads as grounded without a
+  // real-time shadow pass.
+  const blobCanvas = document.createElement("canvas");
+  blobCanvas.width = 128;
+  blobCanvas.height = 128;
+  const blobCtx = blobCanvas.getContext("2d");
+  const blobGradient = blobCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  blobGradient.addColorStop(0, "rgba(0, 0, 0, 0.86)");
+  blobGradient.addColorStop(0.55, "rgba(0, 0, 0, 0.42)");
+  blobGradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+  blobCtx.fillStyle = blobGradient;
+  blobCtx.fillRect(0, 0, 128, 128);
+  const blobTexture = new THREE.CanvasTexture(blobCanvas);
+  blobTexture.colorSpace = THREE.SRGBColorSpace;
+  const figureBlob = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      map: blobTexture,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.62,
+    }),
+  );
+  figureBlob.position.set(spawn.x, 0.034, spawn.z);
+  figureBlob.renderOrder = 1;
+  scene.add(figureBlob);
 
   const goalMarker = new THREE.Mesh(
     new THREE.RingGeometry(0.28, 0.4, 24),
@@ -706,10 +834,10 @@ export function createWorld(container, options = {}) {
   scene.add(newsMarker);
 
   // ?overview lifts the drone above the district for layout checks.
-  const overview = new URLSearchParams(location.search).has("overview");
+  const overview = query.has("overview");
   if (overview) {
-    scene.fog.near = 130;
-    scene.fog.far = 240;
+    scene.fog.near = 190;
+    scene.fog.far = 360;
   }
   const start = overview
     ? { x: 0, y: 118, z: 0.01 }
@@ -843,6 +971,14 @@ export function createWorld(container, options = {}) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    built.setPixelScale(
+      (height * renderer.getPixelRatio()) /
+        (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)),
+    );
+    if (composer) {
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(width, height);
+    }
   }
 
   resize();
@@ -860,6 +996,8 @@ export function createWorld(container, options = {}) {
     figure.group.position.x = x;
     figure.group.position.z = z;
     figure.group.rotation.y = heading;
+    figureBlob.position.x = x;
+    figureBlob.position.z = z;
 
     const action = current?.action || null;
     const moving = phase === "moving" && (to.speed > 0.05 || t < 1);
@@ -876,7 +1014,10 @@ export function createWorld(container, options = {}) {
     offeringMarkers.update(dt);
     built.updateLabels(camera);
     cameraRig.update(dt);
-    renderer.render(scene, camera);
+    sky.position.copy(camera.position);
+    renderer.info.reset();
+    if (bloomActive && composer) composer.render(dt);
+    else renderer.render(scene, camera);
 
     statFrames += 1;
     statTime += dt;
@@ -889,6 +1030,15 @@ export function createWorld(container, options = {}) {
       };
       statFrames = 0;
       statTime = 0;
+      if (bloomActive && stats.fps > 0 && stats.fps < 52) {
+        lowFpsWindows += 1;
+        if (lowFpsWindows >= 4) {
+          bloomActive = false;
+          console.info("bloom auto-disabled to keep the frame rate");
+        }
+      } else if (bloomActive) {
+        lowFpsWindows = 0;
+      }
     }
   }
 

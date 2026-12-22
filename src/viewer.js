@@ -45,7 +45,7 @@ if (params.get("debug") === "1") {
 const parts = {};
 const wantNotes = new Map();
 const WINDOW_KEY = "wamdarius.windows.v2";
-const WINDOW_ORDER = ["now", "offerings", "journal", "writings", "library", "memory", "preferences", "admin"];
+const WINDOW_ORDER = ["now", "offerings", "journal", "writings", "library", "mail", "videos", "memory", "preferences", "admin"];
 const windowEls = new Map();
 let windowPrefs = {};
 let zTop = 30;
@@ -54,6 +54,9 @@ let journalEntries = [];
 let journalDays = [];
 let writingPieces = [];
 let libraryEntries = [];
+let mailInfo = null;
+let mailRecipients = [];
+let mailLetters = [];
 let memoryItems = [];
 let memoryMeta = {
   forgotten: 0,
@@ -70,6 +73,9 @@ let source = null;
 let pendingTuning = {};
 let tuningTimer = 0;
 let lastEconomyKey = "";
+let shownMailStatus = "";
+let selectedVideo = "";
+let shownVideoKey = "";
 let offeringUi = null;
 
 // A render-only copy of the server snapshot. Nothing here is authoritative.
@@ -103,6 +109,8 @@ const state = {
   thinkDue: 0,
   config: { ...DEFAULT_TUNING },
   economy: null,
+  mail: null,
+  video: null,
   mode: "connecting",
   lastError: "",
 };
@@ -263,6 +271,11 @@ function refreshWindow(name) {
     renderLibrary();
     refreshLibrary();
   }
+  if (name === "mail") {
+    renderMail();
+    refreshMail();
+  }
+  if (name === "videos") renderVideos();
   if (name === "memory") {
     renderMemory();
     refreshMemory();
@@ -433,10 +446,36 @@ function initHud() {
     recallInput.value = "";
   });
 
+  const mailForm = document.querySelector("#mail-recipient-form");
+  mailForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = document.querySelector("#mail-name")?.value.trim() || "";
+    const address = document.querySelector("#mail-address")?.value.trim() || "";
+    const note = document.querySelector("#mail-note")?.value.trim() || "";
+    const consent = Boolean(document.querySelector("#mail-consent")?.checked);
+    if (!address || !consent) return;
+    const button = mailForm.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+    postJson("/api/admin/mail/recipient", { name, address, note, consent })
+      .then(() => {
+        mailForm.reset();
+        document.querySelector("#mail-consent").checked = true;
+        return refreshMail();
+      })
+      .catch((error) => {
+        window.alert(error.message);
+      })
+      .finally(() => {
+        if (button) button.disabled = false;
+      });
+  });
+
   document.querySelector("#app").addEventListener("click", onControl);
   renderTuning();
   renderJournal();
   renderMemory();
+  renderMail();
+  renderVideos();
   offeringUi = mountOfferingUI({
     root: parts.offerings,
     onChange: (payload) => world.setOfferings(payload.world || []),
@@ -445,6 +484,13 @@ function initHud() {
 }
 
 function onControl(event) {
+  const videoButton = event.target?.closest?.("[data-video-id]");
+  if (videoButton) {
+    selectedVideo = videoButton.dataset.videoId || "";
+    renderVideos();
+    return;
+  }
+
   const buyButton = event.target?.closest?.("[data-buy]");
   if (buyButton) {
     buyButton.disabled = true;
@@ -466,6 +512,14 @@ function onControl(event) {
       approvalButton.disabled = false;
       console.warn(error);
     });
+    return;
+  }
+
+  const mailRemove = event.target?.closest?.("[data-mail-remove]");
+  if (mailRemove) {
+    postJson("/api/admin/mail/remove", { id: mailRemove.dataset.mailRemove })
+      .then(() => refreshMail())
+      .catch((error) => console.warn(error));
     return;
   }
 
@@ -514,6 +568,13 @@ function onControl(event) {
           journalEntries = [];
           renderJournal();
         })
+        .catch((error) => console.warn(error));
+    }
+  } else if (act === "clear-mail") {
+    if (!mailLetters.length) return;
+    if (window.confirm("Clear every saved letter? The files under data/outbox/ stay.")) {
+      postJson("/api/admin/mail/clear", {})
+        .then(() => refreshMail())
         .catch((error) => console.warn(error));
     }
   } else if (act === "age-memory") {
@@ -1233,6 +1294,220 @@ async function refreshLibrary() {
   }
 }
 
+function mailStatusLabel(status) {
+  if (status === "sent") return "sent";
+  if (status === "outbox") return "saved to outbox";
+  if (status === "failed") return "failed";
+  return "sending";
+}
+
+function renderMail() {
+  if (!parts.mail) return;
+  const info = mailInfo || {};
+  const snapshot = state.mail || {};
+  const address = info.address || snapshot.address || "…";
+  const delivery = info.delivery || snapshot.delivery || "outbox";
+  const offer = info.offer;
+  const isReady =
+    typeof snapshot.ready === "boolean"
+      ? snapshot.ready
+      : Boolean(offer?.ok);
+  const ready = isReady
+    ? "ready to write"
+    : esc(snapshot.reason || offer?.reason || "not ready");
+  const remaining = Number.isFinite(snapshot.remaining)
+    ? snapshot.remaining
+    : Number.isFinite(offer?.remaining)
+      ? offer.remaining
+      : "–";
+  const recipients = mailRecipients.length
+    ? `<ul class="list">${mailRecipients
+        .map(
+          (recipient) => `<li>
+            <b>${esc(recipient.name)}</b>
+            <em>${esc(recipient.address)}</em>
+            ${
+              recipient.active === false
+                ? `<span class="chip">paused</span>`
+                : ""
+            }
+            <button class="btn ghost" type="button" data-mail-remove="${escAttr(
+              recipient.id,
+            )}">remove</button>
+            <div class="sub">${
+              recipient.consentAt
+                ? `asked ${esc(
+                    new Date(recipient.consentAt).toLocaleDateString([], {
+                      month: "short",
+                      day: "numeric",
+                    }),
+                  )}`
+                : "consent not recorded"
+            }${recipient.note ? ` · ${esc(recipient.note)}` : ""}</div>
+          </li>`,
+        )
+        .join("")}</ul>`
+    : `<p class="quiet">No one has asked yet. Add a permitted recipient below.</p>`;
+  const letters = mailLetters.length
+    ? mailLetters
+        .map(
+          (letter) => `<article class="soft-card">
+            <div class="entry-head">
+              <b>${esc(letter.subject)}</b>
+              <span class="chip">${esc(mailStatusLabel(letter.status))}</span>
+            </div>
+            <p class="sub">to ${esc(letter.to?.name || "someone")} &lt;${esc(
+              letter.to?.address || "",
+            )}&gt; · ${esc(
+              new Date(letter.at).toLocaleString([], {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+            )}</p>
+            <p class="mail-letter">${esc(clip(letter.body, 900))}</p>
+            ${
+              letter.error
+                ? `<p class="sub">delivery error: ${esc(letter.error)}</p>`
+                : ""
+            }
+          </article>`,
+        )
+        .join("")
+    : `<p class="quiet">He has not sent a letter yet.</p>`;
+  parts.mail.innerHTML = `
+    <div class="soft-card">
+      <div class="kicker">His address</div>
+      <p><b>${esc(address)}</b></p>
+      <p class="sub">${
+        delivery === "smtp" ? "SMTP relay configured" : "local outbox only - no relay configured (set PINO_SMTP_HOST and PINO_MAIL_FROM)"
+      } · ${ready} · ${remaining} left today</p>
+      <p class="sub">He writes at the post office, only to people who asked to hear from him, and only when he has something specific to ask or tell them.</p>
+      ${
+        info.lastError
+          ? `<p class="sub">last delivery error: ${esc(info.lastError)}</p>`
+          : ""
+      }
+    </div>
+    <h3>Permitted recipients</h3>
+    ${recipients}
+    <h3>Letters</h3>
+    <div class="row">
+      <button class="btn ghost" type="button" data-act="clear-mail">Clear letters</button>
+    </div>
+    ${letters}
+  `;
+}
+
+async function refreshMail() {
+  if (!parts.mail) return;
+  try {
+    const data = await getJson("/api/admin/mail");
+    mailInfo = data;
+    mailRecipients = data.recipients || [];
+    mailLetters = data.outbox || [];
+    renderMail();
+  } catch (error) {
+    parts.mail.innerHTML = `<div class="soft-card">
+      <div class="kicker">Mail</div>
+      <p class="sub">${esc(error.message)}</p>
+      <p class="sub">The recipient list and outbox are admin-only; open this page on the server machine.</p>
+    </div>`;
+  }
+}
+
+function videoCard(video, active) {
+  return `<button class="video-card${active ? " active" : ""}" type="button" data-video-id="${escAttr(
+    video.id,
+  )}">
+    <img src="${escAttr(
+      video.thumbnail,
+    )}" alt="" loading="lazy" referrerpolicy="no-referrer" />
+    <b>${esc(video.title)}</b>
+    <span>${esc(video.channel || "YouTube")}${
+      video.duration ? ` · ${esc(video.duration)}` : ""
+    }</span>
+  </button>`;
+}
+
+function renderVideos() {
+  if (!parts.videos) return;
+  const pack = state.video || {};
+  const feed = pack.feed;
+  if (!feed) {
+    const reason = pack.offer?.ok
+      ? "the screen is ready"
+      : pack.offer?.reason || "he has not found a screen yet";
+    parts.videos.innerHTML = `<div class="soft-card">
+      <div class="kicker">Screen</div>
+      <p class="sub">No feed yet — ${esc(reason)}.</p>
+      <p class="sub">He watches at the internet cafe. A session is a few short videos, then he looks up again.</p>
+    </div>`;
+    return;
+  }
+  const videos = Array.isArray(feed.videos) ? feed.videos : [];
+  const selected =
+    videos.find((video) => video.id === selectedVideo) || videos[0] || null;
+  const count = Math.min(videos.length, CONFIG.video.sessionVideos);
+  const status = pack.scrolling
+    ? `scrolling · ${count} clips`
+    : feed.status === "loading"
+      ? "the screen is loading"
+      : feed.status === "empty"
+        ? "the feed came back empty"
+        : feed.status === "error"
+          ? "the screen would not load"
+          : feed.status === "finished"
+            ? "he put the screen down"
+            : "ready";
+  const embed =
+    selected && /^[A-Za-z0-9_-]{11}$/.test(selected.id)
+      ? `<div class="video-frame">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/${escAttr(
+              selected.id,
+            )}?rel=0&modestbranding=1"
+            title="${escAttr(selected.title)}"
+            allow="encrypted-media; picture-in-picture; fullscreen"
+            allowfullscreen
+            loading="lazy"
+            referrerpolicy="no-referrer"
+          ></iframe>
+        </div>
+        <p class="video-now">Now on screen: ${esc(selected.title)}${
+          selected.channel ? ` · ${esc(selected.channel)}` : ""
+        }</p>`
+      : "";
+  parts.videos.innerHTML = `
+    <div class="soft-card">
+      <div class="kicker">${pack.scrolling ? "Doomscrolling" : "Screen"}</div>
+      <p><b>${esc(feed.query || "videos")}</b></p>
+      <p class="sub">YouTube · ${esc(status)}${
+        Number.isFinite(pack.offer?.remaining)
+          ? ` · ${pack.offer.remaining} sessions left today`
+          : ""
+      }</p>
+      ${feed.error ? `<p class="sub">${esc(feed.error)}</p>` : ""}
+    </div>
+    ${embed}
+    ${
+      videos.length
+        ? `<h3>Feed</h3><div class="video-grid">${videos
+            .map((video) => videoCard(video, selected?.id === video.id))
+            .join("")}</div>`
+        : ""
+    }
+    ${
+      selected?.url
+        ? `<p class="sub"><a href="${escAttr(
+            selected.url,
+          )}" target="_blank" rel="noreferrer">Open on YouTube</a></p>`
+        : ""
+    }
+  `;
+}
+
 function renderJournal() {
   const daily = journalDays
     .slice(-8)
@@ -1545,6 +1820,8 @@ function applySnapshot(snapshot) {
   state.lastError = snapshot.lastError || "";
   state.brain = snapshot.brain || state.brain;
   state.economy = snapshot.economy || state.economy;
+  state.mail = snapshot.mail || state.mail;
+  state.video = snapshot.video || state.video;
   if (snapshot.memory) {
     // The snapshot carries counts; the fact list arrives from /api/memory.
     memoryMeta = { ...memoryMeta, ...snapshot.memory };
@@ -1558,6 +1835,7 @@ function applySnapshot(snapshot) {
     world.setNewsletter(news);
   }
   dirtyHud = true;
+  syncVideos();
 }
 
 async function refreshAll() {
@@ -1570,11 +1848,28 @@ async function refreshAll() {
     memoryMeta = data.memory || memoryMeta;
     if (isWindowOpen("journal")) renderJournal();
     if (isWindowOpen("memory")) renderMemory();
+    if (isWindowOpen("mail")) refreshMail();
+    syncVideos();
     renderNow(Date.now());
     await offeringUi?.refresh();
   } catch (error) {
     console.warn("could not load state:", error.message);
   }
+}
+
+function syncVideos() {
+  if (!isWindowOpen("videos")) return;
+  const feed = state.video?.feed;
+  const key = feed
+    ? `${feed.at || 0}|${feed.status || ""}|${feed.videos?.length || 0}|${
+        state.video.scrolling ? 1 : 0
+      }`
+    : state.video
+      ? `none|${state.video.offer?.ok ? 1 : 0}|${state.video.offer?.reason || ""}`
+      : "";
+  if (key === shownVideoKey) return;
+  shownVideoKey = key;
+  renderVideos();
 }
 
 async function refreshJournal() {
@@ -1659,6 +1954,24 @@ function connect() {
       // Ignore a malformed frame; /api/library is the fallback.
     }
   });
+  source.addEventListener("mail", (event) => {
+    try {
+      state.mail = JSON.parse(event.data);
+      if (isWindowOpen("mail")) refreshMail();
+      dirtyHud = true;
+    } catch {
+      // Ignore a malformed frame; /api/admin/mail is the fallback.
+    }
+  });
+  source.addEventListener("videos", (event) => {
+    try {
+      state.video = JSON.parse(event.data);
+      syncVideos();
+      dirtyHud = true;
+    } catch {
+      // Ignore a malformed frame; the next state snapshot has the feed.
+    }
+  });
   source.addEventListener("offerings", (event) => {
     try {
       offeringUi?.apply(JSON.parse(event.data));
@@ -1691,6 +2004,18 @@ function frame(now) {
     lastHudAt = now;
     dirtyHud = false;
     renderNow(Date.now());
+    if (isWindowOpen("mail") && mailInfo) {
+      const mailKey = state.mail
+        ? `${state.mail.ready}|${state.mail.reason}|${state.mail.remaining}|${state.mail.lastAt}|${state.mail.outbox}|${state.mail.recipients}`
+        : "";
+      if (mailKey !== shownMailStatus) {
+        shownMailStatus = mailKey;
+        renderMail();
+      }
+    }
+    if (isWindowOpen("videos")) {
+      syncVideos();
+    }
   }
   requestAnimationFrame(frame);
 }

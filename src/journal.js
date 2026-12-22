@@ -17,6 +17,8 @@ const ACTION_PHRASES = {
   order_food: "ordering a meal",
   write: "writing something",
   look_up: "reading at the internet cafe",
+  send_email: "writing a letter",
+  doomscroll: "doomscrolling at the internet cafe",
   create: "making something",
   sell: "getting something ready to sell",
   buy: "buying something small",

@@ -1,17 +1,28 @@
 # Creature assets
 
-- `hollow-walker.glb` — the current default. Meshy "The Hollow Walker",
-  supplied by the owner. 66-joint skin, one mesh, three embedded textures and
-  five clips: **Walking**, **Running**, **Run_03**, **BeHit_FlyUp**,
-  **Skill_01**. 1.66 m tall at source; normalized to 1.9 m in-game.
-- `donkey.glb` — the previous realistic donkey. Static (no clips, no skin),
-  kept as an alternate body via `?body=donkey`.
+- `quaternius-walker.glb` — the default Wamdarius body. "Superhero Male FullBody"
+  from **Universal Base Characters** by Quaternius (CC0 1.0), 65-joint rig,
+  14,318 triangles, three meshes (body, eyes, eyebrows), 1.82 m tall at source
+  and scaled to 1.9 m in-game. Textures were converted to 1024/512 JPEG and
+  the glTF was packed to GLB on 2026-12-22.
+- `universal-animation-library.glb` — **Universal Animation Library 1**
+  (Standard, no root motion) by Quaternius (CC0 1.0). The character and the
+  library share the same 65-joint rig, so clips bind by bone name. 43 clips;
+  the game uses `Idle_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Interact`
+  (eat/forage/drink), `Sitting_Idle_Loop` (rest) and `Dance_Loop`.
 
-Licence: both models were supplied with the project. Confirm redistribution
-terms before publishing the assets or a build that includes them.
+Sources and licences:
 
-`createModelFigure()` in `src/world.js` prefers clips by name (`idle`, `walk`,
-`run`, `eat`, `rest`, `dance`). The Hollow Walker has no idle/eat/rest clip, so
-idle and rest reuse a paused or slowed **Walking** action, and `dance` uses
-**Skill_01**. If a future asset adds an idle clip, name it `Idle` and it will be
-picked up.
+- <https://quaternius.com/packs/universalbasecharacters.html> — CC0 1.0
+- <https://quaternius.com/packs/universalanimationlibrary.html> — CC0 1.0
+
+Both were downloaded from the official itch.io free Standard packs on
+2026-12-22. The previous `hollow-walker.glb` and `donkey.glb` had no
+redistribution licence and were removed.
+
+`createModelFigure()` in `src/world.js` prefers clips by name
+(`idle`, `walk`, `run`, `eat`, `rest`, `dance`), configured in
+`CREATURE.model.clips` (`src/config.js`). If a future asset adds different clip
+names, update that map. `?body=kiwi`, `?body=humanoid` and `?body=blob` remain
+procedural alternates; an unknown body logs a warning and falls back to the
+default walker.

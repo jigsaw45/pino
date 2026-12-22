@@ -9,6 +9,7 @@
     {
       "id": "district",
       "ground": "asphalt",
+      "height": 0,
       "walk": [
         [
           -48,
@@ -26,12 +27,12 @@
           -48,
           48
         ]
-      ],
-      "height": 0
+      ]
     },
     {
       "id": "nw-block",
       "ground": "concrete",
+      "height": 0.015,
       "walk": [
         [
           -46,
@@ -49,12 +50,12 @@
           -46,
           -9
         ]
-      ],
-      "height": 0.015
+      ]
     },
     {
       "id": "ne-block",
       "ground": "concrete",
+      "height": 0.015,
       "walk": [
         [
           9,
@@ -72,12 +73,12 @@
           9,
           -9
         ]
-      ],
-      "height": 0.015
+      ]
     },
     {
       "id": "sw-block",
       "ground": "concrete",
+      "height": 0.015,
       "walk": [
         [
           -46,
@@ -95,12 +96,12 @@
           -46,
           46
         ]
-      ],
-      "height": 0.015
+      ]
     },
     {
       "id": "se-block",
       "ground": "concrete",
+      "height": 0.015,
       "walk": [
         [
           9,
@@ -118,26 +119,16 @@
           9,
           46
         ]
-      ],
-      "height": 0.015
+      ]
     }
-  ],
-  "places": [
-    "street",
-    "internet-cafe",
-    "restaurant",
-    "market",
-    "shop",
-    "tower",
-    "neon"
   ],
   "props": [
     {
       "id": "internet-cafe-1",
-      "model": "cyberpunk/buildings/hero/metro-cafe.glb",
+      "model": "hero/metro-cafe.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "internet-cafe",
       "at": {
         "x": -16,
         "z": -12
@@ -165,20 +156,20 @@
     },
     {
       "id": "restaurant-1",
-      "model": "cyberpunk/buildings/hero/chinese-market.glb",
+      "model": "buildings/brick-small.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "restaurant",
       "at": {
         "x": 28,
         "z": 29
       },
-      "rotY": 0,
-      "scale": 1,
+      "rotY": -2.37,
+      "scale": 0.78,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 6
+        "r": 6.2
       },
       "interact": {
         "radius": 15,
@@ -195,24 +186,55 @@
       "label": "night market"
     },
     {
+      "id": "post-office-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "post-office",
+      "at": {
+        "x": 13,
+        "z": 15
+      },
+      "rotY": 0.6,
+      "scale": 0.72,
+      "offsetY": 0,
+      "collider": {
+        "kind": "circle",
+        "r": 2.6
+      },
+      "interact": {
+        "radius": 5,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "post-office",
+        "mail",
+        "building"
+      ],
+      "label": "post office"
+    },
+    {
       "id": "shop-01",
-      "model": "cyberpunk/buildings/shops/shop-1.glb",
+      "model": "buildings/brick-medium.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "shop",
       "at": {
         "x": -13,
         "z": -32
       },
       "rotY": 1.5707963267948966,
-      "scale": 1,
+      "scale": 0.56,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 4.5
       },
       "interact": {
-        "radius": 4,
+        "radius": 6,
         "affordances": [
           "inspect",
           "look"
@@ -227,23 +249,23 @@
     },
     {
       "id": "shop-02",
-      "model": "cyberpunk/buildings/shops/shop-2.glb",
+      "model": "buildings/brick-small.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "shop",
       "at": {
         "x": -13,
-        "z": -44
+        "z": 22
       },
       "rotY": 1.5707963267948966,
-      "scale": 1,
+      "scale": 0.62,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 4.5
       },
       "interact": {
-        "radius": 4,
+        "radius": 6,
         "affordances": [
           "inspect",
           "look"
@@ -258,23 +280,23 @@
     },
     {
       "id": "shop-03",
-      "model": "cyberpunk/buildings/shops/shop-3.glb",
+      "model": "buildings/brick-small.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "shop",
       "at": {
-        "x": -13,
-        "z": 22
+        "x": 13,
+        "z": -32
       },
-      "rotY": 1.5707963267948966,
-      "scale": 1,
+      "rotY": -1.5707963267948966,
+      "scale": 0.6,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 4.4
       },
       "interact": {
-        "radius": 4,
+        "radius": 6,
         "affordances": [
           "inspect",
           "look"
@@ -289,23 +311,23 @@
     },
     {
       "id": "shop-04",
-      "model": "cyberpunk/buildings/shops/shop-4.glb",
+      "model": "buildings/brick-medium.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "shop",
       "at": {
-        "x": -13,
+        "x": 13,
         "z": 38
       },
-      "rotY": 1.5707963267948966,
-      "scale": 1,
+      "rotY": -1.5707963267948966,
+      "scale": 0.58,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 4.6
       },
       "interact": {
-        "radius": 4,
+        "radius": 6,
         "affordances": [
           "inspect",
           "look"
@@ -320,23 +342,23 @@
     },
     {
       "id": "shop-05",
-      "model": "cyberpunk/buildings/shops/shop-5.glb",
+      "model": "buildings/brick-small.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "shop",
       "at": {
-        "x": 13,
-        "z": -32
+        "x": 25,
+        "z": -13
       },
-      "rotY": -1.5707963267948966,
-      "scale": 1,
+      "rotY": 0,
+      "scale": 0.6,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 4.4
       },
       "interact": {
-        "radius": 4,
+        "radius": 6,
         "affordances": [
           "inspect",
           "look"
@@ -351,23 +373,23 @@
     },
     {
       "id": "shop-06",
-      "model": "cyberpunk/buildings/shops/shop-1.glb",
+      "model": null,
       "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
+      "normalize": false,
+      "fallback": "shop",
       "at": {
-        "x": 13,
-        "z": -44
+        "x": -13,
+        "z": 38
       },
-      "rotY": -1.5707963267948966,
+      "rotY": 1.5707963267948966,
       "scale": 1,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 2
       },
       "interact": {
-        "radius": 4,
+        "radius": 3,
         "affordances": [
           "inspect",
           "look"
@@ -382,10 +404,10 @@
     },
     {
       "id": "shop-07",
-      "model": "cyberpunk/buildings/shops/shop-2.glb",
+      "model": null,
       "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
+      "normalize": false,
+      "fallback": "shop",
       "at": {
         "x": 13,
         "z": 22
@@ -395,10 +417,10 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 2
       },
       "interact": {
-        "radius": 4,
+        "radius": 3,
         "affordances": [
           "inspect",
           "look"
@@ -413,23 +435,23 @@
     },
     {
       "id": "shop-08",
-      "model": "cyberpunk/buildings/shops/shop-3.glb",
+      "model": null,
       "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
+      "normalize": false,
+      "fallback": "shop",
       "at": {
-        "x": 13,
-        "z": 38
+        "x": -25,
+        "z": 13
       },
-      "rotY": -1.5707963267948966,
+      "rotY": 3.141592653589793,
       "scale": 1,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 2
       },
       "interact": {
-        "radius": 4,
+        "radius": 3,
         "affordances": [
           "inspect",
           "look"
@@ -444,196 +466,10 @@
     },
     {
       "id": "shop-09",
-      "model": "cyberpunk/buildings/shops/shop-4.glb",
+      "model": null,
       "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -13,
-        "z": 8
-      },
-      "rotY": 1.5707963267948966,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.2
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-10",
-      "model": "cyberpunk/buildings/shops/shop-5.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": 13,
-        "z": 8
-      },
-      "rotY": -1.5707963267948966,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.2
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-11",
-      "model": "cyberpunk/buildings/shops/shop-1.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -25,
-        "z": -13
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.2
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-12",
-      "model": "cyberpunk/buildings/shops/shop-2.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -37,
-        "z": -13
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.2
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-13",
-      "model": "cyberpunk/buildings/shops/shop-3.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": 13,
-        "z": -13
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.2
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-14",
-      "model": "cyberpunk/buildings/shops/shop-4.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": 25,
-        "z": -13
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.2
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-15",
-      "model": "cyberpunk/buildings/shops/shop-5.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
+      "normalize": false,
+      "fallback": "shop",
       "at": {
         "x": 37,
         "z": -13
@@ -643,72 +479,10 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 4.2
+        "r": 2
       },
       "interact": {
-        "radius": 4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-16",
-      "model": "cyberpunk/buildings/shops/shop-1.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -25,
-        "z": 13
-      },
-      "rotY": 3.141592653589793,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.2
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-17",
-      "model": "cyberpunk/buildings/shops/shop-2.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -37,
-        "z": 13
-      },
-      "rotY": 3.141592653589793,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.2
-      },
-      "interact": {
-        "radius": 4,
+        "radius": 3,
         "affordances": [
           "inspect",
           "look"
@@ -723,20 +497,20 @@
     },
     {
       "id": "tower-1",
-      "model": "cyberpunk/buildings/tower/high-rise-1.glb",
+      "model": "buildings/brick-large.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "tower",
       "at": {
         "x": -31,
         "z": -34
       },
       "rotY": 0,
-      "scale": 1,
+      "scale": 0.9,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 12
+        "r": 10.4
       },
       "interact": {
         "radius": 12,
@@ -753,20 +527,20 @@
     },
     {
       "id": "tower-2",
-      "model": "cyberpunk/buildings/tower/high-rise-1.glb",
+      "model": "buildings/brick-medium.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "tower",
       "at": {
         "x": 31,
         "z": -34
       },
       "rotY": 0,
-      "scale": 1,
+      "scale": 0.9,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 12
+        "r": 9
       },
       "interact": {
         "radius": 12,
@@ -783,20 +557,20 @@
     },
     {
       "id": "tower-3",
-      "model": "cyberpunk/buildings/tower/high-rise-1.glb",
+      "model": "buildings/brick-small.glb",
       "modelNode": null,
       "normalize": true,
-      "fallback": "generic",
+      "fallback": "tower",
       "at": {
         "x": -31,
         "z": 34
       },
       "rotY": 3.141592653589793,
-      "scale": 1,
+      "scale": 1.05,
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 12
+        "r": 10.1
       },
       "interact": {
         "radius": 12,
@@ -812,436 +586,17 @@
       "label": ""
     },
     {
-      "id": "street-vending",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_2",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -9.5,
-        "z": -5.5
-      },
-      "rotY": -1.5707963267948966,
-      "scale": 0.24,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.55
-      },
-      "interact": {
-        "radius": 1.5,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-bench-street",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_3",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -19,
-        "z": 8
-      },
-      "rotY": 0.15,
-      "scale": 0.3,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.9
-      },
-      "interact": {
-        "radius": 1.6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-car-door",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_4",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -34,
-        "z": -17
-      },
-      "rotY": 2.1,
-      "scale": 0.34,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.5
-      },
-      "interact": {
-        "radius": 1.2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-metal-arch",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_5",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -10,
-        "z": 14
-      },
-      "rotY": 0.2,
-      "scale": 0.58,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 1.1
-      },
-      "interact": {
-        "radius": 2.2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-vestibule-table",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_6",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": 18,
-        "z": 14
-      },
-      "rotY": 0.3,
-      "scale": 0.35,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.8
-      },
-      "interact": {
-        "radius": 1.6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-dumpster",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_7",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -28,
-        "z": -20
-      },
-      "rotY": -0.35,
-      "scale": 0.16,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 1.1
-      },
-      "interact": {
-        "radius": 1.8,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-barrier",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_8",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": 9,
-        "z": -8.5
-      },
-      "rotY": 0.15,
-      "scale": 0.24,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 1.2
-      },
-      "interact": {
-        "radius": 1.6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-barrel",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_9",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -22,
-        "z": -23
-      },
-      "rotY": 0,
-      "scale": 0.2,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.45
-      },
-      "interact": {
-        "radius": 1.2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-cone",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_10",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": 7,
-        "z": -9.5
-      },
-      "rotY": 0,
-      "scale": 0.23,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.3
-      },
-      "interact": {
-        "radius": 1,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-awning",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_11",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -19,
-        "z": 22
-      },
-      "rotY": 0.3,
-      "scale": 0.75,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 1.4
-      },
-      "interact": {
-        "radius": 2.2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-street-sign",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_16",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -12,
-        "z": 18
-      },
-      "rotY": 0.4,
-      "scale": 0.4,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.6
-      },
-      "interact": {
-        "radius": 1.6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-cinder-blocks",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_15",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -24,
-        "z": -30
-      },
-      "rotY": 0.2,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.7
-      },
-      "interact": {
-        "radius": 1.2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-fire-ladder",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_13",
-      "normalize": true,
-      "fallback": "generic",
-      "at": {
-        "x": -40,
-        "z": -20
-      },
-      "rotY": 0,
-      "scale": 0.36,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.5
-      },
-      "interact": {
-        "radius": 1.6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
       "id": "fence-north",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_12",
-      "normalize": true,
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
       "fallback": "fence",
       "at": {
         "x": -34,
         "z": -45
       },
       "rotY": 1.5707963267948966,
-      "scale": 0.3,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "fence",
-        "boundary"
-      ],
-      "label": ""
-    },
-    {
-      "id": "fence-south",
-      "model": "cyberpunk/props/street-objects.glb",
-      "modelNode": "Object_14",
-      "normalize": true,
-      "fallback": "fence",
-      "at": {
-        "x": 34,
-        "z": 45
-      },
-      "rotY": 1.5707963267948966,
-      "scale": 0.3,
+      "scale": 1.2,
       "offsetY": 0,
       "collider": {
         "kind": "none"
@@ -1261,7 +616,7 @@
     },
     {
       "id": "bench-plaza",
-      "model": "cyberpunk/props/bench.glb",
+      "model": "street/painted-wooden-bench.glb",
       "modelNode": null,
       "normalize": true,
       "fallback": "bench",
@@ -1274,7 +629,7 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 1.5
+        "r": 0.65
       },
       "interact": {
         "radius": 2,
@@ -1291,8 +646,9 @@
     },
     {
       "id": "plaza-bench-1",
-      "model": null,
+      "model": "street/painted-wooden-bench.glb",
       "modelNode": null,
+      "normalize": true,
       "fallback": "bench",
       "at": {
         "x": -24,
@@ -1303,7 +659,7 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 0.9
+        "r": 0.65
       },
       "interact": {
         "radius": 1.6,
@@ -1322,6 +678,7 @@
       "id": "plaza-tree-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "tree",
       "at": {
         "x": -22,
@@ -1351,6 +708,7 @@
       "id": "plaza-sign-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": -26,
@@ -1377,8 +735,9 @@
     },
     {
       "id": "plaza-bench-2",
-      "model": null,
+      "model": "street/painted-wooden-bench.glb",
       "modelNode": null,
+      "normalize": true,
       "fallback": "bench",
       "at": {
         "x": 24,
@@ -1389,7 +748,7 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 0.9
+        "r": 0.65
       },
       "interact": {
         "radius": 1.6,
@@ -1408,6 +767,7 @@
       "id": "plaza-tree-2",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "tree",
       "at": {
         "x": 26,
@@ -1437,6 +797,7 @@
       "id": "plaza-sign-2",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": 22,
@@ -1463,8 +824,9 @@
     },
     {
       "id": "plaza-bench-3",
-      "model": null,
+      "model": "street/painted-wooden-bench.glb",
       "modelNode": null,
+      "normalize": true,
       "fallback": "bench",
       "at": {
         "x": -24,
@@ -1475,7 +837,7 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 0.9
+        "r": 0.65
       },
       "interact": {
         "radius": 1.6,
@@ -1494,6 +856,7 @@
       "id": "plaza-tree-3",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "tree",
       "at": {
         "x": -22,
@@ -1523,6 +886,7 @@
       "id": "plaza-sign-3",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": -26,
@@ -1549,8 +913,9 @@
     },
     {
       "id": "plaza-bench-4",
-      "model": null,
+      "model": "street/painted-wooden-bench.glb",
       "modelNode": null,
+      "normalize": true,
       "fallback": "bench",
       "at": {
         "x": 12,
@@ -1561,7 +926,7 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 0.9
+        "r": 0.65
       },
       "interact": {
         "radius": 1.6,
@@ -1580,6 +945,7 @@
       "id": "plaza-tree-4",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "tree",
       "at": {
         "x": 14,
@@ -1609,6 +975,7 @@
       "id": "plaza-sign-4",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": 10,
@@ -1637,6 +1004,7 @@
       "id": "puddle-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "puddle",
       "at": {
         "x": 6,
@@ -1665,6 +1033,7 @@
       "id": "bush-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "bush",
       "at": {
         "x": 8,
@@ -1700,6 +1069,7 @@
       "id": "tree-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "tree",
       "at": {
         "x": -6,
@@ -1729,6 +1099,7 @@
       "id": "tree-2",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "tree",
       "at": {
         "x": 12,
@@ -1758,6 +1129,7 @@
       "id": "rock-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "rock",
       "at": {
         "x": -5,
@@ -1787,6 +1159,7 @@
       "id": "rock-2",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "rock",
       "at": {
         "x": 6,
@@ -1816,6 +1189,7 @@
       "id": "window-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "window",
       "at": {
         "x": -7,
@@ -1844,6 +1218,7 @@
       "id": "path-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "sidewalk",
       "at": {
         "x": 0,
@@ -1872,6 +1247,7 @@
       "id": "road-lines",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "road-lines",
       "at": {
         "x": 0,
@@ -1899,6 +1275,7 @@
       "id": "crosswalk-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "crosswalk",
       "at": {
         "x": 0,
@@ -1926,6 +1303,7 @@
       "id": "crosswalk-2",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "crosswalk",
       "at": {
         "x": 0,
@@ -1953,6 +1331,7 @@
       "id": "crosswalk-3",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "crosswalk",
       "at": {
         "x": -9,
@@ -1980,6 +1359,7 @@
       "id": "crosswalk-4",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "crosswalk",
       "at": {
         "x": 9,
@@ -2007,6 +1387,7 @@
       "id": "neon-lamp-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp",
       "at": {
         "x": -8.5,
@@ -2017,7 +1398,7 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 0.2
+        "r": 0.25
       },
       "interact": {
         "radius": 1.4,
@@ -2035,6 +1416,7 @@
       "id": "neon-lamp-2",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp",
       "at": {
         "x": 8.5,
@@ -2063,6 +1445,7 @@
       "id": "neon-lamp-3",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp",
       "at": {
         "x": -8.5,
@@ -2091,6 +1474,7 @@
       "id": "neon-lamp-4",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp",
       "at": {
         "x": 8.5,
@@ -2101,7 +1485,7 @@
       "offsetY": 0,
       "collider": {
         "kind": "circle",
-        "r": 0.2
+        "r": 0.25
       },
       "interact": {
         "radius": 1.4,
@@ -2119,6 +1503,7 @@
       "id": "neon-lamp-5",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": -8.5,
@@ -2147,6 +1532,7 @@
       "id": "neon-lamp-6",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": 8.5,
@@ -2175,6 +1561,7 @@
       "id": "neon-lamp-7",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": -8.5,
@@ -2203,6 +1590,7 @@
       "id": "neon-lamp-8",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": 8.5,
@@ -2231,6 +1619,7 @@
       "id": "neon-lamp-9",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": -8.5,
@@ -2259,6 +1648,7 @@
       "id": "neon-lamp-10",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": 8.5,
@@ -2287,6 +1677,7 @@
       "id": "neon-lamp-11",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": -8.5,
@@ -2315,6 +1706,7 @@
       "id": "neon-lamp-12",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": 8.5,
@@ -2343,6 +1735,7 @@
       "id": "neon-lamp-13",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": -26,
@@ -2371,6 +1764,7 @@
       "id": "neon-lamp-14",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": -26,
@@ -2399,6 +1793,7 @@
       "id": "neon-lamp-15",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": 26,
@@ -2427,6 +1822,7 @@
       "id": "neon-lamp-16",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": 26,
@@ -2455,6 +1851,7 @@
       "id": "neon-lamp-17",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp",
       "at": {
         "x": 16,
@@ -2483,6 +1880,7 @@
       "id": "neon-lamp-18",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp",
       "at": {
         "x": 40,
@@ -2511,6 +1909,7 @@
       "id": "neon-lamp-19",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": 16,
@@ -2539,6 +1938,7 @@
       "id": "neon-lamp-20",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-lamp-dim",
       "at": {
         "x": 40,
@@ -2567,6 +1967,7 @@
       "id": "neon-sign-1",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": -10,
@@ -2595,6 +1996,7 @@
       "id": "neon-sign-2",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": 10,
@@ -2623,6 +2025,7 @@
       "id": "neon-sign-3",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": -10,
@@ -2651,6 +2054,7 @@
       "id": "neon-sign-4",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": 10,
@@ -2679,6 +2083,7 @@
       "id": "neon-sign-5",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": -30,
@@ -2707,6 +2112,7 @@
       "id": "neon-sign-6",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": 30,
@@ -2735,6 +2141,7 @@
       "id": "neon-sign-7",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": -30,
@@ -2763,6 +2170,7 @@
       "id": "neon-sign-8",
       "model": null,
       "modelNode": null,
+      "normalize": false,
       "fallback": "neon-sign",
       "at": {
         "x": 30,
@@ -2786,6 +2194,285 @@
         "decor"
       ],
       "label": ""
+    },
+    {
+      "id": "street-utility-box",
+      "model": "street/utility-box-02.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "street-prop",
+      "at": {
+        "x": -10.6,
+        "z": -6.8
+      },
+      "rotY": -0.4,
+      "scale": 1,
+      "offsetY": 0,
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "label": ""
+    },
+    {
+      "id": "street-barrel-stove",
+      "model": "street/barrel-stove.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "street-prop",
+      "at": {
+        "x": -20.5,
+        "z": 25.5
+      },
+      "rotY": 0.5,
+      "scale": 1,
+      "offsetY": 0,
+      "collider": {
+        "kind": "circle",
+        "r": 0.42
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "label": ""
+    },
+    {
+      "id": "street-old-tyre",
+      "model": "street/old-tyre.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "street-prop",
+      "at": {
+        "x": 17,
+        "z": 12
+      },
+      "rotY": 0.8,
+      "scale": 1,
+      "offsetY": 0,
+      "collider": {
+        "kind": "circle",
+        "r": 0.34
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "label": ""
+    },
+    {
+      "id": "street-trashbag",
+      "model": "street/trashbag.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "street-prop",
+      "at": {
+        "x": 17.5,
+        "z": -21.5
+      },
+      "rotY": 0.2,
+      "scale": 1,
+      "offsetY": 0,
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "street"
+      ],
+      "label": ""
+    },
+    {
+      "id": "puddle-2",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": -3.2,
+        "z": 4.4
+      },
+      "rotY": 0.3,
+      "scale": 1.3,
+      "offsetY": 0,
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water"
+      ],
+      "label": ""
+    },
+    {
+      "id": "puddle-3",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": 4.6,
+        "z": -4.2
+      },
+      "rotY": 1.1,
+      "scale": 1.1,
+      "offsetY": 0,
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water"
+      ],
+      "label": ""
+    },
+    {
+      "id": "puddle-4",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": -16,
+        "z": 18
+      },
+      "rotY": 0.7,
+      "scale": 1.5,
+      "offsetY": 0,
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water"
+      ],
+      "label": ""
+    },
+    {
+      "id": "puddle-5",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": 20.2,
+        "z": -20.5
+      },
+      "rotY": 2,
+      "scale": 1.25,
+      "offsetY": 0,
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water"
+      ],
+      "label": ""
     }
+  ],
+  "places": [
+    "street",
+    "internet-cafe",
+    "restaurant",
+    "post-office",
+    "market",
+    "shop",
+    "tower",
+    "neon"
+  ],
+  "tags": [
+    "internet-cafe",
+    "cafe",
+    "building",
+    "restaurant",
+    "market",
+    "post-office",
+    "mail",
+    "shop",
+    "neon",
+    "tower",
+    "fence",
+    "boundary",
+    "bench",
+    "rest",
+    "tree",
+    "planter",
+    "sign",
+    "decor",
+    "puddle",
+    "water",
+    "berry-bush",
+    "bush",
+    "rock",
+    "rubble",
+    "window",
+    "display",
+    "path",
+    "walkway",
+    "street",
+    "lamp",
+    "prop"
   ]
 }

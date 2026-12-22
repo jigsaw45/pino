@@ -1,0 +1,18 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Give agents a todo list for multi-step work.
+  "experimental": {
+    "todo": true
+  },
+
+  // Project safety rails. Agent-specific rules are appended after these.
+  // The last matching rule wins, so broad rules come first.
+  "permissions": [
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "rm *", "effect": "ask" },
+    { "action": "shell", "resource": "del *", "effect": "ask" },
+    { "action": "shell", "resource": "Remove-Item *", "effect": "ask" },
+    { "action": "edit", "resource": "data/*", "effect": "ask" }
+  ]
+}

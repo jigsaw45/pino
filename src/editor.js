@@ -111,6 +111,8 @@ export function startEditor({ world, manifest, view }) {
     pointerFrom(event);
     const hits = raycaster.intersectObjects(scene.children, true);
     for (const hit of hits) {
+      const ids = hit.object.userData?.propIds;
+      if (ids && hit.instanceId != null) return ids[hit.instanceId] ?? null;
       let node = hit.object;
       while (node) {
         if (node.userData?.propId) return node.userData.propId;
@@ -144,10 +146,12 @@ export function startEditor({ world, manifest, view }) {
 
   function updateGroup(prop) {
     const group = groupFor(prop.id);
-    if (!group) return;
-    group.position.set(prop.at.x, 0, prop.at.z);
-    group.rotation.y = prop.rotY || 0;
-    group.scale.setScalar(prop.scale || 1);
+    if (group) {
+      group.position.set(prop.at.x, 0, prop.at.z);
+      group.rotation.y = prop.rotY || 0;
+      group.scale.setScalar(prop.scale || 1);
+    }
+    built.setPropTransform?.(prop.id, prop);
     refreshOutline();
   }
 
@@ -206,6 +210,7 @@ export function startEditor({ world, manifest, view }) {
         newGroups.delete(selectedId);
       }
     }
+    built.setPropVisible?.(selectedId, false);
     copy.props = copy.props.filter((item) => item.id !== selectedId);
     dirty = true;
     select(null);

@@ -388,8 +388,10 @@ add a prop without editing JS.
 ### 6.2 World as data (asset registry)
 
 - [x] Ship the district first: `world/world.json` holds a 96 × 96 m bounded
-      area split into four walkable blocks, an intersection spawn and 91 props.
-      Adding a second area is data-only.
+      area split into four walkable blocks, an intersection spawn and 78 props
+      (92 before the 2026-12-22 look pass, which replaced the unverified assets
+      and removed the stale one-off generator). Adding a second area is
+      data-only.
 - [x] `world/world.json` is the single source of truth: areas, spawn points and
       props. Every prop is
       `{ id, model, modelNode, normalize, fallback, at, rotY, scale, offsetY, collider, interact, tags }`.
@@ -399,20 +401,27 @@ add a prop without editing JS.
 - [x] Action targets are **tags**, not fixed coordinates. `walk [bench]`
       resolves to the nearest prop tagged `bench`; `validateConfig(world)` checks
       every target.
-- [x] `GLTFLoader` with optional Draco/KTX2; every prop has a procedural
-      fallback so a missing file cannot empty the town. Eleven supplied GLBs now
-      load end to end, including nodes split out of one street-object scene.
-- [x] Asset budget, measured not assumed: on the target box the district renders
-      at 144 fps / 6.9 ms with ~322 draw calls and ~554k triangles at 1080p in
-      the overview. Recorded in `PLAN.md`; per-prop 20k tri guidance is in
-      `assets/world`.
-- [x] Import real GLBs end to end. The supplied metro cafe, night market,
-      storefronts, apartment slabs, street objects and bench load with fallbacks;
-      `modelNode` extracts one mesh from a shared scene and `normalize` recentres
-      it on X/Z and grounds it at Y=0.
-- [x] Document the pipeline: Blender → GLB in `assets/world/README.md`.
-- [x] Vendor `three.module.js`, `GLTFLoader` and the decoder path locally under
-      `vendor/three/`; the importmap points at it and the page loads offline.
+- [x] `GLTFLoader` with optional Draco/KTX2; every prop has a class-matching
+      procedural fallback (`shop`, `tower`, `street-prop`, `bench`, `fence`, …)
+      so a missing file cannot empty the town.
+- [x] Asset budget, measured not assumed: the look pass measures **178 draw
+      calls / 280,229 triangles / 144 fps / 6.9 ms** in the night overview
+      (in-app browser, 1040×890 viewport), down from 684 calls / 734,458 tris /
+      89 fps / 11.3 ms before the pass. Recorded in `PLAN.md`; the i5-8400 /
+      UHD 630 manual pass is still owed.
+- [x] Import real GLBs end to end, licence-verified only: the CC-BY metro cafe
+      (credited), three CC0 Quaternius brick buildings (deduped materials,
+      1024 JPEG textures, glTF→GLB packed, static primitives merged by
+      material), Poly Haven CC0 street props, and the CC0 Quaternius base
+      character + animation library for Wamdarius. Unverified supplied files
+      (Sketchfab Standard market, katznboyz/TexturesCom shops/tower,
+      Valve-derived street objects, uncredited creature) were removed; see
+      `assets/world/CREDITS.md` and `PLAN-WORLD-LOOK.md`.
+- [x] Document the pipeline: Blender → GLB and `scripts/pack-glb.mjs` in
+      `assets/world/README.md`.
+- [x] Vendor `three.module.js`, `GLTFLoader`, `RGBELoader` and the optional
+      bloom passes locally under `vendor/three/` (r170); the importmap points at
+      it and the page loads offline.
 
 ### 6.3 The visitor flies
 
@@ -438,8 +447,10 @@ add a prop without editing JS.
 - [x] Import: drop a `.glb` into `assets/world/`, add a manifest entry (or use
       the editor's asset picker), reload. No build step.
 - [x] Starter kit of fallbacks (tree, bench, rock, puddle, fence, window, path,
-      lamp, bush, plinth, sidewalk, crosswalk, road-lines, neon lamp/sign, slab)
-      plus label-free decorative props, so the district is not a grey box.
+      lamp, bush, plinth, sidewalk, crosswalk, road-lines, neon lamp/sign, slab,
+      shop, tower, street-prop) plus label-free decorative props, so the district
+      is not a grey box. Instanced fallbacks keep the editor transform/delete
+      path working.
 
 ---
 
@@ -512,10 +523,11 @@ world exists to carry.
 
 ## 8. Foundations this exposes
 
-- [x] A full test suite (`node --test`) for what must not regress: 102 tests
-      cover manifest validation, movement/collisions, tag targets, the offering
-      state machine, standing caps, judge fallback, the clock, editor payloads,
-      wants/fulfilment and the talk-removal migration.
+- [x] A full test suite (`node --test`) for what must not regress: 126 tests
+      cover manifest validation, fallback rules, movement/collisions, tag
+      targets, the offering state machine, standing caps, judge fallback, the
+      clock, editor payloads, wants/fulfilment, the talk-removal migration and
+      the glTF→GLB packer.
 - [x] Actually run the existing checks. `selfCheck()` now runs at startup, and
       `validateConfig(world)` runs against the loaded manifest before the loop
       starts; a broken config stops the server loudly.
@@ -524,10 +536,12 @@ world exists to carry.
 - [ ] Uploads, when picture offerings land (M9): `POST /api/offer/image`, type
       and size checked, re-encoded, stored outside the static root, served by id
       only. `data/` stays unreachable.
-- [x] Performance budget with a measured baseline: 144 fps, 6.9 ms frames,
-      ~322 draw calls and ~554k triangles at 1080p on the target box in the
-      district overview. Recorded in `PLAN.md`; the `?debug=1` overlay shows live
-      numbers.
+- [x] Performance budget with a measured baseline: after the 2026-12-22 look
+      pass, 178 draw calls, 280,229 triangles, 144 fps and 6.9 ms frames in the
+      night overview (in-app browser, 1040×890; baseline before the pass was 684
+      calls / 734,458 tris / 89 fps / 11.3 ms). Recorded in `PLAN.md`; the
+      `?debug=1` overlay shows live numbers, and the i5-8400 / UHD 630 pass is
+      still owed.
 - [x] A smoke script (`scripts/smoke.mjs`) that starts a real server on a spare
       port, leaves offerings, forces an inspect, restarts and checks the verdict
       and standing survived. It is the acceptance test for the milestone.
@@ -555,6 +569,16 @@ and reasoning: `PLAN-WORLD.md` §11.
       in the inventory. `drink` at the puddle is cooldown-gated.
 - [x] Added `forage`, `eat`, `drink`, `sleep` and `dance`. Sleep is offered at
       night or when rest is urgent.
+- [x] Added a post office and `send_email`: a consent-gated recipient list,
+      a grounded letter composer (model with template fallback), a `.eml`
+      outbox and optional SMTP delivery. Cooldown 20 minutes, **one per day**,
+      only when an unused specific hook (a judged offering) gives him
+      something to ask or tell the recipient, and only while a relay is
+      configured so the daily letter is not wasted on an undelivered file.
+- [x] Added `doomscroll` at the internet cafe: a real YouTube feed, a finite
+      five-clip session, a Videos window with an embedded player, 15-minute
+      cooldown and four sessions a day. TikTok search is not scrapeable without
+      its app API, so YouTube is the live source.
 - [ ] Per-prop `interact.affordances` map to tools (`eat`, `drink`, `sit`,
       `look`, `reach`, `inspect`); `use` stays reserved until a handler exists.
 - [x] New poses: the kiwi has `eat`, `forage`, `drink`, `sleep` and `dance`;

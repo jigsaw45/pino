@@ -159,14 +159,22 @@ export function trimWords(text, max = CONFIG.lookup.maxWords) {
 
 // Every hop is checked against the allowlist, so a redirect cannot walk out of
 // it. Only readable content types are accepted; a PDF or an image is not text
-// the distiller could use.
-async function fetchText(url) {
+// the distiller could use. `allowAnyPublicHost` is for the video feed: it still
+// refuses loopback and private networks, but does not inherit the narrower
+// learning allowlist.
+export async function fetchText(
+  url,
+  { maxBytes = MAX_BYTES, allowAnyPublicHost = false } = {},
+) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
     let current = new URL(url);
     for (let hop = 0; hop <= 3; hop += 1) {
-      if (!isAllowedHost(current.hostname)) {
+      const allowed = allowAnyPublicHost
+        ? !isPrivateHost(current.hostname)
+        : isAllowedHost(current.hostname);
+      if (!allowed) {
         throw new Error(`${current.hostname} is not a site it is allowed to read`);
       }
       await assertPublicHost(current.hostname);
@@ -193,7 +201,7 @@ async function fetchText(url) {
         throw new Error(`it cannot read ${type.split(";")[0]}`);
       }
       const text = await res.text();
-      if (text.length > MAX_BYTES) throw new Error("page is too large");
+      if (text.length > maxBytes) throw new Error("page is too large");
       return text;
     }
     throw new Error("too many redirects");

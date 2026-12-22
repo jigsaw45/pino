@@ -3,14 +3,16 @@
 Status: **proposed, decisions taken 2026-11-16**. This is the implementation
 contract for M7 (walkable world) and M8 (offerings instead of talking).
 `PLAN.md` describes what exists; `TODO.md` is the backlog; this file is what an
-agent should read before touching code.
+agent should read before touching code. The 2026-12-22 look/asset pass is
+recorded in `PLAN-WORLD-LOOK.md` and summarized in §17 below; it replaced the
+unverified supplied assets and added the approved rendering polish.
 
 Read in this order: this file → `PLAN.md` → `TODO.md` §6–§8.
 
 **Status 2026-11-16:** M7 and M8 are complete. Shipped: WS1 (manifest, physics,
 fallbacks, vendored three), WS2 (talk removed), WS3 (server body, 10 Hz step,
 motion SSE), WS4 (freecam, rendering, interpolation), WS5 (offerings, standing,
-judge, crystals), WS6 (in-page editor), the day clock and WS7 (102 tests, a real
+judge, crystals), WS6 (in-page editor), the day clock and WS7 (116 tests, a real
 smoke script, admin guard, debug overlay, measured performance). A post-M8 mind
 revamp replaced the factual store with three first-person sections, a daily log
 and sleep consolidation (see §14). A needs/food/action pass and a public-viewing
@@ -80,7 +82,10 @@ If any of 1–8 is false, M7/M8 is not done.
   a `kind` field so it can grow without migration pain.
 - No physics engine, no ragdolls, no climbing, no interiors.
 - No visitor avatar and no multiplayer presence.
-- No WebGPU, no post-processing stack, no real-time shadows in v1.
+- No WebGPU, no post-processing stack, no real-time shadows in v1. **Owner
+  exception, 2026-12-22:** optional bloom is allowed behind `?bloom=1` (off by
+  default, auto-disables below 52 fps, vendored three r170 passes); blob shadows
+  remain the default and there is still no real-time shadow map.
 - No new creature body, persona rewrite or action-list rewrite. M7 adds one
   reserved `inspect` action and changes how targets resolve; it does not change
   what the creature wants.
@@ -1021,7 +1026,7 @@ Replaced the factual memory store with a first-person mind:
 - Offerings now write a relationship memory; readings are distilled as one
   first-person thing he will remember, not a definition.
 - Admin: **Sleep now**, per-line Forget, fetch log and brain diagnostics.
-- 102 tests pass, including section caps, revisions, associative recall,
+- 116 tests pass, including section caps, revisions, associative recall,
   consolidation parsing, wants and markdown.
 
 
@@ -1117,4 +1122,44 @@ Those are audience features, not creature features.
 The structural rule stays: the creature cannot invent a tool. Needs, economy and
 offerings decide what is *offered*; the model picks from what is there; `commit`
 re-validates after the pick.
+
+---
+
+## 17. Look and asset pass (2026-12-22)
+
+Contract and evidence: `PLAN-WORLD-LOOK.md`; credits: `assets/world/CREDITS.md`
+and `assets/creature/README.md`. Owner decisions applied: supplied unverified
+files are replaced (Q1); the default Quaternius Downtown City MegaKit CC0 subset
+was used for the city mass (Q2); the creature was swapped to the Quaternius CC0
+Universal Base Character + Universal Animation Library (Q3); optional bloom is
+approved (Q4); colliders stay tuned circles (Q7).
+
+Shipped:
+
+- **Licence cleanup.** Removed `cyberpunk/` (Sketchfab Standard market,
+  katznboyz/TexturesCom shops and tower, Valve-derived street objects, unused
+  alley scene), `box.glb`, `hollow-walker.glb` and `donkey.glb`. Kept the
+  CC-BY-4.0 metro cafe (moved to `hero/metro-cafe.glb`, credited).
+- **CC0/CC-BY world.** Three Quaternius brick buildings replace 17 shop clones,
+  the night market and the towers; Poly Haven street props, PBR ground textures
+  (`asphalt_02`, `concrete_floor_worn_001`) and the `shanghai_bund` HDRI were
+  added via the new `scripts/pack-glb.mjs`; 78 props, 8 places, 31 tags. The
+  one-off layout generator was retired; `world/world.json` is the only source.
+- **Rendering.** ACES tone mapping, camera-following gradient sky keyed to the
+  day clock, HDRI → PMREM environment, clock-keyed fog/sun/hemi/env/glow, curbs,
+  boundary ring, wet ground material, puddles, additive glow billboards, blob
+  shadows, instanced/merged fallback geometry (`neon-lamp`, `neon-sign`, `tree`,
+  `crosswalk`, `puddle`), six labels, and an optional `?bloom=1` composer.
+- **Creature.** `quaternius-walker.glb` + `universal-animation-library.glb`
+  (CC0): Idle_Loop, Walk_Loop, Jog_Fwd_Loop, Interact (eat), Sitting_Idle_Loop
+  (rest), Dance_Loop; ~14k tris vs 75k; unknown `?body=` falls back to walker.
+- **Measured (in-app browser, 1040×890, single tab, night).** Overview before:
+  684 calls / 734,458 tris / 89 fps / 11.3 ms. After: **178 calls / 280,229 tris
+  / 144 fps / 6.9 ms**. `?bloom=1` adds ~14 calls in sampled views (144 fps
+  here). `node --test` 126/126; `npm run smoke` ok with 78 props. The i5-8400 /
+  UHD 630 manual pass is still owed (the test machine is not the target box).
+- **Known limitations.** The Quaternius base character is a generic CC0 humanoid
+  (not the old hollow walker); the brick buildings use baked fake-interior
+  window textures that are promoted to emissive at runtime; shopfronts are
+  3 towers + 5 brick buildings + 4 procedural kiosks instead of 17 clones.
 

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
+  FALLBACK_NAMES,
   WorldError,
   describeProps,
   offeringSpot,
@@ -49,8 +50,25 @@ test("the shipped template validates", () => {
     "puddle",
     "internet-cafe",
     "restaurant",
+    "post-office",
   ]) {
     assert.ok(tagsOf(world).has(tag), `missing action tag ${tag}`);
+  }
+});
+
+test("every GLB-backed prop keeps a class-matching fallback", () => {
+  const world = validateWorld(shipped);
+  for (const prop of world.props) {
+    if (prop.model) assert.notEqual(prop.fallback, "generic", `${prop.id} still uses generic`);
+  }
+  for (const name of ["shop", "tower", "street-prop", "internet-cafe", "restaurant"]) {
+    assert.ok(FALLBACK_NAMES.includes(name), `missing fallback name ${name}`);
+  }
+  for (const [index, name] of ["shop", "tower", "street-prop"].entries()) {
+    const clone = structuredClone(fixture);
+    clone.props[0].id = `probe-${index}`;
+    clone.props[0].fallback = name;
+    assert.equal(validateWorld(clone).props[0].fallback, name);
   }
 });
 

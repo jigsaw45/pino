@@ -22,6 +22,8 @@ const PLACES = {
   ground: "the ground",
   somewhere: "somewhere new",
   around: "the district",
+  "post-office": "the post office",
+  "internet-cafe": "the internet cafe",
 };
 
 const ACTIVITY = {
@@ -46,6 +48,8 @@ const ACTIVITY = {
   create: "making something",
   sell: "selling something",
   buy: "buying something",
+  send_email: "writing a letter",
+  doomscroll: "doomscrolling",
 };
 
 function clean(value) {
@@ -146,6 +150,24 @@ function rightNow(state) {
   }
   if (current.action === "inspect") {
     return "Wamdarius is looking at something a visitor left.";
+  }
+  if (current.action === "send_email") {
+    const to = clean(current.mailTo) || "someone who asked";
+    return state.phase === "moving"
+      ? `Wamdarius is heading to the post office to write to ${to}.`
+      : `Wamdarius is writing a letter to ${to} at the post office.`;
+  }
+  if (current.action === "doomscroll") {
+    if (state.videoFeed?.status === "loading") {
+      return "Wamdarius is waiting for a feed to load at the internet cafe.";
+    }
+    const about = clean(state.videoFeed?.query);
+    if ((Number(state.doomscrollUntil) || 0) > Date.now()) {
+      return `Wamdarius is doomscrolling at the internet cafe${
+        about ? `, lost in ${about}` : ""
+      }.`;
+    }
+    return "Wamdarius is sitting at the internet cafe, looking up from the screen.";
   }
   if (current.action === "look") {
     return current.target && current.target !== "around"

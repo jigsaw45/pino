@@ -25,8 +25,8 @@ broken or still loading. A prop without a model is fine and is the default.
 - **Up axis:** Y. Export with `+Y up` (the glTF default).
 - **Origin:** at the feet / base centre, not the object's bounding-box centre.
   The prop's `at` is where the origin lands. If an asset has a centred origin,
-  set `offsetY` on the prop (the sample `box.glb` uses `0.4` at scale `0.8`)
-  instead of editing the model.
+  set `offsetY` on the prop (or use `normalize: true`) instead of editing the
+  model.
 - **Scale:** 1 in the manifest means 1:1. Bake transforms before export.
 - **Budget:** ≤ 20k triangles per prop, one or two materials, textures ≤ 1024².
   The template target is 60 fps at 1080p on an i5-8400 with integrated graphics.
@@ -44,17 +44,23 @@ step.
 
 ## Licensing
 
-Add one line per committed asset, including the source and licence:
+Every committed asset has one line in `CREDITS.md` with title, author, licence
+URL, source URL, modifications and the date. CC0 is preferred; CC-BY is allowed
+with a full credit line. Do not commit an asset you cannot redistribute.
 
-```
-bench.glb — Low Poly Bench by <author>, CC0, <url>
-```
+`world/world.json` is the single authored source for the district; the old
+one-off layout generator was retired on 2026-12-22. Edit the manifest by hand
+or through `?edit=1`.
 
-Do not commit an asset you cannot redistribute.
+## glTF kits → GLB
 
-Current assets:
+Single-file `.glb` is the only model format the manifest accepts. Poly Haven,
+KayKit and Quaternius ship `.gltf` + `.bin` + textures; pack them with the
+Node-stdlib helper and inspect the result:
 
-```
-box.glb — Box, Khronos glTF Sample Assets, CC0 1.0, https://github.com/KhronosGroup/glTF-Sample-Assets
+```powershell
+node scripts/pack-glb.mjs path/to/scene.gltf --out assets/world/street/name.glb
+node scripts/pack-glb.mjs path/to/shop.gltf --out assets/world/shops/name.glb --strip-extension KHR_materials_transmission,KHR_materials_specular,KHR_materials_ior
+node scripts/inspect-glb.mjs assets/world/street/name.glb
 ```
 

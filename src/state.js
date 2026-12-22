@@ -40,6 +40,24 @@ export function createState(now) {
     lastDrinkAt: 0,
     lastOrderAt: 0,
     pendingMeal: null,
+    // A letter is committed like a meal: the body walks to the post office and
+    // the delivery happens on arrival. The recipient list itself is a separate
+    // permission store (data/mail.json), not world state.
+    pendingMail: null,
+    mailOffer: null,
+    mailTargets: [],
+    // The concrete thing worth writing about. Set when an offering is judged
+    // and cleared into `usedAt` after a letter. No hook, no letter.
+    mailHook: null,
+    // Doomscroll: the last downloaded feed, the session clock, and the daily
+    // counter. The feed is a small set of public video ids, not a stream.
+    videoFeed: null,
+    videoOffer: null,
+    pendingScroll: null,
+    doomscrollUntil: 0,
+    lastScrollAt: 0,
+    scrollToday: 0,
+    scrollDay: "",
     toolOffers: {},
     // A list of specific things he is asking for. One at a time, one per day.
     wants: [],

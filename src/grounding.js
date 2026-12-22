@@ -71,6 +71,12 @@ function allowedText(state, world) {
   for (const want of state.wants || []) {
     chunks.push(want.text || "", want.why || "");
   }
+  for (const person of state.mailOffer?.people || []) {
+    chunks.push(person.name || "", person.id || "");
+  }
+  for (const video of state.videoFeed?.videos || []) {
+    chunks.push(video.title || "", video.channel || "");
+  }
   for (const memory of state.memory || []) chunks.push(memory.text || "");
   return chunks.join(" ").toLowerCase();
 }

@@ -122,6 +122,35 @@ import {
   sellListing,
   tickMarket,
 } from "./economy.js";
+import {
+  addRecipient,
+  buildMailPrompt,
+  createMailStore,
+  effectiveMailAddress,
+  emlFor,
+  mailAdminPayload,
+  mailIntentLine,
+  mailOffer,
+  mailSnapshot,
+  mailTransportMode,
+  makeMailHook,
+  normalizeMailHook,
+  normalizeMailStore,
+  parseLetter,
+  prepareLetter,
+  recipientFor,
+  removeRecipient,
+  rollMailDay,
+  sendLetter,
+  templateLetter,
+} from "./mail.js";
+import {
+  normalizeVideoFeed,
+  rollVideoDay,
+  searchVideos,
+  videoOffer,
+  videoQuery,
+} from "./videos.js";
 
 const DAY_MS = 86400000;
 const TICK_MS = 1000;
@@ -243,6 +272,23 @@ function hydrateState(saved, now, world) {
       saved.pendingMeal && typeof saved.pendingMeal === "object"
         ? saved.pendingMeal
         : null,
+    pendingMail:
+      saved.pendingMail && typeof saved.pendingMail === "object" && saved.goal
+        ? saved.pendingMail
+        : null,
+    mailOffer: null,
+    mailTargets: [],
+    mailHook: normalizeMailHook(saved.mailHook, now),
+    videoFeed: normalizeVideoFeed(saved.videoFeed),
+    videoOffer: null,
+    pendingScroll:
+      saved.pendingScroll && typeof saved.pendingScroll === "object" && saved.goal
+        ? saved.pendingScroll
+        : null,
+    doomscrollUntil: finite(saved.doomscrollUntil, 0),
+    lastScrollAt: finite(saved.lastScrollAt, 0),
+    scrollToday: Math.max(0, Math.floor(finite(saved.scrollToday, 0))),
+    scrollDay: typeof saved.scrollDay === "string" ? saved.scrollDay : "",
     wants: savedWants,
     lastWantAt: wantsVersion >= 2 ? finite(saved.lastWantAt, 0) : 0,
     wantVersion: 2,
@@ -382,6 +428,11 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   let writingBusy = false;
   let writingsDirty = false;
   let writingsSavedAt = 0;
+  let mailStore = createMailStore(now);
+  let mailBusy = false;
+  let mailDirty = false;
+  let mailSavedAt = 0;
+  let videoBusy = false;
   let library = [];
   let libraryDirty = false;
   let librarySavedAt = 0;
@@ -483,6 +534,13 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         kept: offeringStores.offerings.filter((item) => item.state === "kept").length,
       },
       economy: economySnapshot(state),
+      mail: mailSnapshot(mailStore, state, world, Date.now()),
+      video: {
+        feed: state.videoFeed,
+        scrolling:
+          videoBusy || (Number(state.doomscrollUntil) || 0) > Date.now(),
+        offer: videoOffer(state, world, Date.now(), { busy: videoBusy }),
+      },
       config: tuningValues(),
     };
   }
@@ -552,6 +610,14 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     });
   }
 
+  function saveMail() {
+    mailDirty = false;
+    mailSavedAt = Date.now();
+    return writeJson("mail.json", mailStore).catch((error) => {
+      log.warn?.("could not save mail:", error?.message || error);
+    });
+  }
+
   function saveOfferings() {
     offeringDirty = false;
     offeringsSavedAt = Date.now();
@@ -572,6 +638,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       saveOfferings(),
       saveWritings(),
       saveLibrary(),
+      saveMail(),
     ]);
     return { ok: true };
   }
@@ -579,6 +646,8 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   function commit(decision, at) {
     state.pendingLookup = null;
     if (decision.action !== "order_food") state.pendingMeal = null;
+    if (decision.action !== "send_email") state.pendingMail = null;
+    if (decision.action !== "doomscroll") state.pendingScroll = null;
     // An inspect without a noticed offering is a stale action from a model that
     // saw an older brief. Count it as wasted rather than walking to a prop that
     // has nothing to do with the offer.
@@ -641,6 +710,66 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       }
     }
 
+    // A letter re-checks the same consent and cooldown the brief saw. A stale
+    // decision is a wasted turn, never a delivery to an address that was
+    // removed or is not permitted.
+    let mailResult = null;
+    if (
+      !needResult &&
+      !economyResult &&
+      ACTIONS[decision.action]?.mail &&
+      !decision.wasted
+    ) {
+      mailResult = prepareLetter(state, world, mailStore, decision, at);
+      if (!mailResult.ok) {
+        decision.wasted = true;
+        decision.blockedReason = mailResult.reason || "there is no one to write to";
+      } else {
+        const specific = mailIntentLine({
+          mail: decision.mail,
+          hook: mailResult.hook || state.mailHook,
+        });
+        if (!specific) {
+          decision.wasted = true;
+          decision.blockedReason = "you have nothing specific to say";
+        } else {
+          decision.mail = specific;
+          decision.target = mailResult.recipient.id;
+          decision.rutKey = `send_email|${mailResult.recipient.id}`;
+        }
+      }
+    }
+
+    // A doomscroll session re-checks the screen, the cooldown and the daily cap
+    // before it counts. The feed itself is fetched after arrival, so a slow
+    // network never blocks the decision loop.
+    let videoResult = null;
+    if (
+      !needResult &&
+      !economyResult &&
+      !mailResult &&
+      ACTIONS[decision.action]?.video &&
+      !decision.wasted
+    ) {
+      videoResult = videoOffer(state, world, at, { busy: videoBusy });
+      if (!videoResult.ok) {
+        decision.wasted = true;
+        decision.blockedReason = videoResult.reason || "the screen is not available";
+      } else {
+        decision.target = "feed";
+        decision.rutKey = "doomscroll|feed";
+        rollVideoDay(state, at);
+        state.lastScrollAt = at;
+        state.scrollToday = Math.max(0, Number(state.scrollToday) || 0) + 1;
+        // The first scrolls are a relief. By the third and fourth session in a
+        // day the screen has stopped helping: the boredom relief shrinks and the
+        // anxiety is what is left.
+        if (state.scrollToday > 2) {
+          decision.effects = { boredom: -0.03, joy: -0.02, anxiety: 0.12 };
+        }
+      }
+    }
+
     // A wander has no named target, so its repetition key comes from the
     // destination, not the word "somewhere". That way ten walks in ten
     // directions are variety, while circling the same spot is a rut.
@@ -696,6 +825,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
           : null,
       product: economyResult?.good || "",
       approval: economyResult?.approval?.title || "",
+      mailTo: mailResult?.recipient?.name || "",
     };
     // A new non-inspect decision cancels a pending inspection. The focus
     // remains so the offer can be taken again, but the judge must not fire from
@@ -749,6 +879,25 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     }
     if (decision.action === "write" && !decision.wasted) {
       startWriting(at);
+    }
+    if (decision.action === "send_email" && !decision.wasted && mailResult?.ok) {
+      // The cooldown starts when the decision is committed, not when the model
+      // finishes the letter, so a slow compose cannot offer the tool again.
+      mailStore.lastSentAt = at;
+      mailDirty = true;
+      const letter = {
+        id: mailId(at),
+        recipient: mailResult.recipient,
+        mail: decision.mail || mailResult.hookLine || "",
+        hook: state.mailHook ? { ...state.mailHook } : null,
+        at,
+      };
+      if (goal) state.pendingMail = letter;
+      else composeAndSend(letter);
+    }
+    if (decision.action === "doomscroll" && !decision.wasted && videoResult?.ok) {
+      if (goal) state.pendingScroll = { at };
+      else startDoomscroll(at);
     }
     // Wants are requests, not actions. A thought may add one new specific
     // want to the list; repeating an existing one refreshes it.
@@ -847,6 +996,11 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       // The brief is built from the live state, including recall from memory.
       // That is why it must happen right before the model call.
       state.toolOffers = needsOffer(state, world, at);
+      state.mailOffer = mailOffer(state, world, mailStore, at, {
+        busy: mailBusy,
+      });
+      state.mailTargets = state.mailOffer.targets;
+      state.videoOffer = videoOffer(state, world, at, { busy: videoBusy });
       const brief = buildBrief(state, at, world);
       state.brief = brief;
       const decision = groundDecision(
@@ -975,6 +1129,59 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       .sort((a, b) => b.publishedAt - a.publishedAt);
   }
 
+  function mailPayload() {
+    return {
+      ok: true,
+      ...mailSnapshot(mailStore, state, world, Date.now()),
+    };
+  }
+
+  function mailAdmin() {
+    return {
+      ok: true,
+      ...mailAdminPayload(mailStore),
+      hook: state.mailHook,
+      offer: mailOffer(state, world, mailStore, Date.now(), {
+        busy: mailBusy,
+      }),
+    };
+  }
+
+  function addMailRecipient(input) {
+    if (input?.consent !== true) {
+      return { ok: false, error: "record their consent before adding them" };
+    }
+    const result = addRecipient(mailStore, input, Date.now());
+    if (result.ok) {
+      mailDirty = true;
+      saveMail();
+      notify("mail");
+      notify("state");
+    }
+    return result;
+  }
+
+  function removeMailRecipient(id) {
+    const result = removeRecipient(mailStore, id);
+    if (result.ok) {
+      mailDirty = true;
+      saveMail();
+      notify("mail");
+      notify("state");
+    }
+    return result;
+  }
+
+  function clearMailOutbox() {
+    mailStore.outbox = [];
+    mailStore.lastError = "";
+    mailDirty = true;
+    saveMail();
+    notify("mail");
+    notify("state");
+    return { ok: true };
+  }
+
   async function startWriting(at = Date.now()) {
     if (!ready) return { ok: false, error: "not ready" };
     if (writingBusy) return { ok: false, error: "already writing" };
@@ -1037,6 +1244,301 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       markDirty();
       notify("state");
     }
+  }
+
+  function mailId(at) {
+    return `letter-${Number(at).toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
+  }
+
+  // Composing is one asynchronous model call, like `write`. With no model the
+  // grounded template is already in hand, so a letter is never blocked by a
+  // missing brain. Delivery is checked again against the consent list.
+  async function composeAndSend(letter) {
+    if (mailBusy) return false;
+    mailBusy = true;
+    try {
+      const at = Date.now();
+      const fallback = templateLetter(state, letter.recipient, at, letter.mail);
+      let draft = fallback;
+      try {
+        const raw = await brain.write(
+          buildMailPrompt(state, letter.recipient, at, letter.mail),
+        );
+        draft = parseLetter(raw, fallback);
+      } catch (error) {
+        log.warn?.("could not compose letter:", error?.message || error);
+        draft = fallback;
+      }
+      deliverLetter({
+        ...letter,
+        at: Date.now(),
+        subject: draft.subject,
+        body: draft.body,
+      });
+      return true;
+    } catch (error) {
+      log.warn?.("could not finish the letter:", error?.message || error);
+      mailBusy = false;
+      mailDirty = true;
+      saveMail();
+      notify("state");
+      return false;
+    }
+  }
+
+  function deliverLetter(letter) {
+    const at = Date.now();
+    const recipient = recipientFor(mailStore, letter.recipient?.id);
+    if (!recipient) {
+      mailBusy = false;
+      mailDirty = true;
+      saveMail();
+      notify("mail");
+      notify("state");
+      return false;
+    }
+    const record = {
+      id:
+        String(letter.id || "")
+          .replace(/[^a-z0-9-]/gi, "")
+          .slice(0, 60) || mailId(at),
+      at,
+      to: {
+        id: recipient.id,
+        name: recipient.name,
+        address: recipient.address,
+      },
+      from: effectiveMailAddress(mailStore),
+      subject:
+        String(letter.subject || "").replace(/\s+/g, " ").trim().slice(0, CONFIG.mail.maxSubject) ||
+        "A note from the district",
+      body: String(letter.body || "").slice(0, CONFIG.mail.maxBody),
+      status: "sending",
+      transport: mailTransportMode(),
+      error: "",
+    };
+    rollMailDay(mailStore, at);
+    mailStore.outbox = [record, ...(mailStore.outbox || [])].slice(
+      0,
+      CONFIG.mail.maxOutbox,
+    );
+    mailStore.lastSentAt = at;
+    mailDirty = true;
+    saveMail();
+    notify("mail");
+    notify("state");
+
+    writeText(`outbox/${record.id}.eml`, emlFor(record, mailStore.address)).catch(
+      (error) => {
+        log.warn?.("could not save letter:", error?.message || error);
+      },
+    );
+
+    sendLetter(record, mailStore.address)
+      .then((result) => {
+        const delivered = result.ok && result.transport === "smtp";
+        record.status = result.ok
+          ? result.transport === "smtp"
+            ? "sent"
+            : "outbox"
+          : "failed";
+        record.transport = result.transport || "";
+        record.error = result.error || "";
+        record.finishedAt = Date.now();
+        mailStore.lastError = record.error;
+        if (delivered) {
+          mailStore.sentToday =
+            Math.max(0, Number(mailStore.sentToday) || 0) + 1;
+          // A failed relay attempt leaves the hook unused so the one daily
+          // letter is not spent on a delivery that never happened. Mark it only
+          // when the same hook is still current.
+          if (
+            letter.hook &&
+            state.mailHook &&
+            state.mailHook.at === letter.hook.at &&
+            state.mailHook.offeringId === letter.hook.offeringId
+          ) {
+            state.mailHook = { ...state.mailHook, usedAt: at };
+            markDirty();
+            saveWorld();
+          }
+        }
+        mailDirty = true;
+        saveMail();
+        if (delivered) {
+          try {
+            appendDayEntry(mind, {
+              at,
+              clock: formatClock(state.clockMinutes),
+              action: "send_email",
+              target: recipient.name,
+              feeling: "hopeful",
+              thought: `I sent ${recipient.name} a letter called "${record.subject}".`,
+              kind: "mail",
+            });
+            const added = addMemory(state.memory || [], {
+              section: "memory",
+              about: "letters",
+              text: `I sent ${recipient.name} a letter called "${record.subject}".`,
+              source: `mail:${record.id}`,
+              strength: 0.68,
+            });
+            mind.memories = added.memories;
+            state.memory = added.memories;
+            memoryDirty = true;
+            saveMemory();
+            notify("memory");
+          } catch (error) {
+            log.warn?.("could not remember the letter:", error?.message || error);
+          }
+        }
+        notify("mail");
+        notify("state");
+      })
+      .catch((error) => {
+        if (record.status === "sending") {
+          record.status = "failed";
+          record.error = String(error?.message || error).slice(0, 240);
+          record.finishedAt = Date.now();
+          mailStore.lastError = record.error;
+          mailDirty = true;
+          saveMail();
+        }
+        notify("mail");
+        notify("state");
+      })
+      .finally(() => {
+        mailBusy = false;
+        markDirty();
+      });
+    return true;
+  }
+
+  function startDoomscroll(at = Date.now()) {
+    if (!ready) return { ok: false, error: "not ready" };
+    if (videoBusy) return { ok: false, error: "the screen is still loading" };
+    const query = videoQuery(state);
+    videoBusy = true;
+    state.pendingScroll = null;
+    state.videoFeed = {
+      source: "youtube",
+      query,
+      status: "loading",
+      error: "",
+      videos: [],
+      at,
+      startedAt: 0,
+      until: 0,
+      endedAt: 0,
+    };
+    state.doomscrollUntil = 0;
+    markDirty();
+    notify("videos");
+    notify("state");
+
+    searchVideos(query, CONFIG.video.maxResults)
+      .then((result) => {
+        const feedAt = Date.now();
+        const videos = (result.videos || []).slice(0, CONFIG.video.maxResults);
+        const watched = Math.min(videos.length, CONFIG.video.sessionVideos);
+        const until = watched > 0 ? feedAt + watched * CONFIG.video.perVideoMs : 0;
+        const feed = {
+          source: result.source || "youtube",
+          query: result.query || query,
+          status: videos.length ? "ready" : result.error ? "error" : "empty",
+          error: result.error || "",
+          videos,
+          at: feedAt,
+          startedAt: watched ? feedAt : 0,
+          until,
+          endedAt: 0,
+        };
+        state.videoFeed = feed;
+        state.doomscrollUntil = until;
+        if (until) {
+          state.thinkDue = Math.max(state.thinkDue || 0, until);
+          appendDayEntry(mind, {
+            at: feedAt,
+            clock: formatClock(state.clockMinutes),
+            action: "doomscroll",
+            target: feed.query,
+            feeling: "glazed",
+            thought: `I watched ${watched} short videos about ${feed.query}.`,
+            kind: "video",
+          });
+          const learned = addMemory(state.memory || [], {
+            section: "memory",
+            about: feed.query,
+            text: `I lost track of time watching videos about ${feed.query}; one was called "${videos[0].title}".`,
+            source: videos[0].url,
+            strength: 0.55,
+          });
+          mind.memories = learned.memories;
+          state.memory = learned.memories;
+          memoryDirty = true;
+          saveMemory();
+          notify("memory");
+        } else {
+          state.thinkDue = Math.min(state.thinkDue || feedAt, feedAt);
+          appendDayEntry(mind, {
+            at: feedAt,
+            clock: formatClock(state.clockMinutes),
+            action: "doomscroll",
+            target: feed.query,
+            feeling: "flat",
+            thought: "I tried to watch something but the screen stayed empty.",
+            kind: "video",
+          });
+        }
+        markDirty();
+        saveWorld();
+        notify("videos");
+        notify("state");
+      })
+      .catch((error) => {
+        const failedAt = Date.now();
+        state.videoFeed = {
+          source: "youtube",
+          query,
+          status: "error",
+          error: String(error?.message || error).slice(0, 200),
+          videos: [],
+          at: failedAt,
+          startedAt: 0,
+          until: 0,
+          endedAt: 0,
+        };
+        state.doomscrollUntil = 0;
+        state.thinkDue = Math.min(state.thinkDue || failedAt, failedAt);
+        markDirty();
+        saveWorld();
+        notify("videos");
+        notify("state");
+      })
+      .finally(() => {
+        videoBusy = false;
+        markDirty();
+        notify("state");
+      });
+    return { ok: true, query };
+  }
+
+  // A session is finite. The tick ends it even if no browser is open, and the
+  // next thought becomes due immediately so he can look up from the screen.
+  function tickDoomscroll(at) {
+    if (!state.doomscrollUntil) return;
+    if (at < state.doomscrollUntil) return;
+    state.doomscrollUntil = 0;
+    if (state.videoFeed) {
+      state.videoFeed.status = "finished";
+      state.videoFeed.endedAt = at;
+    }
+    state.thinkDue = Math.min(state.thinkDue || at, at);
+    markDirty();
+    notify("videos");
+    notify("state");
   }
 
   function startLookup(topic, { force = false, follow = false } = {}) {
@@ -1445,6 +1947,27 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         const at = Date.now();
         const result = applyVerdict(state, offeringStores, focus.id, verdict, at);
         mind.memories = state.memory;
+        // A judged offering is a concrete thing he can write to the recipient
+        // about. The hook is what turns a generic letter into one specific
+        // question or confession.
+        if (
+          focus.text &&
+          (verdict?.verdict === "kept" || verdict?.verdict === "let_go")
+        ) {
+          state.mailHook = makeMailHook(
+            {
+              kind:
+                verdict.verdict === "kept"
+                  ? "offering-kept"
+                  : "offering-let-go",
+              text: focus.text,
+              verdict: verdict.line,
+              offeringId: focus.id,
+              at,
+            },
+            at,
+          );
+        }
         if (result?.wantFulfilled) {
           archiveWant(result.wantFulfilled, {
             note: `A visitor left ${focus.text || "something"} and I kept it.`,
@@ -1597,6 +2120,15 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
           state.energy = clamp01(state.energy + (result.energyBonus || 0));
         }
       }
+      if (state.pendingMail) {
+        const letter = state.pendingMail;
+        state.pendingMail = null;
+        composeAndSend(letter);
+      }
+      if (state.pendingScroll) {
+        state.pendingScroll = null;
+        startDoomscroll(Date.now());
+      }
     }
     if (markSeen(state, world, Date.now())) {
       markDirty();
@@ -1657,19 +2189,30 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
       const sale = tickMarket(state, at);
       if (sale) recordSale(sale);
       maybeSweep(at);
+      tickDoomscroll(at);
       // A committed trip to the cafe or restaurant runs to its end. Otherwise
       // the next timed thought can overwrite the goal halfway there and the
-      // pending reading or meal never happens.
+      // pending reading, meal, letter or scroll session never happens.
       const finishingErrand =
         state.phase === "moving" &&
-        Boolean(state.pendingMeal || state.pendingLookup);
-      if (at >= state.thinkDue && !thinking && !finishingErrand) think();
+        Boolean(
+          state.pendingMeal ||
+            state.pendingLookup ||
+            state.pendingMail ||
+            state.pendingScroll,
+        );
+      const scrolling =
+        videoBusy || at < (Number(state.doomscrollUntil) || 0);
+      if (at >= state.thinkDue && !thinking && !finishingErrand && !scrolling) {
+        think();
+      }
       if (at >= journal.nextAt) flushJournal();
       if (dirty && at - savedAt > AUTOSAVE_MS) saveWorld();
       if (memoryDirty && at - memorySavedAt > AUTOSAVE_MS) saveMemory();
       if (journalDirty && at - journalSavedAt > AUTOSAVE_MS) saveJournal();
       if (writingsDirty && at - writingsSavedAt > AUTOSAVE_MS) saveWritings();
       if (libraryDirty && at - librarySavedAt > AUTOSAVE_MS) saveLibrary();
+      if (mailDirty && at - mailSavedAt > AUTOSAVE_MS) saveMail();
       if (offeringDirty && at - offeringsSavedAt > AUTOSAVE_MS) saveOfferings();
       notify("state");
     } finally {
@@ -1714,6 +2257,49 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     const savedWritings = await loadWritingStore(at);
     writings = savedWritings.pieces;
 
+    mailStore = normalizeMailStore(await readJson("mail.json", null), at);
+
+    // Recover the most recent judged offering as a mail hook if the world file
+    // did not carry one (for example, an older save). A hook is still only
+    // written once; `usedAt` is preserved across restarts.
+    const latestJudged = offeringStores.offerings
+      .filter(
+        (item) =>
+          item.text && (item.state === "kept" || item.state === "let_go"),
+      )
+      .sort((a, b) => {
+        const aAt = Math.max(a.keptAt || 0, a.seenAt || 0, a.at || 0);
+        const bAt = Math.max(b.keptAt || 0, b.seenAt || 0, b.at || 0);
+        return bAt - aAt;
+      })[0];
+    if (latestJudged) {
+      const judgedAt = Math.max(
+        latestJudged.keptAt || 0,
+        latestJudged.seenAt || 0,
+        latestJudged.at || 0,
+      );
+      if (!state.mailHook || judgedAt > (state.mailHook.at || 0)) {
+        state.mailHook = makeMailHook(
+          {
+            kind:
+              latestJudged.state === "kept"
+                ? "offering-kept"
+                : "offering-let-go",
+            text: latestJudged.text,
+            verdict: latestJudged.verdict,
+            offeringId: latestJudged.id,
+            at: judgedAt,
+          },
+          judgedAt,
+        );
+      }
+    }
+    if (mailTransportMode() === "outbox") {
+      log.warn?.(
+        "mail: no SMTP relay configured; letters stay in data/outbox/ (set PINO_SMTP_HOST and PINO_MAIL_FROM to deliver)",
+      );
+    }
+
     const savedLibrary = await loadLibraryStore(at);
     library = savedLibrary.entries;
     if (journal.days.length >= CONFIG.library.daysPerCycle) {
@@ -1749,11 +2335,13 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     await saveOfferings();
     await saveWritings();
     await saveLibrary();
+    await saveMail();
     notify("state");
     notify("journal");
     notify("memory");
     notify("writings");
     notify("library");
+    notify("mail");
     return { state, journal, mind };
   }
 
@@ -1801,6 +2389,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     });
     writeJsonSync("writings.json", { version: 1, pieces: writings });
     writeJsonSync("library.json", { version: 1, entries: library });
+    writeJsonSync("mail.json", mailStore);
     writeJsonSync("offerings.json", {
       version: 1,
       offerings: offeringStores.offerings,
@@ -1816,11 +2405,19 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
   function act(action, target) {
     if (!ACTIONS[action]) return { ok: false, error: "unknown action" };
     const at = Date.now();
-    const decision = validateDecision(
-      { action, target, feeling: "calm", thought: "you told me to." },
-      state,
-      at,
-    );
+    state.mailOffer = mailOffer(state, world, mailStore, at, { busy: mailBusy });
+    state.mailTargets = state.mailOffer.targets;
+    state.videoOffer = videoOffer(state, world, at, { busy: videoBusy });
+    let decision;
+    try {
+      decision = validateDecision(
+        { action, target, feeling: "calm", thought: "you told me to." },
+        state,
+        at,
+      );
+    } catch (error) {
+      return { ok: false, error: String(error?.message || error) };
+    }
     decision.source = "manual";
     decision.wasted = isLocked(state, action, at);
     commit(decision, at);
@@ -1979,6 +2576,17 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     state.lastDrinkAt = 0;
     state.lastOrderAt = 0;
     state.pendingMeal = null;
+    state.pendingMail = null;
+    state.mailOffer = null;
+    state.mailTargets = [];
+    state.mailHook = null;
+    state.videoFeed = null;
+    state.videoOffer = null;
+    state.pendingScroll = null;
+    state.doomscrollUntil = 0;
+    state.lastScrollAt = 0;
+    state.scrollToday = 0;
+    state.scrollDay = "";
     state.goal = null;
     state.phase = "acting";
     state.arrivedAt = Date.now();
@@ -2153,6 +2761,11 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     startWriting,
     writingsPayload,
     publishedWritings,
+    mailPayload,
+    mailAdmin,
+    addMailRecipient,
+    removeMailRecipient,
+    clearMailOutbox,
     libraryPayload,
     resolveWant,
     flushJournal,

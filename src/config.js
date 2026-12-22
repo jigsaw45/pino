@@ -231,6 +231,58 @@ export const CONFIG = {
     maxDrafts: 20,
   },
 
+  // Mail. He can write at the post office, but only to people an operator has
+  // explicitly added as permitted recipients. Nothing here sends to an address
+  // the model invents: the recipient list is the allowlist. With no SMTP relay
+  // configured every letter is still composed and saved under data/outbox/.
+  mail: {
+    address: "wamdarius@localhost",
+    fromName: "Wamdarius",
+    // A letter is a specific act, not a habit. He gets one a day, and only when
+    // he has a concrete thing to ask or tell the recipient (see mailHook).
+    cooldownMs: 20 * 60 * 1000,
+    maxPerDay: 1,
+    maxSubject: 90,
+    maxBody: 1600,
+    maxRecipients: 25,
+    maxOutbox: 100,
+    // SMTP timeout. A slow relay must never hold the simulation loop.
+    timeoutMs: 15000,
+  },
+
+  // Doomscrolling. He has to be at the internet cafe (the screens are there),
+  // and a session is a real time sink: a handful of short videos, then the loop
+  // resumes. The repetition and mood systems are what make it a habit he can
+  // fall into rather than a free reward.
+  video: {
+    cooldownMs: 15 * 60 * 1000,
+    maxPerDay: 4,
+    // How many results the feed asks for, and how many of them are "watched"
+    // during one session.
+    maxResults: 8,
+    sessionVideos: 5,
+    perVideoMs: 12000,
+    queryWords: 8,
+    // A mix of things a bored creature in a neon district might fall into.
+    topics: [
+      "neon city at night",
+      "street food night market",
+      "cats being weird",
+      "tiny apartments",
+      "rain on a window",
+      "old arcade games",
+      "how noodles are made",
+      "deep sea creatures",
+      "people dancing in the street",
+      "late night train rides",
+      "glowing fish",
+      "miniature painting",
+      "robot vacuum fails",
+      "satisfying glass blowing",
+      "night aquarium",
+    ],
+  },
+
   // The archive: completed wants plus one compressed entry for every 24
   // in-world days (one real day).
   library: {
@@ -317,16 +369,19 @@ export const CREATURE = {
   name: "Wamdarius",
   body: "walker",
   model: {
-    url: "/assets/creature/hollow-walker.glb",
-    // The source is 1.66 m; 1.9 keeps the walker imposing next to the bench.
+    // Quaternius Universal Base Characters + Universal Animation Library (CC0).
+    // The character and the animation library share the same 65-joint rig, so
+    // clips from the library bind to the character by bone name.
+    url: "/assets/creature/quaternius-walker.glb",
+    animationUrl: "/assets/creature/universal-animation-library.glb",
     height: 1.9,
-    // Meshy clip names. Walking/Running are the real locomotion clips; there
-    // is no Idle/Eat/Rest clip, so those states reuse Walking at a slow or
-    // paused speed. Skill_01 gives the dance something dramatic to play.
     clips: {
-      walk: "Walking",
-      run: "Running",
-      dance: "Skill_01",
+      idle: "Idle_Loop",
+      walk: "Walk_Loop",
+      run: "Jog_Fwd_Loop",
+      eat: "Interact",
+      rest: "Sitting_Idle_Loop",
+      dance: "Dance_Loop",
     },
     // Radians added to the model after load. The source faces +Z.
     facing: 0,
@@ -550,6 +605,35 @@ export const ACTIONS = {
     needEffects: { curiosity: -0.03 },
     urge: { boredom: 1.9, joy: 0.8, curiosity: 0.6 },
   },
+  // Mail. The target is a permitted recipient id, not a tag; `place` sends the
+  // body to the post office first, the same way look_up walks to the cafe. It
+  // is offered only while src/mail.js says there is a permitted person and a
+  // post office he has actually seen.
+  send_email: {
+    reserved: true,
+    mail: true,
+    targets: [],
+    place: "post-office",
+    travel: true,
+    energy: -0.02,
+    effects: { loneliness: -0.07, joy: 0.03 },
+    needEffects: { curiosity: -0.02 },
+    urge: { loneliness: 2.6, joy: 0.6 },
+  },
+  // Doomscroll. The internet cafe is the screen; the server fetches a short
+  // YouTube feed and the body stays put for the length of a session. Boredom
+  // falls, but the mood hit from doing it again is the point.
+  doomscroll: {
+    reserved: true,
+    video: true,
+    targets: ["feed"],
+    place: "internet-cafe",
+    travel: true,
+    energy: -0.01,
+    effects: { boredom: -0.09, joy: 0.02, anxiety: 0.04 },
+    needEffects: { curiosity: -0.06 },
+    urge: { boredom: 2.9, loneliness: 0.9, anxiety: 0.4 },
+  },
   sell: {
     reserved: true,
     economy: "sell",
@@ -617,6 +701,14 @@ export function lookupActions() {
 
 export function economyActions() {
   return Object.keys(ACTIONS).filter((name) => ACTIONS[name].economy);
+}
+
+export function mailActions() {
+  return Object.keys(ACTIONS).filter((name) => ACTIONS[name].mail);
+}
+
+export function videoActions() {
+  return Object.keys(ACTIONS).filter((name) => ACTIONS[name].video);
 }
 
 export function clamp(value, min, max) {
@@ -693,6 +785,43 @@ export function validateConfig(world = null) {
       if (typeof amount !== "number" || !Number.isFinite(amount)) {
         problems.push(`${name} has a bad effect on ${emotion}`);
       }
+    }
+  }
+  for (const name of mailActions()) {
+    const spec = ACTIONS[name];
+    if (spec.reserved !== true) {
+      problems.push(`mail action ${name} should be reserved`);
+    }
+    if (typeof spec.place !== "string" || !spec.place) {
+      problems.push(`mail action ${name} has no place to write from`);
+    } else if (tags && !tags.has(spec.place)) {
+      problems.push(`mail action ${name} uses unknown place ${spec.place}`);
+    }
+    if (spec.travel !== true) {
+      problems.push(`mail action ${name} should walk to its place`);
+    }
+    if (typeof spec.energy !== "number" || !Number.isFinite(spec.energy)) {
+      problems.push(`mail action ${name} has a bad energy cost`);
+    }
+  }
+  for (const name of videoActions()) {
+    const spec = ACTIONS[name];
+    if (spec.reserved !== true) {
+      problems.push(`video action ${name} should be reserved`);
+    }
+    if (typeof spec.place !== "string" || !spec.place) {
+      problems.push(`video action ${name} has no screen to watch`);
+    } else if (tags && !tags.has(spec.place)) {
+      problems.push(`video action ${name} uses unknown place ${spec.place}`);
+    }
+    if (spec.travel !== true) {
+      problems.push(`video action ${name} should walk to its screen`);
+    }
+    if (!Array.isArray(spec.targets) || spec.targets.length === 0) {
+      problems.push(`video action ${name} has no targets`);
+    }
+    if (typeof spec.energy !== "number" || !Number.isFinite(spec.energy)) {
+      problems.push(`video action ${name} has a bad energy cost`);
     }
   }
   for (const [name, spec] of Object.entries(ACTIONS)) {

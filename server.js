@@ -769,6 +769,55 @@ export function createApp({ sim, env = process.env, log = console }) {
       return;
     }
 
+    // Mail addresses and the consent list are private, so they live behind the
+    // admin listener and the same second-lock token check as the rest of the
+    // admin surface.
+    if (pathname === "/api/admin/mail") {
+      if (req.method !== "GET") {
+        sendJson(res, 405, { ok: false, error: "use GET" });
+        return;
+      }
+      sendJson(res, 200, sim.mailAdmin());
+      return;
+    }
+
+    if (pathname === "/api/admin/mail/recipient") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
+        return;
+      }
+      const body = await readBody(req);
+      const result = sim.addMailRecipient({
+        name: body?.name,
+        address: body?.address,
+        note: body?.note,
+        consent: body?.consent,
+        source: body?.source,
+      });
+      sendJson(res, result.ok ? 200 : 400, result);
+      return;
+    }
+
+    if (pathname === "/api/admin/mail/remove") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
+        return;
+      }
+      const body = await readBody(req);
+      const result = sim.removeMailRecipient(String(body?.id || ""));
+      sendJson(res, result.ok ? 200 : 404, result);
+      return;
+    }
+
+    if (pathname === "/api/admin/mail/clear") {
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "use POST" });
+        return;
+      }
+      sendJson(res, 200, sim.clearMailOutbox());
+      return;
+    }
+
     if (pathname === "/api/admin/assets") {
       if (req.method !== "GET") {
         sendJson(res, 405, { ok: false, error: "use GET" });
@@ -1092,6 +1141,11 @@ export function createApp({ sim, env = process.env, log = console }) {
       broadcast("writings", sim.writingsPayload());
     } else if (type === "library") {
       broadcast("library", sim.libraryPayload());
+    } else if (type === "mail") {
+      // Addresses stay behind the admin route; the stream only carries counts.
+      broadcast("mail", sim.snapshot().mail);
+    } else if (type === "videos") {
+      broadcast("videos", sim.snapshot().video);
     }
   }
 

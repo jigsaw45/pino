@@ -1,11 +1,12 @@
 # Wamdarius
 
-A hollow walker in a 3D browser world, with an AI brain that picks what he wants
-to do. The body is a rigged GLB with walk/run clips; the emotion, needs and
-behavior framework is the point. The project folder is still `pino` for history,
-but the creature is **Wamdarius**. See [PLAN.md](./PLAN.md) for the full design
-and next steps. The world and offering contract is in
-[PLAN-WORLD.md](./PLAN-WORLD.md).
+An AI-driven creature in a 3D browser world, with a brain that picks what he
+wants to do. The body is a rigged CC0 humanoid with idle/walk/run/eat/rest/dance
+clips; the emotion, needs and behavior framework is the point. The project
+folder is still `pino` for history, but the creature is **Wamdarius**. See
+[PLAN.md](./PLAN.md) for the full design and next steps. The world and offering
+contract is in [PLAN-WORLD.md](./PLAN-WORLD.md); the look/asset pass is
+[PLAN-WORLD-LOOK.md](./PLAN-WORLD-LOOK.md).
 
 ## Run
 
@@ -15,8 +16,9 @@ npm start
 # admin + editor: http://localhost:8081  (loopback only)
 ```
 
-Node 18+ is needed for the local server. The page is plain ES modules; Three.js
-and the GLTF loader are vendored under `vendor/three/`, so it runs offline.
+Node 18+ is needed for the local server. The page is plain ES modules; Three.js,
+the GLTF and RGBE loaders and the optional bloom passes are vendored under
+`vendor/three/`, so it runs offline.
 
 Two listeners are started: `PORT` (default 8080) serves the public site and
 public API; `ADMIN_PORT` (default 8081, bound to `127.0.0.1`) adds the admin
@@ -33,21 +35,27 @@ continues; reopen one and it catches up.
 Runtime files are created on first run under `data/` (gitignored):
 
 - `world.json` — creature state: emotions, energy, body position and goal,
-  reading, locks, wonder, the current action, the in-world clock.
+  reading, locks, wonder, the current action, the current video feed, the
+  in-world clock.
 - `journal.json` — finished summaries plus the raw window not yet summarized.
 - `memory.json` — the mind: first-person memories in three sections, today's
   log, strength, last sleep and forgotten count. Mirrored to `memory.md`,
   `skills.md`, `tools.md` and `days/day-XXXX.md`.
 - `offerings.json` — every offering, its coordinates, state, verdict and colour.
 - `visitors.json` — cookie identity, kept count and daily count.
+- `mail.json` — his address, the permitted recipients (with the time they
+  asked) and the letter outbox.
+- `outbox/` — one `.eml` file per letter, whether or not a relay is configured.
 - `fetch-log.jsonl` — what the creature fetched and whether it worked.
 - `created/` — generated SVG art, one file per piece.
 - `config.json` — slider overrides.
 
 The world itself is authored, not runtime state: `world/world.json` holds the
-areas and props, and `assets/world/*.glb` holds optional models. It is validated
-at startup and served to the browser through `GET /api/world`, so the renderer
-and the simulation cannot drift.
+areas and props, and `assets/world/` holds the models, ground textures and sky
+HDRI. It is validated at startup and served to the browser through
+`GET /api/world`, so the renderer and the simulation cannot drift. Every
+committed asset is CC0 or CC-BY and recorded in `assets/world/CREDITS.md` (and
+`assets/creature/README.md` for the body).
 
 World state is written when it changes, at most every 30 seconds, and once on
 shutdown. A hard kill can lose under 30 seconds of mood drift and raw journal
@@ -64,7 +72,9 @@ buttons on the left to reopen it.
 `?edit=1` opens the world editor: left click the ground to place a fallback,
 click a prop to select, drag to move, `R` to rotate, `[`/`]` to scale, `Delete`
 to remove, then Save. Right-drag looks around. `?debug=1` shows fps, frame time,
-draw calls, triangles, phase and the in-world clock.
+draw calls, triangles, phase and the in-world clock. `?overview` lifts the drone
+for a layout pass. `?bloom=1` turns on optional bloom (off by default; it
+disables itself if the frame rate drops below 52 fps).
 
 ## What you get
 
@@ -75,9 +85,11 @@ draw calls, triangles, phase and the in-world clock.
   keeps walking.
 - **A data-driven district.** `world/world.json` defines convex areas, props,
   tags and affordances; action targets are tags, so a new bench needs no code.
-  Every prop has a procedural fallback and an optional GLB. The template is a
-  96 × 96 m neon district with 91 props, built from the supplied metro cafe,
-  night market, storefront, apartment and street-object GLBs.
+  Every prop has a procedural fallback and an optional GLB. The district is
+  96 × 96 m with 78 props: a CC-BY metro cafe, CC0 brick buildings and street
+  props (Quaternius Downtown City MegaKit, Poly Haven), a CC0 HDRI sky and PBR
+  ground textures (Poly Haven), procedural neon/lamps/signs/curbs/boundary,
+  glow billboards and blob shadows. Every GLB's fallback matches its kind.
 - **A drone camera.** Freecam controls, clamped to the world, with a look-at key
   and a spectator mode.
 - **Free wandering, not a tour of landmarks.** `walk` and `explore` choose a
@@ -91,6 +103,25 @@ draw calls, triangles, phase and the in-world clock.
   starts when he arrives. The restaurant is the night market; when he is hungry
   he can walk over and order **any food he can name**, which fills him up and
   lifts his mood.
+- **A post office and letters.** A small post office stands on the south-east
+  block. Once he has found it he can write to a **permitted recipient**: an
+  address an operator added after the person asked to hear from him. The list is
+  the allowlist, so a model that invents a destination gets a wasted turn, not a
+  send. A letter is only offered when he has one specific thing to ask or tell
+  them (for example a judged offering) and that thing has not already been used;
+  there is a **one-letter-a-day** cap. The tool also waits until an SMTP relay is
+  configured, so it never spends the daily letter on an undelivered outbox file.
+  Composing is one short model call with a grounded template fallback; the
+  letter is saved under `data/outbox/` and, when a relay is configured,
+  delivered. The Mail window shows his address, the consent list and the outbox.
+- **Doomscrolling at the internet cafe.** `doomscroll` walks him to the cafe,
+  asks YouTube for a short feed seeded by his open question or a random topic,
+  and holds him there for a session of five clips. The Videos window plays the
+  feed with thumbnails and an embedded player. The session blocks the next
+  thought, so it is a real time sink; boredom falls for a moment, anxiety rises,
+  and the repetition model makes doing it again cost mood. Fifteen-minute
+  cooldown, four sessions a day. TikTok's search page is not usable without its
+  app API, so the live source is YouTube.
 - **Grounded thinking.** Every thought gets a live observation: the time, the
   yard, and what is actually visible with distance and direction. The prompt
   says outright that there are no other animals, birds, people or vehicles
@@ -101,10 +132,11 @@ draw calls, triangles, phase and the in-world clock.
   `wait`, `dance`, `stretch`), reads the web, forages and sleeps; after a move
   it deliberately favours staying put for a turn.
 - **Movable windows instead of a fixed side panel.** The left side is now a slim
-  rail: **Now**, **Offerings**, **Journal**, **Memory**, **Preferences** and
-  **Admin** open as floating windows you can drag by the header and close with
-  the ×. Their position and open/closed state survive a reload, and the rail
-  buttons reopen them. The world gets the rest of the screen.
+  rail: **Now**, **Offerings**, **Journal**, **Writings**, **Library**, **Mail**,
+  **Videos**, **Memory**, **Preferences** and **Admin** open as floating windows
+  you can drag by the header and close with the ×. Their position and open/closed
+  state survive a reload, and the rail buttons reopen them. The world gets the
+  rest of the screen.
 - **One new want per real day, stacked.** Unresolved wants stay on the shelf, so
   more than one can be active at once. Each has a specific request, a short
   reason, and a **Mark resolved** box: write what you did to solve it, and the
@@ -177,12 +209,14 @@ draw calls, triangles, phase and the in-world clock.
   the server. A listed piece can be bought by the simulated buyer, or by you
   from the Admin window for testing, and a sale becomes its own journal card. The
   market is deliberately not part of the main viewing experience.
-- **A rigged Hollow Walker body by default** (`assets/creature/hollow-walker.glb`),
-  with `?body=donkey`, `?body=kiwi`, `?body=humanoid` and `?body=blob` still
-  available. The walker has **Walking** and **Running** clips, plus **Skill_01**
-  for dancing. There is no Idle/Eat/Rest clip, so idle reuses a slowed walk and
-  rest holds a still frame. The loader prefers named `idle`, `walk`, `run`,
-  `eat`, `rest` and `dance` clips when a future asset has them.
+- **A rigged CC0 humanoid body by default** (`assets/creature/quaternius-walker.glb`)
+  with the Quaternius Universal Animation Library
+  (`assets/creature/universal-animation-library.glb`): `Idle_Loop`, `Walk_Loop`,
+  `Jog_Fwd_Loop`, `Interact` (eat/forage/drink), `Sitting_Idle_Loop` (rest) and
+  `Dance_Loop`. Both are CC0; see `assets/creature/README.md`. `?body=kiwi`,
+  `?body=humanoid` and `?body=blob` remain procedural alternates. The loader
+  prefers the clip names in `CREATURE.model.clips` (`src/config.js`); an unknown
+  `?body=` logs a warning and falls back to the default walker.
 - **Needs and food.** Hunger, rest and curiosity rise with real time and drive
   the choice. Forage a berry bush, carry berries in the inventory, eat when
   hungry (eating when full still consumes the berry), drink at the puddle, and
@@ -193,8 +227,9 @@ draw calls, triangles, phase and the in-world clock.
   Kept offerings become permanent coloured crystals; standing (new face,
   someone he knows, a familiar face, one of his own) is earned only by kept
   offerings and can never be bought. Daily caps rise with standing.
-- **A day clock.** One real hour is one in-world day. Light, sky and the HUD
-  clock follow it; the think interval does not.
+- **A day clock.** One real hour is one in-world day. Light, sky gradient, fog,
+  environment strength, window/neon glow and the HUD clock follow it; the think
+  interval does not.
 - **An in-page world editor.** `?edit=1` places, moves, rotates and scales
   props, edits tags/affordances/colliders, and saves `world/world.json` through
   a loopback-only admin route.
@@ -209,8 +244,8 @@ The viewer uses these; they are also the debug surface (there is no
 `window.pino`):
 
 - `GET /api/stream` — SSE: `state` about once a second, `motion` at the world
-  rate only while moving, `offerings` per connection, `journal` and `memory`
-  when those stores change.
+  rate only while moving, `offerings` per connection, `journal`, `memory`,
+  `writings`, `library` and `videos` when those stores change.
 - `GET /api/state` — first-paint snapshot plus journal and memory.
 - `GET /api/world` — the validated world manifest (areas, props, tags).
 - `GET /api/offerings` — your offerings, standing, caps and world markers; sets
@@ -240,6 +275,11 @@ The viewer uses these; they are also the debug surface (there is no
 - `POST /api/admin/world` `{world}` — validate, write and hot-swap the manifest.
 - `POST /api/admin/memory` `{id}` — let go of one memory.
 - `GET /api/admin/fetch-log?limit=20` — what the creature has fetched.
+- `GET /api/admin/mail` — his address, the permitted recipients and the outbox.
+- `POST /api/admin/mail/recipient` `{name,address,note,consent:true}` — allow one
+  person to receive letters.
+- `POST /api/admin/mail/remove` `{id}` — remove a permitted recipient.
+- `POST /api/admin/mail/clear` — clear the outbox index (the `.eml` files stay).
 - `POST /api/admin/brain` `{mode}`.
 
 Admin routes are loopback-only; set `PINO_ADMIN_TOKEN` to require the
@@ -257,6 +297,10 @@ real authentication.
 - `src/memory.js` — memory entries, sections, caps, decay, recall and markdown.
 - `src/mind.js` — the store, daily log, sleep consolidation and markdown files.
 - `src/writings.js` — writing prompts, parsing, love scores and markdown docs.
+- `src/mail.js` — the post-office tool: consent list, letter prompt/parser,
+  outbox `.eml` files and optional SMTP delivery.
+- `src/videos.js` — the doomscroll tool: YouTube result parsing, feed query,
+  session offer/caps and saved-feed normalization.
 - `src/library.js` — completed wants and 24-day archive entries.
 - `src/economy.js` — ledger, goods, creations, approvals, fake market and SVG
   art.
@@ -278,7 +322,7 @@ real authentication.
   crystals/golden arrow in the world.
 - `src/editor.js` — `?edit=1` placement editor.
 - `scripts/smoke.mjs` — real-server offering/restart smoke test.
-- `scripts/make-cyberpunk-world.mjs` — regenerates the 96 × 96 m district layout.
+- `scripts/pack-glb.mjs` — Node-stdlib helper that packs `.gltf` + buffers/images into one `.glb` (optional extension strip).
 - `scripts/inspect-glb.mjs` — dependency-free GLB bounds, triangle and clip inspector.
 - `src/persist.js` — atomic JSON files under `data/`.
 - `src/fetch-page.js` - public-web page fetching and search for lookups; private hosts are refused.
@@ -288,7 +332,41 @@ real authentication.
 - `server.js` — static files, SSE and the HTTP API.
 - `PLAN.md` — design, architecture, next steps.
 - `PLAN-WORLD.md` — M7/M8 contract: walkable world, assets, freecam, offerings.
+- `PLAN-WORLD-LOOK.md` — look/asset pass: audit, art direction, sourcing, phases, measured results.
+- `assets/world/CREDITS.md` — licence, source and author for every world asset.
 - `TODO.md` — the working backlog: UI, journal, learning, admin panel.
+
+## Mail and consent
+
+He can only write to addresses in `data/mail.json`. Add a person in the **Mail**
+window only after they have asked to receive letters; the form records that
+consent. The list is the allowlist, so the model never chooses an arbitrary
+destination, and a removed recipient is refused at delivery time.
+
+A letter is not a mood report. The tool is offered only while there is an unused
+specific hook: a judged offering he wants to tell the recipient about. The hook
+is turned into one direct question, the daily cap is one, and the model is told
+to write only about that one thing. A generic "checking in" line is rejected
+rather than sent.
+
+The tool is also paused when no relay is configured. Otherwise the one daily
+letter would be spent on a file in `data/outbox/` that never reaches anyone. The
+Mail window says **no mail relay is configured** in that case. If a letter is
+marked **saved to outbox**, it was recorded locally, not delivered. Set a relay
+and restart the server:
+
+```powershell
+$env:PINO_MAIL_FROM = "wamdarius@your-domain.example"
+$env:PINO_SMTP_HOST = "smtp.your-domain.example"
+$env:PINO_SMTP_PORT = "465"          # implicit TLS
+$env:PINO_SMTP_SECURE = "1"
+$env:PINO_SMTP_USER = "wamdarius@your-domain.example"
+$env:PINO_SMTP_PASS = "…"
+```
+
+Implicit TLS (usually port 465) is supported. STARTTLS on a plaintext port is
+not implemented, and the server refuses to send a username and password over an
+unencrypted socket unless `PINO_SMTP_INSECURE=1` is set for a local relay.
 
 ## Ollama
 

@@ -2,16 +2,17 @@
 
 ## What this is
 
-Wamdarius is a hollow walker that lives in a 3D browser world and has an AI
+Wamdarius is an AI-driven creature that lives in a 3D browser world and has a
 brain that picks what it wants to do. The point is **simulated autonomy**: it
 should have wants, moods, and habits it has to break out of, not play a script.
 
 The original context doc described a bird and called the creature Pino. The
-body is now a rigged Hollow Walker GLB, the world is data-driven, and the
-creature is Wamdarius. Everything except the body and the district is
-body-agnostic, so the body can change later without touching the loop.
-Historical notes still say Pino when they refer to the old design or to 3EYES's
-project.
+body is now a rigged CC0 humanoid (Quaternius Universal Base Characters +
+Universal Animation Library; see `assets/creature/README.md`), the world is
+data-driven, and the creature is Wamdarius. Everything except the body and the
+district is body-agnostic, so the body can change later without touching the
+loop. Historical notes still say Pino when they refer to the old design or to
+3EYES's project.
 
 ## What is built
 
@@ -41,10 +42,12 @@ loop that runs inside that world.
 | Durable files | `src/persist.js` | Done, atomic JSON under `data/` |
 | Page fetching | `src/fetch-page.js` | Done, public-web search + private-host checks |
 | Creation, ledger, market | `src/economy.js` | Done, fake money + SVG art |
+| Mail, consent list, outbox | `src/mail.js` | Done, post office + optional SMTP |
+| Doomscroll, YouTube feed | `src/videos.js` | Done, session + embedded player |
 | Live tuning | `src/tuning.js` | Done, shared with the viewer |
 | 3D world + swappable bodies | `src/world.js` | Done, manifest + freecam |
 | Viewer (HUD, SSE, controls) | `src/viewer.js` | Done, render-only |
-| World data | `world/world.json` | Done, 96 x 96 m neon district, 91 props |
+| World data | `world/world.json` | Done, 96 x 96 m neon district, 78 props; licences in `assets/world/CREDITS.md` |
 | Static + SSE + API server | `server.js` | Done, no dependencies |
 
 ### The loop
@@ -217,6 +220,40 @@ when energy is low, a ribbon when lonely, a stamp when bored, a scarf when
 anxious. Buying at the wrong moment still deducts the money and earns nothing,
 so purchases have a cost even when they are not useful.
 
+### Mail and consent
+
+`send_email` is a reserved tool in the same catalog as `look_up`: the body walks
+to the `post-office` tag first, and the recipient is a permitted person rather
+than a world tag. `src/mail.js` owns the allowlist in `data/mail.json`, the
+cooldown and **one-a-day** cap, the letter prompt/parser, and the `.eml` writer.
+The tool is offered only when `state.mailHook` holds an unused specific thing to
+say (currently a judged offering); a generic check-in is rejected, so a small
+model cannot turn the feature into a feed of mood updates. The tool is paused
+until an SMTP relay is configured, so the one daily letter is never spent on an
+undelivered outbox file. Every attempted letter is saved under `data/outbox/`;
+with `PINO_SMTP_HOST` set it is delivered over implicit TLS. A model that names
+an address not on the list gets a wasted turn, a stale list is re-checked at
+delivery, and a failed send is recorded as `failed` with its error. The
+operator-facing Mail window records the moment a person asked, so consent is
+data rather than an inference.
+
+### Doomscrolling
+
+`doomscroll` is a reserved tool with a `place`: the body walks to the internet
+cafe, then `src/videos.js` asks YouTube for a short feed and keeps him there for
+a finite session. The query comes from the open wonder or a reading first, then
+a topic from `CONFIG.video.topics`. Only public video ids and clipped titles are
+kept; the results page is parsed, never executed. A session is five clips at
+twelve seconds each, blocks the next thought, and ends on its own even with no
+tab open. The feed is state, so the Videos window can render thumbnails and a
+`youtube-nocookie` player, and the session is persisted across a restart.
+
+The habit is governed by the same loop as everything else: a fifteen-minute
+cooldown, four sessions a day, a fixed repetition key, and a small anxiety rise
+on top of the boredom relief. TikTok's search page is not usable without its app
+API, so the live source is YouTube; the parser also understands the Shorts
+renderer.
+
 ### Bodies
 
 A body is a builder in `FIGURES` (`src/world.js`) that returns:
@@ -225,15 +262,16 @@ A body is a builder in `FIGURES` (`src/world.js`) that returns:
 { group, head, reset(), applyPose(action, moving, time) }
 ```
 
-`walker`, `donkey`, `kiwi`, `humanoid` and `blob` all exist. `walker` is the
-default and loads `assets/creature/hollow-walker.glb`; it is normalized to
-1.9 m, centred, and driven by its **Walking**/**Running**/`Skill_01` clips
-through an `AnimationMixer`. Idle reuses a slowed walk and rest holds a still
-frame because the asset has no Idle/Rest clip. `donkey` is the previous static
-model and gets procedural root/head/tail motion. Change `CREATURE.body` in
-`src/config.js`, or pass `?body=donkey` / `?body=kiwi` / `?body=humanoid` /
-`?body=blob`. To make a new creature, add a builder and rewrite `CREATURE` plus
-the `ACTIONS` list; the loop, scoring, and brain do not change.
+`walker`, `kiwi`, `humanoid` and `blob` exist. `walker` is the default and
+loads `assets/creature/quaternius-walker.glb` (CC0, ~14k tris, 65-joint rig),
+normalized to 1.9 m and centred. Its clips come from
+`assets/creature/universal-animation-library.glb` (CC0, same rig):
+`Idle_Loop`, `Walk_Loop`, `Jog_Fwd_Loop`, `Interact` (eat/forage/drink),
+`Sitting_Idle_Loop` (rest) and `Dance_Loop`, mapped in `CREATURE.model.clips`
+in `src/config.js`. Change `CREATURE.body` or pass `?body=kiwi` /
+`?body=humanoid` / `?body=blob`; an unknown body logs a warning and falls back
+to the default walker. To make a new creature, add a builder and rewrite
+`CREATURE` plus the `ACTIONS` list; the loop, scoring, and brain do not change.
 
 ### Needs and the food chain
 
@@ -345,6 +383,17 @@ probe from the page any more, so the browser console stays clean.
   body and 0–1 love score. Every piece is saved as markdown under
   `data/writings/`; pieces above `CONFIG.writing.publishAbove` are posted to
   `/writings` and the Writings window. The rest stay as notebook drafts.
+- **Mail:** the post office validates as a world prop, the tool is offered only
+  for consented recipients after he has seen it, the cooldown and daily cap
+  hold, a removed recipient is refused at delivery, refusal text from a small
+  model falls back to the grounded template, and the `.eml` writer strips header
+  injection and escapes leading dots. SMTP was exercised against a local
+  throwaway server; the default outbox needs no network.
+- **Doomscroll:** a live YouTube query returned eight public clips, the action
+  walked to the cafe, the session blocked the next thought, and the Videos
+  window rendered thumbnails and the embedded player with no console errors.
+  The parser, query selection, daily/cooldown gates and saved-feed normalization
+  are unit tested.
 - Recall is associative: asking about the bench returns the bench lines, and
   "borrowed" also matches the bench line that uses the word. The Memory tab
   shows sections, today's log, strength, uses, age and a per-line Forget.
@@ -372,7 +421,7 @@ probe from the page any more, so the browser console stays clean.
   network is refused.
 - **Mind.** The store starts empty; there are no hand-written lines. Sleep at
   23:00 (forced with the Admin button) produced the first first-person memory
-  from the day log, and strength decayed as expected. 102 tests pass, including
+  from the day log, and strength decayed as expected. 116 tests pass, including
   section caps, revisions, associative recall, the consolidation parser and the
   markdown mirror.
 - **M8.** A real HTTP run left an offering, the creature noticed it, walked over
@@ -423,11 +472,24 @@ probe from the page any more, so the browser console stays clean.
   also writes the markdown mirrors and the day log.
 - Autosave runs on independent 30-second clocks for world, memory and journal,
   so a busy think loop cannot starve the memory write.
-- The 96 × 96 m cyberpunk district renders the supplied metro cafe, night
-  market, storefronts, apartment slabs, street objects and bench from
-  `assets/world/cyberpunk/`. The overview measured 144 fps / 6.9 ms with ~322
-  draw calls and ~554k triangles at 1080p; `?overview` lifts the drone for
-  layout checks and `?debug=1` exposes live camera stats.
+- **Look pass (2026-12-22, `PLAN-WORLD-LOOK.md`).** The district was audited
+  and rebuilt on licence-safe assets: the unverified supplied GLBs (Sketchfab
+  Standard market, katznboyz/TexturesCom shops and tower, Valve-derived street
+  objects, uncredited creature) were removed. `metro-cafe.glb` stays (CC-BY-4.0,
+  credited); the rest is CC0: three Quaternius Downtown City MegaKit brick
+  buildings (1024 JPEG textures, deduped materials, glTF→GLB packed), Poly Haven
+  street props and PBR ground textures, a Poly Haven night HDRI, and the
+  Quaternius base character + animation library as Wamdarius's body. The
+  renderer gained ACES tone mapping, a camera-following gradient sky, HDRI
+  environment reflections, clock-keyed fog/sun/hemi/env/glow, curbs, a boundary
+  ring, puddles, additive glow billboards, blob shadows, instanced/merged
+  fallbacks and six labels. Measured in the in-app browser (1040×890 viewport,
+  night, overview, one tab): **178 draw calls, 280,229 triangles, 144 fps,
+  6.9 ms** (baseline before the pass: 684 calls, 734,458 tris, 89 fps, 11.3 ms in
+  overview; 78 props vs 92 before). `?bloom=1` adds optional bloom (+~14 draw
+  calls in the sampled views, still 144 fps here; auto-disables below 52 fps);
+  `?bloom=0` is the default. `node --test` is 126/126 and `npm run smoke` passes
+  with 78 props. Numbers on the i5-8400 / UHD 630 still need a manual pass.
 
 ## Next steps
 
