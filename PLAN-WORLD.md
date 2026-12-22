@@ -173,6 +173,17 @@ without updating this file and telling the other agents.
 Rules:
 
 - Coordinates are metres, x/z on the ground plane, Y-up in three.js.
+- **v2 additions (Neon Rain):** `validateWorld` now emits `version: 2` (v1
+  manifests still validate; missing fields default). Areas may carry `level`
+  (integer 0-9, default 0) and `height` (level ground plane, default 0); props
+  may carry `level` and `anim` (e.g. `sway`, `tram`); the root may carry
+  `portals: [{ id, at: {x,z}, r, level, to: {x, z, level}, label }]`. A prop
+  must sit inside an area on its own level, portals must start and end on
+  walkable areas at their levels, and `MAX_PROPS` is 2000. `targetFor` only
+  considers props on the caller's level; `stepPortals` in `src/movement.js`
+  teleports the body between levels with a 2.5 s cooldown. The browser reads
+  prop ground height from the area at the prop's level (`propBaseY` in
+  `src/world-build.js`).
 - `walk` is a **convex** polygon, counter-clockwise, no holes. A concave area is
   split into convex areas that share an edge. Validation rejects non-convex.
 - Every prop's `at` must be inside an area with a 0.3 m margin.

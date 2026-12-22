@@ -71,6 +71,37 @@ test("a bird can be mentioned when a reading put it there", () => {
   assert.equal(grounded.thought, decision.thought);
 });
 
+test("rain is constant weather and the tram may be called a train once seen", () => {
+  const tramWorld = {
+    props: [
+      ...world.props,
+      { id: "rail-tram", label: "", fallback: "street-prop", tags: ["tram", "rail"] },
+    ],
+  };
+  const seenTram = state({ seen: { "tree-1": 1, "bench-1": 1, "rail-tram": 1 } });
+  const withTram = {
+    action: "look",
+    target: "tree",
+    thought: "The rain falls past the tram on the rail.",
+    wonder: "",
+  };
+  assert.equal(groundDecision(withTram, seenTram, tramWorld).thought, withTram.thought);
+
+  const trainThought = {
+    action: "look",
+    target: "tree",
+    thought: "I watch the train roll past in the rain.",
+    wonder: "",
+  };
+  assert.equal(
+    groundDecision(trainThought, seenTram, tramWorld).thought,
+    trainThought.thought,
+  );
+  const unseen = groundDecision(trainThought, state(), world);
+  assert.ok(unseen.grounded.removed.includes("train"));
+  assert.doesNotMatch(unseen.thought, /train/i);
+});
+
 test("search RSS parsing keeps public results and drops the search engine", () => {
   const xml = `
     <rss><channel>

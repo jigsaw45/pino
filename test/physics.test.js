@@ -103,6 +103,30 @@ test("clampToWorld pulls an outside point back in", () => {
   assert.ok(pointInPolygon(square, clamped.x, clamped.z), "still outside");
 });
 
+test("levels keep areas and colliders separate", () => {
+  const world = {
+    areas: [
+      { id: "ground", walk: square, level: 0, height: 0 },
+      { id: "deck", walk: [[-3, -3], [3, -3], [3, 3], [-3, 3]], level: 1, height: 6 },
+    ],
+    props: [
+      { id: "ground-rock", at: { x: 0, z: 0 }, collider: { kind: "circle", r: 1 }, level: 0 },
+      { id: "deck-post", at: { x: 2, z: 0 }, collider: { kind: "circle", r: 0.4 }, level: 1 },
+    ],
+  };
+  assert.equal(areaAt(world, 0, 0, 0).id, "ground");
+  assert.equal(areaAt(world, 0, 0, 1).id, "deck");
+  assert.equal(isWalkable(world, 0, 0, 0.2, 0), false, "ground rock blocks");
+  assert.equal(isWalkable(world, 0, 0, 0.2, 1), true, "deck ignores ground rock");
+  assert.equal(isWalkable(world, 2, 0, 0.2, 1), false, "deck post blocks");
+  assert.equal(isWalkable(world, 2, 0, 0.2, 0), true, "ground ignores deck post");
+  const moved = resolveMove(world, 0, -1, 0, 1, 0.2, 1);
+  assert.equal(moved.z, 1);
+  assert.equal(moved.blocked, false);
+  // A deck point outside the deck polygon is not walkable at level 1.
+  assert.equal(isWalkable(world, 3.1, 0, 0.2, 1), false);
+});
+
 test("500 random moves never leave the template area", () => {
   let seed = 1234567;
   const rng = () => {

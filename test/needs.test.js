@@ -34,6 +34,9 @@ function fresh(now = 1000) {
   state.lastDrinkAt = 0;
   ensureHarvest(state, world);
   markSeen(state, world, now);
+  // The berry bush stands in the Hollow, beyond sight of the plaza spawn.
+  // These tests exercise the food tools directly, so mark it seen.
+  state.seen["bush-1"] = now;
   return state;
 }
 

@@ -5,20 +5,23 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { areaAt } from "./physics.js";
 import { describeProps } from "./world-manifest.js";
 
 export { describeProps };
 
 const GROUND_COLORS = {
-  grass: 0x7ea86a,
-  stone: 0x6d7480,
-  dirt: 0xb58e63,
-  sand: 0xd8c79a,
-  water: 0x7aa8bf,
+  grass: 0x2c4a38,
+  stone: 0x5a6472,
+  dirt: 0x4a3c32,
+  sand: 0x80765f,
+  water: 0x0f2a3d,
+  void: 0x05070d,
   asphalt: 0x232832,
   concrete: 0x474e59,
-  pavement: 0x5b6470,
-  plaza: 0x4c5562,
+  pavement: 0x3c4552,
+  plaza: 0x3f4858,
+  deck: 0x39424f,
 };
 
 // Tileable PBR ground sets under assets/world/textures. Textures load in the
@@ -44,6 +47,46 @@ const GROUND_TEXTURES = {
     roughness: 0.95,
     normalScale: 0.45,
     envIntensity: 0.25,
+  },
+  pavement: {
+    tile: 3.4,
+    diffuse: "/assets/world/textures/concrete-01-diff-1k.jpg",
+    normal: "/assets/world/textures/concrete-01-nor-1k.jpg",
+    arm: "/assets/world/textures/concrete-01-arm-1k.jpg",
+    tint: 0x7b879c,
+    roughness: 0.78,
+    normalScale: 0.45,
+    envIntensity: 0.55,
+  },
+  stone: {
+    tile: 3.4,
+    diffuse: "/assets/world/textures/concrete-01-diff-1k.jpg",
+    normal: "/assets/world/textures/concrete-01-nor-1k.jpg",
+    arm: "/assets/world/textures/concrete-01-arm-1k.jpg",
+    tint: 0x74808f,
+    roughness: 0.95,
+    normalScale: 0.4,
+    envIntensity: 0.3,
+  },
+  plaza: {
+    tile: 4.2,
+    diffuse: "/assets/world/textures/neon/plaza-diff.png",
+    normal: "/assets/world/textures/neon/plaza-nor.png",
+    arm: "/assets/world/textures/neon/plaza-arm.png",
+    tint: 0xdfe6f2,
+    roughness: 0.72,
+    normalScale: 0.85,
+    envIntensity: 1.1,
+  },
+  deck: {
+    tile: 3,
+    diffuse: "/assets/world/textures/neon/deck-diff.png",
+    normal: "/assets/world/textures/neon/deck-nor.png",
+    arm: "/assets/world/textures/neon/deck-arm.png",
+    tint: 0xd2dbe8,
+    roughness: 0.62,
+    normalScale: 0.8,
+    envIntensity: 0.75,
   },
 };
 
@@ -87,6 +130,15 @@ function mat(color, extras = {}) {
     metalness: 0.02,
     ...extras,
   });
+}
+
+// Props on an upper level sit on that level's ground plane (e.g. the tram
+// deck at y=6).
+function propBaseY(world, prop) {
+  const level = Math.max(0, Math.floor(Number(prop?.level) || 0));
+  if (!level) return 0;
+  const area = areaAt(world, prop.at.x, prop.at.z, level);
+  return area ? Number(area.height) || 0 : 0;
 }
 
 function box(width, height, depth, material) {
@@ -273,8 +325,8 @@ const FALLBACK_BUILDERS = {
   path() {
     const group = new THREE.Group();
     const strip = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 1.25),
-      mat(0x6c7686, { roughness: 1 }),
+      new THREE.PlaneGeometry(3.8, 1.0),
+      mat(0x2c3745, { roughness: 0.32, metalness: 0.15, envMapIntensity: 0.9 }),
     );
     strip.rotation.x = -Math.PI / 2;
     strip.position.y = 0.018;
@@ -638,9 +690,10 @@ function disposeObject(object) {
 
 /* ----------------------------------------------------------------- world -- */
 
-function worldBounds(world) {
+function worldBounds(world, level = 0) {
   const bounds = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
   for (const area of world.areas) {
+    if ((Number(area.level) || 0) !== level) continue;
     for (const [x, z] of area.walk) {
       bounds.minX = Math.min(bounds.minX, x);
       bounds.minZ = Math.min(bounds.minZ, z);
@@ -736,12 +789,13 @@ function buildSkyline(world) {
   }
   const group = new THREE.Group();
   group.name = "skyline";
+  // Kept below the canal bed (y=-1.3) so it never hides the sunken water.
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(600, 600),
-    mat(0x0c111b, { roughness: 1 }),
+    mat(0x0a0f18, { roughness: 1 }),
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(centerX, -0.12, centerZ);
+  floor.position.set(centerX, -1.55, centerZ);
   group.add(floor);
   if (bands.instanceColor) bands.instanceColor.needsUpdate = true;
   bodies.instanceMatrix.needsUpdate = true;
@@ -753,7 +807,8 @@ function buildSkyline(world) {
 function buildCurbs(world) {
   const pieces = [];
   for (const area of world.areas) {
-    if (area.ground === "asphalt") continue;
+    if (area.ground !== "concrete") continue;
+    if (Number(area.level) || 0) continue;
     const b = boundsOfPolygon(area.walk);
     const w = 0.22;
     const top = (area.height || 0) + 0.05;
@@ -833,7 +888,7 @@ function buildBlobShadows(world) {
   const dummy = new THREE.Object3D();
   props.forEach((prop, index) => {
     const size = Math.min(22, Math.max(1.2, prop.collider.r * 2.9));
-    dummy.position.set(prop.at.x, 0.032, prop.at.z);
+    dummy.position.set(prop.at.x, propBaseY(world, prop) + 0.032, prop.at.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(size, 1, size);
     dummy.updateMatrix();
@@ -866,29 +921,37 @@ function buildGlowPoints(world) {
   for (const prop of world.props) {
     const tags = prop.tags || [];
     const fallback = prop.fallback;
+    const baseY = propBaseY(world, prop);
+    const pushAt = (x, y, z, size, color, strength) =>
+      push(x, baseY + y, z, size, color, strength);
     if (fallback === "neon-lamp" || prop.model === "street/street-lamp-01.glb") {
-      push(prop.at.x, prop.model ? 3.45 : 4.05, prop.at.z, prop.model ? 4.2 : 3.4, CYAN, 0.5);
+      pushAt(prop.at.x, prop.model ? 3.45 : 4.05, prop.at.z, prop.model ? 4.2 : 3.4, CYAN, 0.5);
     } else if (fallback === "neon-lamp-dim") {
-      push(prop.at.x, 4.1, prop.at.z, 1.5, CYAN, 0.3);
+      pushAt(prop.at.x, 4.1, prop.at.z, 1.5, CYAN, 0.3);
     } else if (fallback === "neon-sign") {
       const color = signIndex % 2 === 0 ? MAGENTA : CYAN;
-      push(prop.at.x, 1.75, prop.at.z, 2.4, color, 0.45);
+      pushAt(prop.at.x, 1.75, prop.at.z, 2.4, color, 0.45);
       signIndex += 1;
+    } else if (tags.includes("spire")) {
+      pushAt(prop.at.x, 9, prop.at.z, 11, CYAN, 0.42);
+      pushAt(prop.at.x, 17, prop.at.z, 7, MAGENTA, 0.34);
     } else if (prop.id === "internet-cafe-1") {
-      push(prop.at.x, 3.4, prop.at.z, 6.5, CYAN, 0.42);
+      pushAt(prop.at.x, 3.4, prop.at.z, 6.5, CYAN, 0.42);
     } else if (prop.id === "restaurant-1") {
-      push(prop.at.x, 3.2, prop.at.z, 6.5, WARM, 0.45);
+      pushAt(prop.at.x, 3.2, prop.at.z, 6.5, WARM, 0.45);
     } else if (prop.id === "post-office-1") {
-      push(prop.at.x, 2.2, prop.at.z, 3.0, WARM, 0.4);
-    } else if (tags.includes("shop")) {
+      pushAt(prop.at.x, 2.2, prop.at.z, 3.0, WARM, 0.4);
+    } else if (tags.includes("shop") || tags.includes("arcade")) {
       const palette = [MAGENTA, CYAN, WARM];
       const color = palette[shopIndex % palette.length];
-      push(prop.at.x, 2.8, prop.at.z, 3.2, color, 0.3);
+      pushAt(prop.at.x, 2.8, prop.at.z, 3.2, color, tags.includes("arcade") ? 0.4 : 0.3);
       shopIndex += 1;
     } else if (tags.includes("tower")) {
-      push(prop.at.x, 7, prop.at.z, 5.5, COOL, 0.22);
+      pushAt(prop.at.x, 7, prop.at.z, 5.5, COOL, 0.22);
+    } else if (tags.includes("lantern")) {
+      pushAt(prop.at.x, 2.4, prop.at.z, 2.6, WARM, 0.26);
     } else if (fallback === "bush") {
-      push(prop.at.x, 0.9, prop.at.z, 1.4, MAGENTA, 0.22);
+      pushAt(prop.at.x, 0.9, prop.at.z, 1.4, MAGENTA, 0.22);
     }
   }
   if (!points.length) return null;
@@ -920,7 +983,7 @@ function buildGlowPoints(world) {
         vColor = aColor * uGlow;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(aSize * uPixelScale / max(1.0, -mv.z), 1.0, 620.0);
+        gl_PointSize = clamp(aSize * uPixelScale * 0.6 / max(1.0, -mv.z), 1.0, 300.0);
       }`,
     fragmentShader: `
       varying vec3 vColor;
@@ -1005,6 +1068,9 @@ export function buildFromManifest(scene, world, options = {}) {
 
   for (const area of world.areas) {
     const kind = area.ground;
+    // "void" areas are far backdrop bounds, not visible ground; rendering
+    // them would cover the sunken canal and its water sheet.
+    if (kind === "void") continue;
     const tile = GROUND_TEXTURES[kind]?.tile ?? 4;
     const geometry = groundGeometry(area.walk, tile);
     const material = mat(GROUND_COLORS[kind] ?? GROUND_COLORS.grass, {
@@ -1061,7 +1127,7 @@ export function buildFromManifest(scene, world, options = {}) {
     const holderOf = new Map();
     for (const prop of props) {
       const holder = new THREE.Group();
-      holder.position.set(prop.at.x, prop.offsetY || 0, prop.at.z);
+      holder.position.set(prop.at.x, propBaseY(world, prop) + (prop.offsetY || 0), prop.at.z);
       holder.rotation.y = prop.rotY;
       holder.scale.setScalar(prop.scale);
       holder.name = prop.id;
@@ -1083,7 +1149,7 @@ export function buildFromManifest(scene, world, options = {}) {
       const quaternion = new THREE.Quaternion();
       const scale = new THREE.Vector3();
       props.forEach((prop, index) => {
-        position.set(prop.at.x, prop.offsetY || 0, prop.at.z);
+        position.set(prop.at.x, propBaseY(world, prop) + (prop.offsetY || 0), prop.at.z);
         quaternion.setFromAxisAngle(UP, prop.rotY || 0);
         scale.setScalar(prop.scale || 1);
         matrix.compose(position, quaternion, scale);
@@ -1102,7 +1168,7 @@ export function buildFromManifest(scene, world, options = {}) {
 
   for (const prop of normalProps) {
     const holder = new THREE.Group();
-    holder.position.set(prop.at.x, prop.offsetY || 0, prop.at.z);
+    holder.position.set(prop.at.x, propBaseY(world, prop) + (prop.offsetY || 0), prop.at.z);
     holder.rotation.y = prop.rotY;
     holder.scale.setScalar(prop.scale);
     holder.name = prop.id;
@@ -1209,7 +1275,7 @@ export function buildFromManifest(scene, world, options = {}) {
       const sprite = labelSprite(text);
       sprite.position.set(
         prop.at.x,
-        LABEL_HEIGHT[prop.fallback] ?? LABEL_HEIGHT.generic,
+        propBaseY(world, prop) + (LABEL_HEIGHT[prop.fallback] ?? LABEL_HEIGHT.generic),
         prop.at.z,
       );
       sprite.userData.baseY = sprite.position.y;
@@ -1224,7 +1290,7 @@ export function buildFromManifest(scene, world, options = {}) {
     const entry = instancedState.get(id);
     if (!entry || !prop) return;
     const matrix = new THREE.Matrix4().compose(
-      new THREE.Vector3(prop.at.x, prop.offsetY || 0, prop.at.z),
+      new THREE.Vector3(prop.at.x, propBaseY(world, prop) + (prop.offsetY || 0), prop.at.z),
       new THREE.Quaternion().setFromAxisAngle(UP, prop.rotY || 0),
       new THREE.Vector3(prop.scale || 1, prop.scale || 1, prop.scale || 1),
     );

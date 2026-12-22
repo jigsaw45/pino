@@ -452,6 +452,44 @@ add a prop without editing JS.
       is not a grey box. Instanced fallbacks keep the editor transform/delete
       path working.
 
+### 6.5 Neon Rain redesign (2026-12-22, active)
+
+Free-only ground-up rebuild of the world; the full design and log live in
+`PLAN-WORLD-REDESIGN.md` (§11 shipped, §12 backlog). Owner decisions: no paid
+packs, Blender + generated textures, no other living beings, world is the
+focus.
+
+- [x] Manifest v2: levels, portals, prop `anim`, `MAX_PROPS` 2000; v1 still
+      validates; level-aware physics/movement/perception/state/sim; portal
+      transitions with cooldown; unit tests.
+- [x] 160 × 160 m layout (`scripts/world/build-neon-rain.mjs` → `world/world.json`):
+      207 props, 6 zones + alleys + skyline ring, Mirror pool, Electric Lane,
+      Lantern Row, The Cut (canal + quay + bridges + post office), The Rail
+      (deck at y 6 + tram + 4 portals), The Hollow, protected tags/places kept,
+      0 collider overlaps, 120/120 offeringSpot walkable.
+- [x] Bespoke CC0 kit: 41 GLBs in `assets/world/neon/` built by
+      `scripts/blender/build_neon_kit.py` (facades on all four sides, embedded
+      JPEG textures, emissive strength); PBR tileables and facade/neon/billboard
+      textures from `scripts/textures/make_textures.py`.
+- [x] Atmosphere in `src/world-neon.js`: rain streaks, ripple rings, 512²
+      planar mirror pool (Reflector, clipBias 0), pool rim, canal + neon
+      streaks + bollards, solid bridge slabs + promenade rails, viaduct bents +
+      strips + deck rails + exterior stairs, 10 zone lights, animated tram,
+      swaying lantern strings.
+- [x] Bloom on by default (`?bloom=0` off), `?quality=low` tier, rain clock
+      grades (deep night / pre-dawn / overcast day / amber dusk / neon dusk),
+      fresh worlds open at 21:00.
+- [x] Prompt + grounding updated for Neon Rain ("only living creature",
+      machines + rain move, rain allowed, tram may be called a train once seen).
+- [x] Verified: `node --test` 129 pass, `npm run smoke` ok (207 props, verdict
+      and standing survive restart), no console errors in browser at
+      night/day/low; High 84–144 fps on GTX 1070 at 1080p.
+- [ ] Next (see `PLAN-WORLD-REDESIGN.md` §12): interiors + door portals,
+      Gallery of Kept Things, offering crystals, weather state, shadow map,
+      steam/mist/light shafts, decals/posters/graffiti, extra alley/roof
+      dressing, LODs, Ultra/photo mode, editor level/portal UI, audio bed,
+      hero screenshot gallery, Rain Walker outfit.
+
 ---
 
 ## 7. Offerings instead of talking (M8)

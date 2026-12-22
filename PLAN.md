@@ -47,7 +47,8 @@ loop that runs inside that world.
 | Live tuning | `src/tuning.js` | Done, shared with the viewer |
 | 3D world + swappable bodies | `src/world.js` | Done, manifest + freecam |
 | Viewer (HUD, SSE, controls) | `src/viewer.js` | Done, render-only |
-| World data | `world/world.json` | Done, 96 x 96 m neon district, 78 props; licences in `assets/world/CREDITS.md` |
+| World data | `world/world.json` | Done, 160 x 160 m "Neon Rain" district, 207 props, levels 0-3 + portals; recipe in `scripts/world/build-neon-rain.mjs`; licences in `assets/world/CREDITS.md` |
+| World atmosphere | `src/world-neon.js` | Done, rain/ripples, planar mirror pool, canal, viaduct, stairs, tram, swaying lanterns, zone lights |
 | Static + SSE + API server | `server.js` | Done, no dependencies |
 
 ### The loop

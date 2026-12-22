@@ -49,7 +49,8 @@ export const AFFORDANCES = ["inspect", "sit", "look", "reach"];
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const MODEL = /^[a-z0-9][a-z0-9._/-]*\.glb$/;
-const MAX_PROPS = 400;
+const MAX_PROPS = 2000;
+const MAX_LEVEL = 9;
 
 export class WorldError extends Error {
   constructor(problems) {
@@ -57,6 +58,11 @@ export class WorldError extends Error {
     this.name = "WorldError";
     this.problems = problems;
   }
+}
+
+export function normalizeLevel(value) {
+  const n = Math.floor(Number(value) || 0);
+  return Math.max(0, Math.min(MAX_LEVEL, n));
 }
 
 function isObject(value) {
@@ -138,13 +144,14 @@ export function validateWorld(raw) {
         id,
         ground: clean(input.ground, 20) || "grass",
         height: number(input.height, 0),
+        level: normalizeLevel(input.level),
         walk,
       });
     }
   }
 
   const spawn = vector(raw.spawn) || { x: 0, z: 0 };
-  if (areas.length && !areaAt({ areas }, spawn.x, spawn.z)) {
+  if (areas.length && !areaAt({ areas }, spawn.x, spawn.z, 0)) {
     problems.push("spawn is outside every walkable area");
   }
 
@@ -174,7 +181,8 @@ export function validateWorld(raw) {
       problems.push(`${id || label} has no valid at {x,z}`);
       continue;
     }
-    const area = areas.length ? areaAt({ areas }, at.x, at.z) : null;
+    const level = normalizeLevel(input.level);
+    const area = areas.length ? areaAt({ areas }, at.x, at.z, level) : null;
     if (!area) {
       problems.push(`${id || label} is outside every walkable area`);
     } else if (distanceToPolygonEdge(area.walk, at.x, at.z) < 0.3) {
@@ -255,11 +263,57 @@ export function validateWorld(raw) {
       // A GLB authored with a centred origin can be lifted to sit on the
       // ground without editing the asset. Feet-origin exports leave this 0.
       offsetY: number(input.offsetY, 0),
+      level,
+      anim: clean(input.anim, 32),
       collider: normalizedCollider,
       interact: { radius, affordances },
       tags,
       label: clean(input.label, 40),
       harvest,
+    });
+  }
+
+  // Portals move the body between levels (stair houses, doors, interiors).
+  const portals = [];
+  if (raw.portals != null && !Array.isArray(raw.portals)) {
+    problems.push("portals must be an array");
+  }
+  const portalIds = new Set();
+  for (const [index, input] of (Array.isArray(raw.portals) ? raw.portals : []).entries()) {
+    const label = `portal ${index}`;
+    if (!isObject(input)) {
+      problems.push(`${label} is not an object`);
+      continue;
+    }
+    const id = clean(input.id, 40);
+    if (!SLUG.test(id)) problems.push(`${label} has an invalid id`);
+    else if (portalIds.has(id)) problems.push(`duplicate portal id: ${id}`);
+    portalIds.add(id);
+    const at = vector(input.at);
+    const level = normalizeLevel(input.level);
+    const r = number(input.r, 1.2);
+    if (!at) {
+      problems.push(`${id || label} has no valid at {x,z}`);
+      continue;
+    }
+    const fromArea = areas.length ? areaAt({ areas }, at.x, at.z, level) : null;
+    if (!fromArea) problems.push(`${id || label} is on no walkable area at level ${level}`);
+    if (!(r > 0.3 && r <= 6)) problems.push(`${id || label} has a bad radius`);
+    const to = isObject(input.to) ? vector(input.to) : null;
+    const toLevel = normalizeLevel(input.to?.level);
+    if (!to) {
+      problems.push(`${id || label} has no valid to {x,z}`);
+      continue;
+    }
+    const toArea = areas.length ? areaAt({ areas }, to.x, to.z, toLevel) : null;
+    if (!toArea) problems.push(`${id || label} leads to no walkable area at level ${toLevel}`);
+    portals.push({
+      id,
+      at,
+      r: r > 0 ? r : 1.2,
+      level,
+      to: { x: to.x, z: to.z, level: toLevel },
+      label: clean(input.label, 40),
     });
   }
 
@@ -289,11 +343,12 @@ export function validateWorld(raw) {
   if (problems.length) throw new WorldError(problems);
 
   return {
-    version: 1,
+    version: 2,
     name,
     spawn,
     areas,
     props,
+    portals,
     places,
     tags: [...tags],
   };
@@ -336,10 +391,13 @@ export function targetFor(world, tag, from = spawnPoint(world)) {
     };
   }
   if (tag === "ground") {
-    const spot = clampToWorld(world, origin.x, origin.z);
+    const spot = clampToWorld(world, origin.x, origin.z, 0.08, normalizeLevel(origin?.level));
     return { kind: "point", tag, x: spot.x, z: spot.z, gap: 0 };
   }
-  const candidates = propsWithTag(world, tag);
+  const wantedLevel = normalizeLevel(origin?.level);
+  const candidates = propsWithTag(world, tag).filter(
+    (prop) => normalizeLevel(prop.level) === wantedLevel,
+  );
   if (!candidates.length) return null;
   const nearest = candidates
     .map((prop) => ({ prop, d: distance(origin.x, origin.z, prop.at.x, prop.at.z) }))
@@ -368,6 +426,8 @@ export function describeProps(world) {
     rotY: prop.rotY,
     scale: prop.scale,
     offsetY: prop.offsetY || 0,
+    level: prop.level || 0,
+    anim: prop.anim || "",
     label: prop.label || prop.tags[0] || prop.id,
   }));
 }
@@ -408,6 +468,7 @@ export function offeringSpot(
 ) {
   const origin = from || spawnPoint(world);
   const props = (world?.props || []).filter((prop) => {
+    if (normalizeLevel(prop.level) !== 0) return false;
     const d = distance(origin.x, origin.z, prop.at.x, prop.at.z);
     return d >= minDistance && d <= maxDistance;
   });

@@ -66,7 +66,7 @@ export function createState(now) {
     wantVersion: 2,
     // The body is authoritative on the server. `goal` is the place it is
     // walking to; `phase` tells the viewer whether to play a walk or an act.
-    body: { x: 0, z: 0, heading: 0, speed: 0, stuck: 0 },
+    body: { x: 0, z: 0, heading: 0, speed: 0, stuck: 0, level: 0 },
     goal: null,
     phase: "idle",
     arrivedAt: 0,

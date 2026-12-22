@@ -8,8 +8,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { CONFIG, CREATURE } from "./config.js";
 import { createFreecam } from "./camera.js";
 import { buildFromManifest } from "./world-build.js";
+import { createNeonRain } from "./world-neon.js";
 import { createOfferingMarkers } from "./offering-markers.js";
-import { clampToWorld } from "./physics.js";
+import { areaAt, clampToWorld } from "./physics.js";
 import { spawnPoint, targetFor } from "./world-manifest.js";
 
 function mat(color, extras = {}) {
@@ -643,17 +644,17 @@ export function createWorld(container, options = {}) {
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 260);
   const spawn = spawnPoint(manifest);
 
-  // Optional bloom (owner-approved Phase 3): opt-in with ?bloom=1; it disables
-  // itself if the frame rate cannot hold up. Off by default so the base scene
-  // keeps its draw-call budget.
+  // Bloom is on by default for the neon district (?bloom=0 turns it off for
+  // debugging) and disables itself if the frame rate cannot hold up.
   const query = new URLSearchParams(location.search);
+  const quality = query.get("quality") === "low" ? "low" : "high";
   let composer = null;
   let bloomActive = false;
   let lowFpsWindows = 0;
-  if (query.get("bloom") === "1") {
+  if (query.get("bloom") !== "0") {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(640, 360), 0.55, 0.6, 0.72));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(640, 360), 0.34, 0.5, 0.82));
     composer.addPass(new OutputPass());
     bloomActive = true;
   }
@@ -701,16 +702,18 @@ export function createWorld(container, options = {}) {
   scene.add(sky);
 
   // One real hour is one in-world day. Each key carries the whole mood: sky
-  // gradient, fog, sun/hemi, environment strength and neon glow.
+  // gradient, fog, sun/hemi, environment strength and neon glow. Neon Rain is
+  // authored as rain grades: deep night rain (signature, 20:00-04:00),
+  // pre-dawn drizzle, overcast rain day, then neon dusk.
   const CLOCK_KEYS = [
-    { at: 0, top: 0x070c1a, horizon: 0x17213f, fog: 0x101a2e, sun: 0.15, hemi: 0.38, env: 0.15, glow: 1.05 },
-    { at: 300, top: 0x081226, horizon: 0x1c2848, fog: 0x121d34, sun: 0.17, hemi: 0.4, env: 0.17, glow: 1.0 },
-    { at: 360, top: 0x243056, horizon: 0xe8a878, fog: 0x9d816f, sun: 0.55, hemi: 0.58, env: 0.27, glow: 0.55 },
-    { at: 440, top: 0x5b6e8e, horizon: 0x9fb2c8, fog: 0x8798ad, sun: 0.95, hemi: 0.9, env: 0.5, glow: 0.18 },
-    { at: 1000, top: 0x5b6e8e, horizon: 0x9fb2c8, fog: 0x8798ad, sun: 0.95, hemi: 0.9, env: 0.5, glow: 0.18 },
-    { at: 1080, top: 0x343966, horizon: 0xe09870, fog: 0x9a7f6f, sun: 0.6, hemi: 0.58, env: 0.27, glow: 0.6 },
-    { at: 1140, top: 0x111936, horizon: 0x28325c, fog: 0x151e36, sun: 0.2, hemi: 0.42, env: 0.19, glow: 0.95 },
-    { at: 1440, top: 0x070c1a, horizon: 0x17213f, fog: 0x101a2e, sun: 0.15, hemi: 0.38, env: 0.15, glow: 1.05 },
+    { at: 0, top: 0x070c1a, horizon: 0x17213f, fog: 0x0f1a2e, sun: 0.12, hemi: 0.36, env: 0.15, glow: 1.0 },
+    { at: 240, top: 0x080e1e, horizon: 0x1b2646, fog: 0x111c32, sun: 0.14, hemi: 0.38, env: 0.16, glow: 0.96 },
+    { at: 330, top: 0x16203a, horizon: 0x4c4a68, fog: 0x2b3450, sun: 0.28, hemi: 0.44, env: 0.2, glow: 0.8 },
+    { at: 400, top: 0x3a4a60, horizon: 0x6d7f92, fog: 0x56677a, sun: 0.5, hemi: 0.6, env: 0.34, glow: 0.4 },
+    { at: 1000, top: 0x3a4a60, horizon: 0x6d7f92, fog: 0x56677a, sun: 0.5, hemi: 0.6, env: 0.34, glow: 0.4 },
+    { at: 1080, top: 0x2c2c54, horizon: 0x8a5a62, fog: 0x4a3b54, sun: 0.34, hemi: 0.48, env: 0.24, glow: 0.74 },
+    { at: 1170, top: 0x101a36, horizon: 0x26335a, fog: 0x141e38, sun: 0.18, hemi: 0.4, env: 0.17, glow: 0.96 },
+    { at: 1440, top: 0x070c1a, horizon: 0x17213f, fog: 0x0f1a2e, sun: 0.12, hemi: 0.36, env: 0.15, glow: 1.0 },
   ];
   let lastClock = -1;
   let envIntensity = 0.11;
@@ -773,6 +776,7 @@ export function createWorld(container, options = {}) {
 
   built = buildFromManifest(scene, manifest);
   setClock(CONFIG.world.startMinutes);
+  const neon = createNeonRain(scene, manifest, built, { quality });
   const offeringMarkers = createOfferingMarkers(scene);
 
   const bodyName = options.body || CREATURE.body;
@@ -862,11 +866,12 @@ export function createWorld(container, options = {}) {
   let current = null;
   let phase = "idle";
   let actionTime = 0;
-  let from = { x: spawn.x, z: spawn.z, heading: 0, speed: 0 };
+  let from = { x: spawn.x, z: spawn.z, heading: 0, speed: 0, level: 0 };
   let to = { ...from };
   let blend = { elapsed: 1, duration: 0.1 };
   let lastMotionAt = 0;
   let shownNews = "";
+  let shownY = 0;
   let stats = { fps: 0, frameMs: 0, calls: 0, triangles: 0 };
   let statFrames = 0;
   let statTime = 0;
@@ -890,6 +895,7 @@ export function createWorld(container, options = {}) {
         z: snapshot.body.z,
         heading: snapshot.body.heading || 0,
         speed: snapshot.body.speed || 0,
+        level: Number(snapshot.body.level) || 0,
       };
       if (lastMotionAt === 0) {
         from = { ...to };
@@ -914,7 +920,7 @@ export function createWorld(container, options = {}) {
     }
     if (changedAction) actionTime = 0;
     if (snapshot.goal) {
-      goalMarker.position.set(snapshot.goal.x, 0.03, snapshot.goal.z);
+      goalMarker.position.set(snapshot.goal.x, shownY + 0.05, snapshot.goal.z);
       goalMarker.visible = snapshot.phase === "moving";
     } else {
       goalMarker.visible = false;
@@ -929,12 +935,14 @@ export function createWorld(container, options = {}) {
     previous.x = from.x + (to.x - from.x) * Math.min(1, blend.elapsed / blend.duration);
     previous.z = from.z + (to.z - from.z) * Math.min(1, blend.elapsed / blend.duration);
     previous.heading = lerpAngle(from.heading, to.heading, Math.min(1, blend.elapsed / blend.duration));
+    previous.level = from.level || 0;
     from = previous;
     to = {
       x: frame.body.x,
       z: frame.body.z,
       heading: frame.body.heading || 0,
       speed: frame.body.speed || 0,
+      level: Number(frame.body.level) || 0,
     };
     const elapsed = lastMotionAt ? (frame.at - lastMotionAt) / 1000 : 0.1;
     blend = {
@@ -986,17 +994,22 @@ export function createWorld(container, options = {}) {
   function update(dt) {
     actionTime += dt;
     figure.reset();
-    figure.group.position.y = 0;
 
     blend.elapsed += dt;
     const t = blend.duration > 0 ? Math.min(1, blend.elapsed / blend.duration) : 1;
     const x = from.x + (to.x - from.x) * t;
     const z = from.z + (to.z - from.z) * t;
     const heading = lerpAngle(from.heading, to.heading, t);
+    const level = Number(to.level) || 0;
+    const levelArea = level ? areaAt(manifest, x, z, level) : null;
+    const targetY = levelArea ? Number(levelArea.height) || 0 : 0;
+    shownY += (targetY - shownY) * Math.min(1, dt * 7);
     figure.group.position.x = x;
+    figure.group.position.y = shownY;
     figure.group.position.z = z;
     figure.group.rotation.y = heading;
     figureBlob.position.x = x;
+    figureBlob.position.y = shownY + 0.034;
     figureBlob.position.z = z;
 
     const action = current?.action || null;
@@ -1015,6 +1028,7 @@ export function createWorld(container, options = {}) {
     built.updateLabels(camera);
     cameraRig.update(dt);
     sky.position.copy(camera.position);
+    neon.update(dt, camera);
     renderer.info.reset();
     if (bloomActive && composer) composer.render(dt);
     else renderer.render(scene, camera);
@@ -1045,6 +1059,7 @@ export function createWorld(container, options = {}) {
   function dispose() {
     cameraRig.dispose();
     offeringMarkers.dispose();
+    neon.dispose();
     built.dispose();
     renderer.dispose();
     container.removeChild(renderer.domElement);
@@ -1073,6 +1088,7 @@ export function createWorld(container, options = {}) {
     getCamera: () => camera,
     getRenderer: () => renderer,
     getBuilt: () => built,
+    getNeon: () => neon,
     getManifest: () => manifest,
   };
 }

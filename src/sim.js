@@ -60,9 +60,16 @@ import {
 } from "./journal.js";
 import { lookupTopic } from "./fetch-page.js";
 import { ROOT, appendText, readJson, readText, writeJson, writeJsonSync, writeText } from "./persist.js";
-import { clampToWorld } from "./physics.js";
+import { areaAt, clampToWorld } from "./physics.js";
 import { advanceClock, formatClock } from "./clock.js";
-import { beginTravel, motionFrame, motionKey, stepBody, wanderPoint } from "./movement.js";
+import {
+  beginTravel,
+  motionFrame,
+  motionKey,
+  stepBody,
+  stepPortals,
+  wanderPoint,
+} from "./movement.js";
 import { markSeen, pruneSeen } from "./perception.js";
 import {
   placesOf,
@@ -189,14 +196,19 @@ function hydrateState(saved, now, world) {
 
   const spawn = spawnPoint(world);
   const rawBody = saved.body && typeof saved.body === "object" ? saved.body : null;
+  let savedLevel = Math.max(0, Math.floor(finite(rawBody?.level, 0)));
+  if (!areaAt(world, finite(rawBody?.x, spawn.x), finite(rawBody?.z, spawn.z), savedLevel)) {
+    savedLevel = 0;
+  }
   const body = {
     x: finite(rawBody?.x, spawn.x),
     z: finite(rawBody?.z, spawn.z),
     heading: finite(rawBody?.heading, 0),
     speed: 0,
     stuck: 0,
+    level: savedLevel,
   };
-  const spot = clampToWorld(world, body.x, body.z);
+  const spot = clampToWorld(world, body.x, body.z, 0.08, body.level);
   body.x = spot.x;
   body.z = spot.z;
 
@@ -505,6 +517,7 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
         z: state.body.z,
         heading: state.body.heading,
         speed: state.body.speed,
+        level: Number(state.body.level) || 0,
       },
       goal: state.goal
         ? { x: state.goal.x, z: state.goal.z, action: state.goal.action }
@@ -2100,6 +2113,12 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     const harvestChanged = tickNeeds(state, world, dt);
     if (harvestChanged) markDirty();
     const arrived = stepBody(state, world, dt);
+    const portal = stepPortals(state, world, Date.now());
+    if (portal) {
+      markDirty();
+      notify("state");
+      notify("motion");
+    }
     if (arrived) {
       markDirty();
       if (state.pendingLookup) {
@@ -2739,9 +2758,12 @@ export function createSim({ now = Date.now(), onEvent = () => {}, log = console 
     },
     reloadWorld(next) {
       world = next;
-      const spot = clampToWorld(world, state.body.x, state.body.z);
+      let level = Number(state.body.level) || 0;
+      if (!areaAt(world, state.body.x, state.body.z, level)) level = 0;
+      const spot = clampToWorld(world, state.body.x, state.body.z, 0.08, level);
       state.body.x = spot.x;
       state.body.z = spot.z;
+      state.body.level = level;
       pruneSeen(state, world);
       for (const item of offeringStores.offerings) {
         const itemSpot = clampToWorld(world, item.x, item.z);

@@ -15,14 +15,14 @@ function walkSpeed(action) {
     : CONFIG.world.walkSpeed;
 }
 
-function pathClear(world, fromX, fromZ, toX, toZ, radius) {
+function pathClear(world, fromX, fromZ, toX, toZ, radius, level = 0) {
   const span = distance(fromX, fromZ, toX, toZ);
   const steps = Math.max(1, Math.ceil(span / 0.6));
   for (let i = 1; i <= steps; i += 1) {
     const t = i / steps;
     const x = fromX + (toX - fromX) * t;
     const z = fromZ + (toZ - fromZ) * t;
-    if (!isWalkable(world, x, z, radius)) return false;
+    if (!isWalkable(world, x, z, radius, level)) return false;
   }
   return true;
 }
@@ -41,13 +41,14 @@ export function wanderPoint(world, body, options = {}) {
         ? CONFIG.world.wander.exploreMaxDistance
         : CONFIG.world.wander.maxDistance),
   );
+  const level = Number(body.level) || 0;
   for (let i = 0; i < CONFIG.world.wander.tries; i += 1) {
     const angle = rng() * Math.PI * 2;
     const d = min + rng() * (max - min);
     const x = body.x + Math.sin(angle) * d;
     const z = body.z + Math.cos(angle) * d;
-    if (!isWalkable(world, x, z, CONFIG.world.bodyRadius)) continue;
-    if (!pathClear(world, body.x, body.z, x, z, CONFIG.world.bodyRadius)) {
+    if (!isWalkable(world, x, z, CONFIG.world.bodyRadius, level)) continue;
+    if (!pathClear(world, body.x, body.z, x, z, CONFIG.world.bodyRadius, level)) {
       continue;
     }
     return {
@@ -140,7 +141,15 @@ export function stepBody(state, world, dt) {
   const step = Math.min(remain, Math.max(0.001, goal.speed) * dt);
   const proposedX = body.x + (dx / dist) * step;
   const proposedZ = body.z + (dz / dist) * step;
-  const moved = resolveMove(world, body.x, body.z, proposedX, proposedZ, CONFIG.world.bodyRadius);
+  const moved = resolveMove(
+    world,
+    body.x,
+    body.z,
+    proposedX,
+    proposedZ,
+    CONFIG.world.bodyRadius,
+    Number(body.level) || 0,
+  );
   const travelled = distance(body.x, body.z, moved.x, moved.z);
 
   body.x = moved.x;
@@ -175,6 +184,7 @@ export function motionFrame(state, seq) {
       z: state.body.z,
       heading: state.body.heading,
       speed: state.body.speed,
+      level: Number(state.body.level) || 0,
     },
     goal: state.goal ? { x: state.goal.x, z: state.goal.z } : null,
     phase: state.phase,
@@ -189,10 +199,41 @@ export function motionKey(state) {
   return [
     state.phase,
     state.current?.action || "",
+    body.level || 0,
     body.x.toFixed(3),
     body.z.toFixed(3),
     body.heading.toFixed(3),
     body.speed.toFixed(2),
     state.goal ? `${state.goal.x.toFixed(2)},${state.goal.z.toFixed(2)}` : "",
   ].join("|");
+}
+
+/**
+ * Stair houses and doors teleport the body between levels. A portal fires when
+ * the body stands inside its trigger circle; a short cooldown stops the
+ * destination from bouncing straight back out.
+ */
+export function stepPortals(state, world, now = Date.now()) {
+  const portals = world?.portals || [];
+  if (!portals.length) return null;
+  const body = state.body;
+  if ((body.portalCooldownUntil || 0) > now) return null;
+  const level = Number(body.level) || 0;
+  for (const portal of portals) {
+    if ((Number(portal.level) || 0) !== level) continue;
+    if (distance(body.x, body.z, portal.at.x, portal.at.z) > portal.r) continue;
+    body.x = portal.to.x;
+    body.z = portal.to.z;
+    body.level = Number(portal.to.level) || 0;
+    body.speed = 0;
+    body.stuck = 0;
+    body.portalCooldownUntil = now + 2500;
+    if (state.goal) {
+      state.goal = null;
+      state.phase = "acting";
+      state.arrivedAt = now;
+    }
+    return portal;
+  }
+  return null;
 }

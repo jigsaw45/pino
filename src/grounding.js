@@ -2,7 +2,8 @@
 // reports from what the model says, and validates the choice after thinking.
 // We do the same for perception claims: a thought may not see a bird, a person,
 // a train or a piece of music unless that thing is actually in the world, in a
-// memory, in a reading, or in a visitor's offering.
+// memory, in a reading, or in a visitor's offering. Rain is the constant
+// weather of the Neon Rain district; the unmanned tram is the one rail machine.
 import { thoughtFor } from "./brain.js";
 import { seenProps } from "./perception.js";
 
@@ -52,7 +53,6 @@ const UNSEEN = [
   "music",
   "radio",
   "television",
-  "rain",
   "snow",
   "storm",
   "thunder",
@@ -81,12 +81,21 @@ function allowedText(state, world) {
   return chunks.join(" ").toLowerCase();
 }
 
+const ALSO_ALLOWED_BY = {
+  train: "tram",
+  trains: "tram",
+};
+
 function unseenWords(text, allowed) {
   const line = String(text || "").toLowerCase();
   if (!line) return [];
   return UNSEEN.filter((word) => {
     const pattern = new RegExp(`\\b${word}\\b`, "i");
-    return pattern.test(line) && !pattern.test(allowed);
+    if (!pattern.test(line)) return false;
+    if (pattern.test(allowed)) return false;
+    const alias = ALSO_ALLOWED_BY[word];
+    if (alias && new RegExp(`\\b${alias}\\b`, "i").test(allowed)) return false;
+    return true;
   });
 }
 

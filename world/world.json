@@ -1,144 +1,1183 @@
 {
-  "version": 1,
-  "name": "the neon district",
+  "version": 2,
+  "name": "neon rain",
   "spawn": {
-    "x": 0,
-    "z": 0
+    "x": -4,
+    "z": 22
   },
   "areas": [
     {
-      "id": "district",
+      "id": "main",
       "ground": "asphalt",
       "height": 0,
+      "level": 0,
       "walk": [
         [
-          -48,
-          -48
+          -80,
+          -80
         ],
         [
-          48,
-          -48
+          80,
+          -80
         ],
         [
-          48,
-          48
+          80,
+          56
         ],
         [
-          -48,
-          48
+          -80,
+          56
         ]
       ]
     },
     {
-      "id": "nw-block",
+      "id": "quay",
       "ground": "concrete",
-      "height": 0.015,
+      "height": 0.02,
+      "level": 0,
       "walk": [
         [
-          -46,
-          -46
+          -80,
+          66
         ],
         [
-          -9,
-          -46
+          80,
+          66
         ],
         [
-          -9,
-          -9
+          80,
+          80
         ],
         [
-          -46,
-          -9
+          -80,
+          80
         ]
       ]
     },
     {
-      "id": "ne-block",
+      "id": "bridge-w",
       "ground": "concrete",
-      "height": 0.015,
+      "height": 0.03,
+      "level": 0,
       "walk": [
         [
-          9,
-          -46
+          -55,
+          56
         ],
         [
-          46,
-          -46
+          -47,
+          56
         ],
         [
-          46,
-          -9
+          -47,
+          66
         ],
         [
-          9,
-          -9
+          -55,
+          66
         ]
       ]
     },
     {
-      "id": "sw-block",
+      "id": "bridge-m",
       "ground": "concrete",
-      "height": 0.015,
+      "height": 0.03,
+      "level": 0,
       "walk": [
         [
-          -46,
-          9
+          -4,
+          56
         ],
         [
-          -9,
-          9
+          4,
+          56
         ],
         [
-          -9,
-          46
+          4,
+          66
         ],
         [
-          -46,
-          46
+          -4,
+          66
         ]
       ]
     },
     {
-      "id": "se-block",
+      "id": "bridge-e",
       "ground": "concrete",
-      "height": 0.015,
+      "height": 0.03,
+      "level": 0,
       "walk": [
         [
-          9,
-          9
+          44,
+          56
         ],
         [
-          46,
-          9
+          52,
+          56
         ],
         [
-          46,
-          46
+          52,
+          66
         ],
         [
-          9,
-          46
+          44,
+          66
+        ]
+      ]
+    },
+    {
+      "id": "plaza-floor",
+      "ground": "plaza",
+      "height": 0.012,
+      "level": 0,
+      "walk": [
+        [
+          -25,
+          -11
+        ],
+        [
+          17,
+          -11
+        ],
+        [
+          17,
+          27
+        ],
+        [
+          -25,
+          27
+        ]
+      ]
+    },
+    {
+      "id": "plaza-mirror",
+      "ground": "water",
+      "height": 0.022,
+      "level": 0,
+      "walk": [
+        [
+          -19,
+          -5
+        ],
+        [
+          11,
+          -5
+        ],
+        [
+          11,
+          21
+        ],
+        [
+          -19,
+          21
+        ]
+      ]
+    },
+    {
+      "id": "lane-market",
+      "ground": "pavement",
+      "height": 0.014,
+      "level": 0,
+      "walk": [
+        [
+          -74,
+          -2
+        ],
+        [
+          -25,
+          -2
+        ],
+        [
+          -25,
+          12
+        ],
+        [
+          -74,
+          12
+        ]
+      ]
+    },
+    {
+      "id": "lane-electric",
+      "ground": "pavement",
+      "height": 0.014,
+      "level": 0,
+      "walk": [
+        [
+          -12,
+          -54
+        ],
+        [
+          12,
+          -54
+        ],
+        [
+          12,
+          -11
+        ],
+        [
+          -12,
+          -11
+        ]
+      ]
+    },
+    {
+      "id": "hollow-ground",
+      "ground": "stone",
+      "height": 0.014,
+      "level": 0,
+      "walk": [
+        [
+          -58,
+          20
+        ],
+        [
+          -34,
+          20
+        ],
+        [
+          -34,
+          44
+        ],
+        [
+          -58,
+          44
+        ]
+      ]
+    },
+    {
+      "id": "rail-deck",
+      "ground": "deck",
+      "height": 6,
+      "level": 1,
+      "walk": [
+        [
+          -56,
+          -44
+        ],
+        [
+          24,
+          -44
+        ],
+        [
+          24,
+          -34
+        ],
+        [
+          -56,
+          -34
+        ]
+      ]
+    },
+    {
+      "id": "canal",
+      "ground": "water",
+      "height": -1.3,
+      "level": 2,
+      "walk": [
+        [
+          -80,
+          56
+        ],
+        [
+          80,
+          56
+        ],
+        [
+          80,
+          66
+        ],
+        [
+          -80,
+          66
+        ]
+      ]
+    },
+    {
+      "id": "backdrop",
+      "ground": "void",
+      "height": -0.2,
+      "level": 3,
+      "walk": [
+        [
+          -240,
+          -240
+        ],
+        [
+          240,
+          -240
+        ],
+        [
+          240,
+          240
+        ],
+        [
+          -240,
+          240
         ]
       ]
     }
   ],
   "props": [
     {
-      "id": "internet-cafe-1",
-      "model": "hero/metro-cafe.glb",
+      "id": "mirror-spire",
+      "model": "neon/lantern-spire.glb",
       "modelNode": null,
-      "normalize": true,
-      "fallback": "internet-cafe",
+      "normalize": false,
+      "fallback": "tower",
       "at": {
-        "x": -16,
-        "z": -12
+        "x": -4,
+        "z": 4
       },
       "rotY": 0,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
-        "r": 6.2
+        "r": 3
+      },
+      "interact": {
+        "radius": 7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "spire",
+        "neon",
+        "tower",
+        "mirror"
+      ],
+      "label": "lantern spire",
+      "harvest": null
+    },
+    {
+      "id": "mirror-bench-1",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -21.5,
+        "z": 2
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "mirror"
+      ],
+      "label": "bench",
+      "harvest": null
+    },
+    {
+      "id": "mirror-bench-2",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": 13.5,
+        "z": 2
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-bench-3",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -21.5,
+        "z": 16
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-bench-4",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": 13.5,
+        "z": 16
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-planter-1",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -23,
+        "z": -8
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-planter-2",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 15,
+        "z": -8
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-planter-3",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -23,
+        "z": 24.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-planter-4",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 15,
+        "z": 24.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-lamp-1",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -23.5,
+        "z": -10
+      },
+      "rotY": 0.78,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-lamp-2",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 15.5,
+        "z": -10
+      },
+      "rotY": -0.78,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-lamp-3",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -23.5,
+        "z": 26
+      },
+      "rotY": 2.4,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-lamp-4",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 15.5,
+        "z": 26
+      },
+      "rotY": -2.4,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-sign-noodle",
+      "model": "neon/sign-noodle.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -21.5,
+        "z": 21.5
+      },
+      "rotY": 0.8,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-sign-arcade",
+      "model": "neon/sign-arcade.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 13.5,
+        "z": 21.5
+      },
+      "rotY": -0.8,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-sign-karaoke",
+      "model": "neon/sign-karaoke.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 13.5,
+        "z": -4.5
+      },
+      "rotY": -2.3,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-sign-cafe",
+      "model": "neon/sign-cafe.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -21.5,
+        "z": -4.5
+      },
+      "rotY": 2.3,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-puddle-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": -9,
+        "z": 23.5
+      },
+      "rotY": 0,
+      "scale": 1.5,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water",
+        "mirror"
+      ],
+      "label": "puddle",
+      "harvest": null
+    },
+    {
+      "id": "mirror-puddle-2",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": 6,
+        "z": -9
+      },
+      "rotY": 0,
+      "scale": 1.2,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-puddle-3",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": 15.8,
+        "z": 9.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-tree-1",
+      "model": "neon/tree-neon.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tree",
+      "at": {
+        "x": -21.5,
+        "z": -9.8
+      },
+      "rotY": 0,
+      "scale": 1.05,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "tree",
+        "planter",
+        "mirror"
+      ],
+      "label": "neon tree",
+      "harvest": null
+    },
+    {
+      "id": "mirror-tree-2",
+      "model": "neon/tree-neon.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tree",
+      "at": {
+        "x": 13.8,
+        "z": 26.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "tree",
+        "planter",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-string-1",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -4,
+        "z": -2.5
+      },
+      "rotY": 0,
+      "scale": 1.7,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "mirror-string-2",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -4,
+        "z": 17.5
+      },
+      "rotY": 0,
+      "scale": 1.7,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor",
+        "mirror"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "internet-cafe-1",
+      "model": "neon/cyber-cafe.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "internet-cafe",
+      "at": {
+        "x": 0,
+        "z": -64
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 7.4
+      },
+      "interact": {
+        "radius": 9,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "internet-cafe",
+        "cafe",
+        "building",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "internet cafe",
+      "harvest": null
+    },
+    {
+      "id": "arcade-hall-1",
+      "model": "neon/arcade-hall.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -19,
+        "z": -38
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 7.6
       },
       "interact": {
         "radius": 8,
@@ -148,248 +1187,213 @@
         ]
       },
       "tags": [
-        "internet-cafe",
-        "cafe",
-        "building"
+        "arcade",
+        "shop",
+        "building",
+        "neon",
+        "electric-lane"
       ],
-      "label": "internet cafe"
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "restaurant-1",
-      "model": "buildings/brick-small.glb",
+      "id": "pachinko-1",
+      "model": "neon/pachinko.glb",
       "modelNode": null,
-      "normalize": true,
-      "fallback": "restaurant",
+      "normalize": false,
+      "fallback": "shop",
       "at": {
-        "x": 28,
-        "z": 29
+        "x": 19,
+        "z": -38
       },
-      "rotY": -2.37,
-      "scale": 0.78,
+      "rotY": -1.5707963267948966,
+      "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.6
+      },
+      "interact": {
+        "radius": 8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "arcade",
+        "shop",
+        "building",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "karaoke-1",
+      "model": "neon/karaoke-tower.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 18,
+        "z": -21
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 5.2
+      },
+      "interact": {
+        "radius": 6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "karaoke",
+        "shop",
+        "building",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "capsule-hotel-1",
+      "model": "neon/capsule-hotel.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -19,
+        "z": -20
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.4
+      },
+      "interact": {
+        "radius": 7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "hotel",
+        "building",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-fill-1",
+      "model": "neon/apartment-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -22,
+        "z": -64
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
         "r": 6.2
       },
       "interact": {
-        "radius": 15,
+        "radius": 8.7,
         "affordances": [
           "inspect",
           "look"
         ]
       },
       "tags": [
-        "restaurant",
-        "market",
-        "building"
+        "building",
+        "neon",
+        "tower",
+        "electric-lane"
       ],
-      "label": "night market"
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "post-office-1",
-      "model": null,
+      "id": "electric-fill-2",
+      "model": "neon/apartment-b.glb",
       "modelNode": null,
       "normalize": false,
-      "fallback": "post-office",
+      "fallback": "tower",
       "at": {
-        "x": 13,
-        "z": 15
-      },
-      "rotY": 0.6,
-      "scale": 0.72,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 2.6
-      },
-      "interact": {
-        "radius": 5,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "post-office",
-        "mail",
-        "building"
-      ],
-      "label": "post office"
-    },
-    {
-      "id": "shop-01",
-      "model": "buildings/brick-medium.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "shop",
-      "at": {
-        "x": -13,
-        "z": -32
-      },
-      "rotY": 1.5707963267948966,
-      "scale": 0.56,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.5
-      },
-      "interact": {
-        "radius": 6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-02",
-      "model": "buildings/brick-small.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "shop",
-      "at": {
-        "x": -13,
-        "z": 22
-      },
-      "rotY": 1.5707963267948966,
-      "scale": 0.62,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.5
-      },
-      "interact": {
-        "radius": 6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-03",
-      "model": "buildings/brick-small.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "shop",
-      "at": {
-        "x": 13,
-        "z": -32
-      },
-      "rotY": -1.5707963267948966,
-      "scale": 0.6,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.4
-      },
-      "interact": {
-        "radius": 6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-04",
-      "model": "buildings/brick-medium.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "shop",
-      "at": {
-        "x": 13,
-        "z": 38
-      },
-      "rotY": -1.5707963267948966,
-      "scale": 0.58,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.6
-      },
-      "interact": {
-        "radius": 6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-05",
-      "model": "buildings/brick-small.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "shop",
-      "at": {
-        "x": 25,
-        "z": -13
+        "x": 23,
+        "z": -64
       },
       "rotY": 0,
-      "scale": 0.6,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 4.4
-      },
-      "interact": {
-        "radius": 6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "shop",
-        "building",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "shop-06",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "shop",
-      "at": {
-        "x": -13,
-        "z": 38
-      },
-      "rotY": 1.5707963267948966,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
-        "r": 2
+        "r": 6.2
       },
       "interact": {
-        "radius": 3,
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-fill-3",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -44,
+        "z": -64
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
         "affordances": [
           "inspect",
           "look"
@@ -400,328 +1404,714 @@
         "building",
         "neon"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "shop-07",
-      "model": null,
+      "id": "electric-fill-4",
+      "model": "neon/storefront-b.glb",
       "modelNode": null,
       "normalize": false,
       "fallback": "shop",
       "at": {
-        "x": 13,
-        "z": 22
+        "x": 46,
+        "z": -64
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-fill-5",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -66,
+        "z": -64
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-fill-6",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 68,
+        "z": -64
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "vending-1",
+      "model": "neon/vending-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 11,
+        "z": -31.5
       },
       "rotY": -1.5707963267948966,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
-        "r": 2
+        "r": 0.55
       },
       "interact": {
-        "radius": 3,
+        "radius": 1.6,
         "affordances": [
           "inspect",
           "look"
         ]
       },
       "tags": [
-        "shop",
-        "building",
-        "neon"
+        "vending",
+        "prop",
+        "neon",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "shop-08",
-      "model": null,
+      "id": "vending-2",
+      "model": "neon/vending-b.glb",
       "modelNode": null,
       "normalize": false,
-      "fallback": "shop",
+      "fallback": "street-prop",
       "at": {
-        "x": -25,
-        "z": 13
+        "x": 11,
+        "z": -30.2
       },
-      "rotY": 3.141592653589793,
+      "rotY": -1.5707963267948966,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
-        "r": 2
+        "r": 0.55
       },
       "interact": {
-        "radius": 3,
+        "radius": 1.6,
         "affordances": [
           "inspect",
           "look"
         ]
       },
       "tags": [
-        "shop",
-        "building",
-        "neon"
+        "vending",
+        "prop",
+        "neon",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "shop-09",
-      "model": null,
+      "id": "vending-3",
+      "model": "neon/vending-a.glb",
       "modelNode": null,
       "normalize": false,
-      "fallback": "shop",
+      "fallback": "street-prop",
       "at": {
-        "x": 37,
-        "z": -13
+        "x": 11,
+        "z": -28.9
       },
-      "rotY": 0,
+      "rotY": -1.5707963267948966,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
-        "r": 2
+        "r": 0.55
       },
       "interact": {
-        "radius": 3,
+        "radius": 1.6,
         "affordances": [
           "inspect",
           "look"
         ]
       },
       "tags": [
-        "shop",
-        "building",
-        "neon"
+        "vending",
+        "prop",
+        "neon",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "tower-1",
-      "model": "buildings/brick-large.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "tower",
-      "at": {
-        "x": -31,
-        "z": -34
-      },
-      "rotY": 0,
-      "scale": 0.9,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 10.4
-      },
-      "interact": {
-        "radius": 12,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "tower",
-        "building"
-      ],
-      "label": ""
-    },
-    {
-      "id": "tower-2",
-      "model": "buildings/brick-medium.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "tower",
-      "at": {
-        "x": 31,
-        "z": -34
-      },
-      "rotY": 0,
-      "scale": 0.9,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 9
-      },
-      "interact": {
-        "radius": 12,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "tower",
-        "building"
-      ],
-      "label": ""
-    },
-    {
-      "id": "tower-3",
-      "model": "buildings/brick-small.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "tower",
-      "at": {
-        "x": -31,
-        "z": 34
-      },
-      "rotY": 3.141592653589793,
-      "scale": 1.05,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 10.1
-      },
-      "interact": {
-        "radius": 12,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "tower",
-        "building"
-      ],
-      "label": ""
-    },
-    {
-      "id": "fence-north",
-      "model": null,
+      "id": "vending-4",
+      "model": "neon/vending-b.glb",
       "modelNode": null,
       "normalize": false,
-      "fallback": "fence",
+      "fallback": "street-prop",
       "at": {
-        "x": -34,
-        "z": -45
+        "x": 11,
+        "z": -27.6
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "vending",
+        "prop",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "vending-5",
+      "model": "neon/vending-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -11,
+        "z": -45.2
       },
       "rotY": 1.5707963267948966,
-      "scale": 1.2,
+      "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
-        "kind": "none"
+        "kind": "circle",
+        "r": 0.55
       },
       "interact": {
-        "radius": 1,
+        "radius": 1.6,
         "affordances": [
           "inspect",
           "look"
         ]
       },
       "tags": [
-        "fence",
-        "boundary"
+        "vending",
+        "prop",
+        "neon",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "bench-plaza",
-      "model": "street/painted-wooden-bench.glb",
+      "id": "vending-6",
+      "model": "neon/vending-b.glb",
       "modelNode": null,
-      "normalize": true,
-      "fallback": "bench",
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -11,
+        "z": -43.9
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "vending",
+        "prop",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-stall-1",
+      "model": "neon/stall-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -9.6,
+        "z": -49
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "street",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-stall-2",
+      "model": "neon/stall-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 9.6,
+        "z": -49
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "street",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-stall-3",
+      "model": "neon/stall-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -10.2,
+        "z": -13.5
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "street",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-lamp-1",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -11.2,
+        "z": -16
+      },
+      "rotY": 1.57,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-lamp-2",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 11.2,
+        "z": -16
+      },
+      "rotY": -1.57,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-lamp-3",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -11.2,
+        "z": -41.5
+      },
+      "rotY": 1.57,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-lamp-4",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 11.2,
+        "z": -41.5
+      },
+      "rotY": -1.57,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-lamp-5",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
       "at": {
         "x": -8,
-        "z": 6
+        "z": -57.5
       },
-      "rotY": 1.5707963267948966,
+      "rotY": 0.2,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
-        "r": 0.65
-      },
-      "interact": {
-        "radius": 2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "bench",
-        "rest"
-      ],
-      "label": "bench"
-    },
-    {
-      "id": "plaza-bench-1",
-      "model": "street/painted-wooden-bench.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "bench",
-      "at": {
-        "x": -24,
-        "z": -22
-      },
-      "rotY": -0.5,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.65
+        "r": 0.25
       },
       "interact": {
         "radius": 1.6,
         "affordances": [
-          "inspect",
           "look"
         ]
       },
       "tags": [
-        "bench",
-        "rest"
+        "lamp",
+        "neon",
+        "electric-lane"
       ],
-      "label": "bench"
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "plaza-tree-1",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "tree",
-      "at": {
-        "x": -22,
-        "z": -20
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.4
-      },
-      "interact": {
-        "radius": 1.5,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "tree",
-        "planter"
-      ],
-      "label": "neon tree"
-    },
-    {
-      "id": "plaza-sign-1",
-      "model": null,
+      "id": "electric-sign-1",
+      "model": "neon/sign-arcade.glb",
       "modelNode": null,
       "normalize": false,
       "fallback": "neon-sign",
       "at": {
-        "x": -26,
+        "x": 10.2,
+        "z": -35.5
+      },
+      "rotY": -1.2,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-sign-2",
+      "model": "neon/sign-pachinko.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 10.2,
+        "z": -37.2
+      },
+      "rotY": -1.1,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-sign-3",
+      "model": "neon/sign-karaoke.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 10.2,
+        "z": -21.5
+      },
+      "rotY": -1.2,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-sign-4",
+      "model": "neon/sign-24h.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -10.2,
         "z": -24
       },
-      "rotY": -0.5,
+      "rotY": 1.2,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
-        "kind": "none"
+        "kind": "circle",
+        "r": 0.35
       },
       "interact": {
-        "radius": 1.4,
+        "radius": 1.8,
         "affordances": [
           "look"
         ]
@@ -729,88 +2119,33 @@
       "tags": [
         "neon",
         "sign",
-        "decor"
+        "decor",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "plaza-bench-2",
-      "model": "street/painted-wooden-bench.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "bench",
-      "at": {
-        "x": 24,
-        "z": 20
-      },
-      "rotY": 0.6,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.65
-      },
-      "interact": {
-        "radius": 1.6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "bench",
-        "rest"
-      ],
-      "label": "bench"
-    },
-    {
-      "id": "plaza-tree-2",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "tree",
-      "at": {
-        "x": 26,
-        "z": 22
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.4
-      },
-      "interact": {
-        "radius": 1.5,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "tree",
-        "planter"
-      ],
-      "label": "neon tree"
-    },
-    {
-      "id": "plaza-sign-2",
-      "model": null,
+      "id": "electric-sign-5",
+      "model": "neon/sign-cafe.glb",
       "modelNode": null,
       "normalize": false,
       "fallback": "neon-sign",
       "at": {
-        "x": 22,
-        "z": 18
+        "x": 6.5,
+        "z": -56.5
       },
-      "rotY": 0.6,
+      "rotY": 0.15,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
-        "kind": "none"
+        "kind": "circle",
+        "r": 0.35
       },
       "interact": {
-        "radius": 1.4,
+        "radius": 1.8,
         "affordances": [
           "look"
         ]
@@ -818,206 +2153,160 @@
       "tags": [
         "neon",
         "sign",
-        "decor"
+        "decor",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "plaza-bench-3",
-      "model": "street/painted-wooden-bench.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "bench",
-      "at": {
-        "x": -24,
-        "z": 24
-      },
-      "rotY": 0.3,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.65
-      },
-      "interact": {
-        "radius": 1.6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "bench",
-        "rest"
-      ],
-      "label": "bench"
-    },
-    {
-      "id": "plaza-tree-3",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "tree",
-      "at": {
-        "x": -22,
-        "z": 26
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.4
-      },
-      "interact": {
-        "radius": 1.5,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "tree",
-        "planter"
-      ],
-      "label": "neon tree"
-    },
-    {
-      "id": "plaza-sign-3",
-      "model": null,
+      "id": "electric-string-1",
+      "model": "neon/lantern-string.glb",
       "modelNode": null,
       "normalize": false,
       "fallback": "neon-sign",
       "at": {
-        "x": -26,
-        "z": 22
-      },
-      "rotY": 0.3,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "plaza-bench-4",
-      "model": "street/painted-wooden-bench.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "bench",
-      "at": {
-        "x": 12,
-        "z": 28
-      },
-      "rotY": -0.4,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.65
-      },
-      "interact": {
-        "radius": 1.6,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "bench",
-        "rest"
-      ],
-      "label": "bench"
-    },
-    {
-      "id": "plaza-tree-4",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "tree",
-      "at": {
-        "x": 14,
-        "z": 30
+        "x": 0,
+        "z": -24
       },
       "rotY": 0,
-      "scale": 1,
+      "scale": 1.9,
       "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
       "collider": {
-        "kind": "circle",
-        "r": 0.4
+        "kind": "none"
       },
       "interact": {
         "radius": 1.5,
         "affordances": [
-          "inspect",
           "look"
         ]
       },
       "tags": [
-        "tree",
-        "planter"
+        "neon",
+        "lantern",
+        "decor"
       ],
-      "label": "neon tree"
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "plaza-sign-4",
-      "model": null,
+      "id": "electric-string-2",
+      "model": "neon/lantern-string.glb",
       "modelNode": null,
       "normalize": false,
       "fallback": "neon-sign",
       "at": {
-        "x": 10,
-        "z": 26
+        "x": 0,
+        "z": -31
       },
-      "rotY": -0.4,
-      "scale": 1,
+      "rotY": 0,
+      "scale": 1.9,
       "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
       "collider": {
         "kind": "none"
       },
       "interact": {
-        "radius": 1.4,
+        "radius": 1.5,
         "affordances": [
           "look"
         ]
       },
       "tags": [
         "neon",
-        "sign",
+        "lantern",
         "decor"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "puddle-1",
+      "id": "electric-string-3",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 0,
+        "z": -46
+      },
+      "rotY": 0,
+      "scale": 1.9,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-string-4",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 0,
+        "z": -53
+      },
+      "rotY": 0,
+      "scale": 1.9,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-puddle-1",
       "model": null,
       "modelNode": null,
       "normalize": false,
       "fallback": "puddle",
       "at": {
-        "x": 6,
-        "z": 3
+        "x": -3.4,
+        "z": -20.5
       },
       "rotY": 0,
-      "scale": 1,
+      "scale": 1.35,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "none"
       },
       "interact": {
-        "radius": 1.2,
+        "radius": 1.4,
         "affordances": [
           "inspect",
           "look"
@@ -1027,24 +2316,26 @@
         "puddle",
         "water"
       ],
-      "label": "puddle"
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "bush-1",
+      "id": "electric-puddle-2",
       "model": null,
       "modelNode": null,
       "normalize": false,
-      "fallback": "bush",
+      "fallback": "puddle",
       "at": {
-        "x": 8,
-        "z": 6
+        "x": 4.2,
+        "z": -46.5
       },
       "rotY": 0,
-      "scale": 1,
+      "scale": 1.2,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
-        "kind": "circle",
-        "r": 0.5
+        "kind": "none"
       },
       "interact": {
         "radius": 1.4,
@@ -1054,1220 +2345,61 @@
         ]
       },
       "tags": [
-        "berry-bush",
-        "bush",
-        "planter"
+        "puddle",
+        "water"
       ],
-      "label": "berry planter",
-      "harvest": {
-        "stock": 6,
-        "maxStock": 6,
-        "regrowMs": 180000
-      }
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "tree-1",
-      "model": null,
+      "id": "electric-tree-1",
+      "model": "neon/tree-neon.glb",
       "modelNode": null,
       "normalize": false,
       "fallback": "tree",
       "at": {
-        "x": -6,
-        "z": 6
+        "x": 9.6,
+        "z": -55.5
       },
       "rotY": 0,
       "scale": 1,
       "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.4
-      },
-      "interact": {
-        "radius": 1.5,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "tree",
-        "planter"
-      ],
-      "label": "neon tree"
-    },
-    {
-      "id": "tree-2",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "tree",
-      "at": {
-        "x": 12,
-        "z": -6
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.4
-      },
-      "interact": {
-        "radius": 1.5,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "tree",
-        "planter"
-      ],
-      "label": "neon tree"
-    },
-    {
-      "id": "rock-1",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "rock",
-      "at": {
-        "x": -5,
-        "z": -6
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.5
-      },
-      "interact": {
-        "radius": 1.2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "rock",
-        "rubble"
-      ],
-      "label": "rubble"
-    },
-    {
-      "id": "rock-2",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "rock",
-      "at": {
-        "x": 6,
-        "z": -11
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.5
-      },
-      "interact": {
-        "radius": 1.2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "rock",
-        "rubble"
-      ],
-      "label": "rubble"
-    },
-    {
-      "id": "window-1",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "window",
-      "at": {
-        "x": -7,
-        "z": 10
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.5,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "window",
-        "display"
-      ],
-      "label": "lit window"
-    },
-    {
-      "id": "path-1",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "sidewalk",
-      "at": {
-        "x": 0,
-        "z": 12
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 2,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "path",
-        "walkway"
-      ],
-      "label": "walkway"
-    },
-    {
-      "id": "road-lines",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "road-lines",
-      "at": {
-        "x": 0,
-        "z": 0
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 2,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "street",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "crosswalk-1",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "crosswalk",
-      "at": {
-        "x": 0,
-        "z": -9
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "street",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "crosswalk-2",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "crosswalk",
-      "at": {
-        "x": 0,
-        "z": 9
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "street",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "crosswalk-3",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "crosswalk",
-      "at": {
-        "x": -9,
-        "z": 0
-      },
-      "rotY": 1.5707963267948966,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "street",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "crosswalk-4",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "crosswalk",
-      "at": {
-        "x": 9,
-        "z": 0
-      },
-      "rotY": 1.5707963267948966,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "street",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-1",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp",
-      "at": {
-        "x": -8.5,
-        "z": -8.5
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.25
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-2",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp",
-      "at": {
-        "x": 8.5,
-        "z": -8.5
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-3",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp",
-      "at": {
-        "x": -8.5,
-        "z": 8.5
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-4",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp",
-      "at": {
-        "x": 8.5,
-        "z": 8.5
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.25
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-5",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": -8.5,
-        "z": -26
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-6",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": 8.5,
-        "z": -26
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-7",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": -8.5,
-        "z": 26
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-8",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": 8.5,
-        "z": 26
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-9",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": -8.5,
-        "z": -42
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-10",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": 8.5,
-        "z": -42
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-11",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": -8.5,
-        "z": 42
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-12",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": 8.5,
-        "z": 42
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-13",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": -26,
-        "z": -8.5
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-14",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": -26,
-        "z": 8.5
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-15",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": 26,
-        "z": -8.5
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-16",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": 26,
-        "z": 8.5
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-17",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp",
-      "at": {
-        "x": 16,
-        "z": 17
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-18",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp",
-      "at": {
-        "x": 40,
-        "z": 17
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-19",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": 16,
-        "z": 43
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-lamp-20",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-lamp-dim",
-      "at": {
-        "x": 40,
-        "z": 43
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.2
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "lamp",
-        "neon"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-sign-1",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-sign",
-      "at": {
-        "x": -10,
-        "z": -28
-      },
-      "rotY": 1.5707963267948966,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-sign-2",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-sign",
-      "at": {
-        "x": 10,
-        "z": -36
-      },
-      "rotY": -1.5707963267948966,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-sign-3",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-sign",
-      "at": {
-        "x": -10,
-        "z": 30
-      },
-      "rotY": 1.5707963267948966,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-sign-4",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-sign",
-      "at": {
-        "x": 10,
-        "z": 30
-      },
-      "rotY": -1.5707963267948966,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-sign-5",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-sign",
-      "at": {
-        "x": -30,
-        "z": -10
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-sign-6",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-sign",
-      "at": {
-        "x": 30,
-        "z": -10
-      },
-      "rotY": 0,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-sign-7",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-sign",
-      "at": {
-        "x": -30,
-        "z": 10
-      },
-      "rotY": 3.141592653589793,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "neon-sign-8",
-      "model": null,
-      "modelNode": null,
-      "normalize": false,
-      "fallback": "neon-sign",
-      "at": {
-        "x": 30,
-        "z": 10
-      },
-      "rotY": 3.141592653589793,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "none"
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "look"
-        ]
-      },
-      "tags": [
-        "neon",
-        "sign",
-        "decor"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-utility-box",
-      "model": "street/utility-box-02.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "street-prop",
-      "at": {
-        "x": -10.6,
-        "z": -6.8
-      },
-      "rotY": -0.4,
-      "scale": 1,
-      "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
         "r": 0.55
       },
       "interact": {
-        "radius": 1.4,
+        "radius": 1.8,
         "affordances": [
           "inspect",
           "look"
         ]
       },
       "tags": [
-        "prop",
-        "street"
+        "tree",
+        "planter",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "street-barrel-stove",
-      "model": "street/barrel-stove.glb",
-      "modelNode": null,
-      "normalize": true,
-      "fallback": "street-prop",
-      "at": {
-        "x": -20.5,
-        "z": 25.5
-      },
-      "rotY": 0.5,
-      "scale": 1,
-      "offsetY": 0,
-      "collider": {
-        "kind": "circle",
-        "r": 0.42
-      },
-      "interact": {
-        "radius": 1.4,
-        "affordances": [
-          "inspect",
-          "look"
-        ]
-      },
-      "tags": [
-        "prop",
-        "street"
-      ],
-      "label": ""
-    },
-    {
-      "id": "street-old-tyre",
+      "id": "electric-tyre",
       "model": "street/old-tyre.glb",
       "modelNode": null,
       "normalize": true,
       "fallback": "street-prop",
       "at": {
-        "x": 17,
-        "z": 12
+        "x": 9.6,
+        "z": -46.2
       },
-      "rotY": 0.8,
+      "rotY": 0.6,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
         "r": 0.34
@@ -2281,23 +2413,27 @@
       },
       "tags": [
         "prop",
-        "street"
+        "street",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "street-trashbag",
+      "id": "electric-trash",
       "model": "street/trashbag.glb",
       "modelNode": null,
       "normalize": true,
       "fallback": "street-prop",
       "at": {
-        "x": 17.5,
-        "z": -21.5
+        "x": -9.9,
+        "z": -17.8
       },
-      "rotY": 0.2,
+      "rotY": 0.3,
       "scale": 1,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "circle",
         "r": 0.35
@@ -2311,110 +2447,2428 @@
       },
       "tags": [
         "prop",
-        "street"
+        "street",
+        "electric-lane"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "puddle-2",
-      "model": null,
+      "id": "electric-barrel",
+      "model": "street/barrel-stove.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "street-prop",
+      "at": {
+        "x": 8.2,
+        "z": -11.8
+      },
+      "rotY": 0.4,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.42
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "street",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "electric-utility",
+      "model": "street/utility-box-02.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "street-prop",
+      "at": {
+        "x": -8.6,
+        "z": -52.2
+      },
+      "rotY": -0.3,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "street",
+        "electric-lane"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "restaurant-1",
+      "model": "neon/noodle-bar.glb",
       "modelNode": null,
       "normalize": false,
-      "fallback": "puddle",
+      "fallback": "restaurant",
       "at": {
-        "x": -3.2,
-        "z": 4.4
+        "x": -72,
+        "z": 5
       },
-      "rotY": 0.3,
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6
+      },
+      "interact": {
+        "radius": 8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "restaurant",
+        "market",
+        "building",
+        "neon",
+        "lantern-row"
+      ],
+      "label": "noodle bar",
+      "harvest": null
+    },
+    {
+      "id": "restaurant-front-1",
+      "model": "neon/noodle-front.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "restaurant",
+      "at": {
+        "x": -72,
+        "z": 5
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 3,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "decor",
+        "food",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-stall-1",
+      "model": "neon/stall-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -58,
+        "z": 10.4
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "market",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-stall-2",
+      "model": "neon/stall-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -47.5,
+        "z": 10.4
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "market",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-stall-3",
+      "model": "neon/stall-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -37,
+        "z": 10.4
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "market",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-stall-4",
+      "model": "neon/stall-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -54,
+        "z": 0.9
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "market",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-stall-5",
+      "model": "neon/stall-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -43,
+        "z": 0.9
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "market",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-stall-6",
+      "model": "neon/stall-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -33,
+        "z": 0.9
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.85
+      },
+      "interact": {
+        "radius": 2.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "food",
+        "stall",
+        "market",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-lamp-1",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -62,
+        "z": 11.2
+      },
+      "rotY": 2.6,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-lamp-2",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -40,
+        "z": 11.2
+      },
+      "rotY": 2.6,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-lamp-3",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -49,
+        "z": -1.4
+      },
+      "rotY": 0.5,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-lamp-4",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -30,
+        "z": -1.4
+      },
+      "rotY": 0.5,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-sign-1",
+      "model": "neon/sign-noodle.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -64,
+        "z": 1.4
+      },
+      "rotY": 0.35,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-sign-2",
+      "model": "neon/sign-market.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -42,
+        "z": 8.6
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-sign-3",
+      "model": "neon/sign-bar.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -28.5,
+        "z": 7.5
+      },
+      "rotY": 1.4,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-string-1",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -62,
+        "z": 5
+      },
+      "rotY": 1.5707963267948966,
       "scale": 1.3,
       "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
       "collider": {
         "kind": "none"
       },
       "interact": {
-        "radius": 1.4,
+        "radius": 1.5,
         "affordances": [
-          "inspect",
           "look"
         ]
       },
       "tags": [
-        "puddle",
-        "water"
+        "neon",
+        "lantern",
+        "decor"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "puddle-3",
-      "model": null,
+      "id": "market-string-2",
+      "model": "neon/lantern-string.glb",
       "modelNode": null,
       "normalize": false,
-      "fallback": "puddle",
+      "fallback": "neon-sign",
       "at": {
-        "x": 4.6,
-        "z": -4.2
+        "x": -50,
+        "z": 5
       },
-      "rotY": 1.1,
-      "scale": 1.1,
+      "rotY": 1.5707963267948966,
+      "scale": 1.3,
       "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
       "collider": {
         "kind": "none"
       },
       "interact": {
-        "radius": 1.4,
+        "radius": 1.5,
         "affordances": [
-          "inspect",
           "look"
         ]
       },
       "tags": [
-        "puddle",
-        "water"
+        "neon",
+        "lantern",
+        "decor"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
     },
     {
-      "id": "puddle-4",
-      "model": null,
+      "id": "market-string-3",
+      "model": "neon/lantern-string.glb",
       "modelNode": null,
       "normalize": false,
-      "fallback": "puddle",
+      "fallback": "neon-sign",
       "at": {
-        "x": -16,
-        "z": 18
+        "x": -39,
+        "z": 5
       },
-      "rotY": 0.7,
-      "scale": 1.5,
+      "rotY": 1.5707963267948966,
+      "scale": 1.3,
       "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
       "collider": {
         "kind": "none"
       },
       "interact": {
-        "radius": 1.4,
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-string-4",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -32,
+        "z": 5
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1.3,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-bench-1",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -55,
+        "z": 6.2
+      },
+      "rotY": 0.2,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
         "affordances": [
           "inspect",
           "look"
         ]
       },
       "tags": [
-        "puddle",
-        "water"
+        "bench",
+        "rest",
+        "lantern-row"
       ],
-      "label": ""
+      "label": "bench",
+      "harvest": null
     },
     {
-      "id": "puddle-5",
+      "id": "market-bench-2",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -41.5,
+        "z": 5.8
+      },
+      "rotY": -0.3,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-tree-1",
+      "model": "neon/tree-neon.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tree",
+      "at": {
+        "x": -46.5,
+        "z": 5.6
+      },
+      "rotY": 0,
+      "scale": 0.9,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "tree",
+        "planter",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-planter-1",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -60.5,
+        "z": 11.3
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-planter-2",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -30.5,
+        "z": 11.3
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-puddle-1",
       "model": null,
       "modelNode": null,
       "normalize": false,
       "fallback": "puddle",
       "at": {
-        "x": 20.2,
-        "z": -20.5
+        "x": -45,
+        "z": 7.6
       },
-      "rotY": 2,
+      "rotY": 0,
       "scale": 1.25,
       "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-puddle-2",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": -35,
+        "z": 3.4
+      },
+      "rotY": 0,
+      "scale": 1.1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-trash",
+      "model": "street/trashbag.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "street-prop",
+      "at": {
+        "x": -60,
+        "z": 1.9
+      },
+      "rotY": 0.8,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "street",
+        "lantern-row"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-wall-1",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -36,
+        "z": 16.5
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-wall-2",
+      "model": "neon/storefront-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -50,
+        "z": 16.5
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-wall-3",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -62,
+        "z": 17.5
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-wall-4",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -38,
+        "z": -8.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-wall-5",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -52,
+        "z": -8.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-wall-6",
+      "model": "neon/storefront-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -66,
+        "z": -8.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-wall-7",
+      "model": "neon/storefront-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -34,
+        "z": -20
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "market-wall-8",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -68,
+        "z": -28
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-wall-1",
+      "model": "neon/apartment-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -64,
+        "z": 30
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-wall-2",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -40.5,
+        "z": 47.5
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-wall-3",
+      "model": "neon/storefront-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -56,
+        "z": 47.5
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-wall-4",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -34.5,
+        "z": 30
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-tree",
+      "model": "neon/tree-neon.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tree",
+      "at": {
+        "x": -46,
+        "z": 32
+      },
+      "rotY": 0,
+      "scale": 1.35,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "tree",
+        "planter",
+        "hollow"
+      ],
+      "label": "neon tree",
+      "harvest": null
+    },
+    {
+      "id": "bush-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "bush",
+      "at": {
+        "x": -52,
+        "z": 38
+      },
+      "rotY": 0,
+      "scale": 1.25,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.5
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "berry-bush",
+        "bush",
+        "planter",
+        "hollow"
+      ],
+      "label": "berry planter",
+      "harvest": {
+        "stock": 6,
+        "maxStock": 6,
+        "regrowMs": 180000
+      }
+    },
+    {
+      "id": "hollow-rain-barrel",
+      "model": "neon/rain-barrel.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -39.5,
+        "z": 36.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.5
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water",
+        "barrel",
+        "hollow"
+      ],
+      "label": "rain barrel",
+      "harvest": null
+    },
+    {
+      "id": "hollow-bench-1",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -46,
+        "z": 38.5
+      },
+      "rotY": 0.2,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "hollow"
+      ],
+      "label": "bench",
+      "harvest": null
+    },
+    {
+      "id": "hollow-bench-2",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -53.5,
+        "z": 27.5
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-string-1",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -46,
+        "z": 29.5
+      },
+      "rotY": 0,
+      "scale": 0.9,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-string-2",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -46,
+        "z": 36
+      },
+      "rotY": 0,
+      "scale": 0.9,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-planter-1",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -57,
+        "z": 24
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-planter-2",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -36,
+        "z": 41
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-puddle-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": -48.5,
+        "z": 24.5
+      },
+      "rotY": 0,
+      "scale": 1.2,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-rock-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "rock",
+      "at": {
+        "x": -36.5,
+        "z": 24.5
+      },
+      "rotY": 0,
+      "scale": 0.8,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.42
+      },
+      "interact": {
+        "radius": 1.2,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "rock",
+        "rubble",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-rock-2",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "rock",
+      "at": {
+        "x": -55,
+        "z": 41.5
+      },
+      "rotY": 0,
+      "scale": 0.7,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.38
+      },
+      "interact": {
+        "radius": 1.2,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "rock",
+        "rubble",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-fence-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "fence",
+      "at": {
+        "x": -58.4,
+        "z": 35.5
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1.2,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "fence",
+        "boundary",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-window-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "window",
+      "at": {
+        "x": -41.2,
+        "z": 43.5
+      },
+      "rotY": -0.8,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "window",
+        "display",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "hollow-sign-1",
+      "model": "neon/sign-open.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -42.5,
+        "z": 22.5
+      },
+      "rotY": 0.5,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "hollow"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "post-office-1",
+      "model": "neon/post-office.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "post-office",
+      "at": {
+        "x": 28,
+        "z": 73
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 5.4
+      },
+      "interact": {
+        "radius": 7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "post-office",
+        "mail",
+        "building",
+        "neon",
+        "cut"
+      ],
+      "label": "post office",
+      "harvest": null
+    },
+    {
+      "id": "quay-fill-1",
+      "model": "neon/apartment-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -40,
+        "z": 73
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-fill-2",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -66,
+        "z": 73
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-fill-3",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 62,
+        "z": 73
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "shop",
+        "building",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-bench-1",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -52,
+        "z": 71.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "cut",
+        "street"
+      ],
+      "label": "bench",
+      "harvest": null
+    },
+    {
+      "id": "quay-bench-2",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -4,
+        "z": 71.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "cut",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-bench-3",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": 48,
+        "z": 71.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "cut",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-lamp-1",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -72,
+        "z": 69.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-lamp-2",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -30,
+        "z": 69.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-lamp-3",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 8,
+        "z": 69.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-lamp-4",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 44,
+        "z": 69.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-lamp-5",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 74,
+        "z": 69.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-planter-1",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -16,
+        "z": 78.8
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-planter-2",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 40,
+        "z": 78.8
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-planter-3",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 12,
+        "z": 78.8
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-puddle-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": 10,
+        "z": 76.5
+      },
+      "rotY": 0,
+      "scale": 1.35,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
       "collider": {
         "kind": "none"
       },
@@ -2429,50 +4883,2534 @@
         "puddle",
         "water"
       ],
-      "label": ""
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-puddle-2",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": -54,
+        "z": 76
+      },
+      "rotY": 0,
+      "scale": 1.2,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-rain-barrel",
+      "model": "neon/rain-barrel.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -12,
+        "z": 69.6
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.5
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water",
+        "barrel",
+        "cut"
+      ],
+      "label": "rain barrel",
+      "harvest": null
+    },
+    {
+      "id": "quay-utility",
+      "model": "street/utility-box-02.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "street-prop",
+      "at": {
+        "x": 46,
+        "z": 78.2
+      },
+      "rotY": 0.2,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "street",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-sign-1",
+      "model": "neon/sign-market.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 20,
+        "z": 68.8
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-sign-2",
+      "model": "neon/sign-24h.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 36,
+        "z": 68.8
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-tree-1",
+      "model": "neon/tree-neon.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tree",
+      "at": {
+        "x": -22,
+        "z": 76
+      },
+      "rotY": 0,
+      "scale": 1.1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "tree",
+        "planter",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "canal-skiff",
+      "model": "neon/skiff.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 8,
+        "z": 61
+      },
+      "rotY": 0.35,
+      "scale": 1.2,
+      "offsetY": 0,
+      "level": 2,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 3,
+        "affordances": [
+          "look",
+          "inspect"
+        ]
+      },
+      "tags": [
+        "boat",
+        "decor",
+        "canal",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a1",
+      "model": "neon/apartment-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -46,
+        "z": -75.3
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a2",
+      "model": "neon/apartment-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 46,
+        "z": -75.3
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a3",
+      "model": "neon/storefront-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -72,
+        "z": -75.3
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a4",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 72,
+        "z": -75.3
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a5",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -74,
+        "z": -16
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a6",
+      "model": "neon/apartment-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -64,
+        "z": -40
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a7",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 46,
+        "z": -16
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a8",
+      "model": "neon/apartment-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 58,
+        "z": -34
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-a9",
+      "model": "neon/storefront-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 66,
+        "z": -8
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-b1",
+      "model": "neon/storefront-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 30,
+        "z": 4
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-b2",
+      "model": "neon/apartment-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 36,
+        "z": 22
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-b3",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 36,
+        "z": 44
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-b4",
+      "model": "neon/apartment-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 62,
+        "z": 8
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-b5",
+      "model": "neon/storefront-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 62,
+        "z": 34
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-b6",
+      "model": "neon/storefront-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 52,
+        "z": 48
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-b7",
+      "model": "neon/apartment-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 74,
+        "z": 24
+      },
+      "rotY": -1.5707963267948966,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 6.2
+      },
+      "interact": {
+        "radius": 8.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "tower"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "fill-b8",
+      "model": "neon/storefront-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 66,
+        "z": 46
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 4.2
+      },
+      "interact": {
+        "radius": 6.7,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "building",
+        "neon",
+        "shop"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "stairs-west-ground",
+      "model": "neon/stair-house.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -50,
+        "z": -30
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 2.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "stairs",
+        "decor",
+        "neon",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "stairs-east-ground",
+      "model": "neon/stair-house.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 20,
+        "z": -30
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 2.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "stairs",
+        "decor",
+        "neon",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "stairs-west-deck",
+      "model": "neon/stair-house.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": -46.5,
+        "z": -38.6
+      },
+      "rotY": 0,
+      "scale": 0.8,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 2.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "stairs",
+        "decor",
+        "neon",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "stairs-east-deck",
+      "model": "neon/stair-house.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "shop",
+      "at": {
+        "x": 16.5,
+        "z": -38.6
+      },
+      "rotY": 0,
+      "scale": 0.8,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 2.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "stairs",
+        "decor",
+        "neon",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-tram",
+      "model": "neon/tram.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -6,
+        "z": -39
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "tram",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 5,
+        "affordances": [
+          "look",
+          "inspect"
+        ]
+      },
+      "tags": [
+        "tram",
+        "rail",
+        "neon",
+        "decor"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-bench-1",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -30,
+        "z": -42.6
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "rail"
+      ],
+      "label": "bench",
+      "harvest": null
+    },
+    {
+      "id": "rail-bench-2",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": 2,
+        "z": -42.6
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-bench-3",
+      "model": "street/painted-wooden-bench.glb",
+      "modelNode": null,
+      "normalize": true,
+      "fallback": "bench",
+      "at": {
+        "x": -16,
+        "z": -35.4
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.65
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "bench",
+        "rest",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-lamp-1",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -52,
+        "z": -43.4
+      },
+      "rotY": 0.5,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-lamp-2",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": -22,
+        "z": -34.6
+      },
+      "rotY": -2.4,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-lamp-3",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 8,
+        "z": -43.4
+      },
+      "rotY": 0.5,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-lamp-4",
+      "model": "neon/lamp-post.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-lamp",
+      "at": {
+        "x": 21,
+        "z": -34.8
+      },
+      "rotY": -2.4,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.25
+      },
+      "interact": {
+        "radius": 1.6,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "lamp",
+        "neon",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-planter-1",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -40,
+        "z": -43.1
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-planter-2",
+      "model": "neon/planter.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 12,
+        "z": -43.1
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.7
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "planter",
+        "decor",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-string-1",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -36,
+        "z": -39
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 0.75,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-string-2",
+      "model": "neon/lantern-string.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 10,
+        "z": -39
+      },
+      "rotY": 1.5707963267948966,
+      "scale": 0.75,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "sway",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.5,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "lantern",
+        "decor",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-sign-1",
+      "model": "neon/sign-open.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -20,
+        "z": -35.6
+      },
+      "rotY": 3.141592653589793,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "rail-sign-2",
+      "model": "neon/sign-24h.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 14,
+        "z": -42.4
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 1,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "rail"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "alley-dumpster-1",
+      "model": "neon/dumpster.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -28.6,
+        "z": -50
+      },
+      "rotY": 0.1,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.3
+      },
+      "interact": {
+        "radius": 2.2,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "alley",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "alley-dumpster-2",
+      "model": "neon/dumpster.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 27.6,
+        "z": -27.5
+      },
+      "rotY": -0.2,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.3
+      },
+      "interact": {
+        "radius": 2.2,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "alley",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "alley-dumpster-3",
+      "model": "neon/dumpster.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": 27.4,
+        "z": -50
+      },
+      "rotY": 0.2,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.3
+      },
+      "interact": {
+        "radius": 2.2,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "alley",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "alley-dumpster-4",
+      "model": "neon/dumpster.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "street-prop",
+      "at": {
+        "x": -28.4,
+        "z": -27
+      },
+      "rotY": -0.1,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 1.3
+      },
+      "interact": {
+        "radius": 2.2,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "prop",
+        "alley",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "alley-puddle-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": -27.5,
+        "z": -44
+      },
+      "rotY": 0,
+      "scale": 1.3,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "alley-puddle-2",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": 26.8,
+        "z": -36
+      },
+      "rotY": 0,
+      "scale": 1.2,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "alley-puddle-3",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "puddle",
+      "at": {
+        "x": -59,
+        "z": 20.5
+      },
+      "rotY": 0,
+      "scale": 1.2,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 1.4,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "puddle",
+        "water"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "plaza-edge-tree-1",
+      "model": "neon/tree-neon.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tree",
+      "at": {
+        "x": 24,
+        "z": 38
+      },
+      "rotY": 0,
+      "scale": 1.1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "tree",
+        "planter",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "quay-edge-tree-1",
+      "model": "neon/tree-neon.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tree",
+      "at": {
+        "x": 54,
+        "z": 53
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.55
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "inspect",
+          "look"
+        ]
+      },
+      "tags": [
+        "tree",
+        "planter",
+        "cut"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "avenue-sign-1",
+      "model": "neon/sign-hotel.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -26,
+        "z": -15
+      },
+      "rotY": 0.6,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "avenue-sign-2",
+      "model": "neon/sign-bar.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 26,
+        "z": -15
+      },
+      "rotY": -0.6,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "avenue-sign-3",
+      "model": "neon/sign-market.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": -26,
+        "z": 40
+      },
+      "rotY": -0.4,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "avenue-sign-4",
+      "model": "neon/sign-open.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "neon-sign",
+      "at": {
+        "x": 26,
+        "z": 42
+      },
+      "rotY": 0.4,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "circle",
+        "r": 0.35
+      },
+      "interact": {
+        "radius": 1.8,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "neon",
+        "sign",
+        "decor",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "path-plaza-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "path",
+      "at": {
+        "x": -4,
+        "z": 25.5
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 2,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "path",
+        "walkway",
+        "street"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "road-lines",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "road-lines",
+      "at": {
+        "x": 0,
+        "z": -30
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 2,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "street",
+        "decor"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "crosswalk-1",
+      "model": null,
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "crosswalk",
+      "at": {
+        "x": 0,
+        "z": 32
+      },
+      "rotY": 0,
+      "scale": 1,
+      "offsetY": 0,
+      "level": 0,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 2,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "street",
+        "decor"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-01",
+      "model": "neon/skyline-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 109.3,
+        "z": 23.2
+      },
+      "rotY": 1.3507963267948966,
+      "scale": 1.05,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-02",
+      "model": "neon/skyline-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 116.9,
+        "z": 87.8
+      },
+      "rotY": 0.901997376282069,
+      "scale": 1.71,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-03",
+      "model": "neon/skyline-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 61.3,
+        "z": 119.6
+      },
+      "rotY": 0.4531984257692414,
+      "scale": 1.6,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-04",
+      "model": "neon/skyline-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 0.6,
+        "z": 124.4
+      },
+      "rotY": 0.004399475256413821,
+      "scale": 1.49,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-05",
+      "model": "neon/skyline-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -52.4,
+        "z": 104.6
+      },
+      "rotY": -0.444399475256414,
+      "scale": 1.38,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-06",
+      "model": "neon/skyline-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -88,
+        "z": 67.3
+      },
+      "rotY": -0.8931984257692416,
+      "scale": 1.27,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-07",
+      "model": "neon/skyline-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -146.1,
+        "z": 32.3
+      },
+      "rotY": -1.3419973762820692,
+      "scale": 1.16,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-08",
+      "model": "neon/skyline-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -137.6,
+        "z": -29.2
+      },
+      "rotY": -1.7907963267948968,
+      "scale": 1.05,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-09",
+      "model": "neon/skyline-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -103.6,
+        "z": -77.8
+      },
+      "rotY": -2.2395952773077243,
+      "scale": 1.71,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-10",
+      "model": "neon/skyline-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -53.9,
+        "z": -105.1
+      },
+      "rotY": -2.6883942278205515,
+      "scale": 1.6,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-11",
+      "model": "neon/skyline-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": -0.5,
+        "z": -108.3
+      },
+      "rotY": -3.137193178333379,
+      "scale": 1.49,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-12",
+      "model": "neon/skyline-c.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 64.9,
+        "z": -129.5
+      },
+      "rotY": -3.5859921288462067,
+      "scale": 1.38,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-13",
+      "model": "neon/skyline-a.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 110.6,
+        "z": -84.6
+      },
+      "rotY": -4.034791079359034,
+      "scale": 1.27,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    },
+    {
+      "id": "skyline-14",
+      "model": "neon/skyline-b.glb",
+      "modelNode": null,
+      "normalize": false,
+      "fallback": "tower",
+      "at": {
+        "x": 129.5,
+        "z": -28.7
+      },
+      "rotY": -4.483590029871862,
+      "scale": 1.16,
+      "offsetY": 0,
+      "level": 3,
+      "anim": "",
+      "collider": {
+        "kind": "none"
+      },
+      "interact": {
+        "radius": 4,
+        "affordances": [
+          "look"
+        ]
+      },
+      "tags": [
+        "tower",
+        "skyline",
+        "neon"
+      ],
+      "label": "",
+      "harvest": null
+    }
+  ],
+  "portals": [
+    {
+      "id": "rail-west-up",
+      "at": {
+        "x": -50,
+        "z": -30
+      },
+      "r": 1.35,
+      "level": 0,
+      "to": {
+        "x": -50,
+        "z": -36.4,
+        "level": 1
+      },
+      "label": "stairs to the rail"
+    },
+    {
+      "id": "rail-west-down",
+      "at": {
+        "x": -46.5,
+        "z": -38.6
+      },
+      "r": 1.1,
+      "level": 1,
+      "to": {
+        "x": -46.5,
+        "z": -29.6,
+        "level": 0
+      },
+      "label": "stairs down"
+    },
+    {
+      "id": "rail-east-up",
+      "at": {
+        "x": 20,
+        "z": -30
+      },
+      "r": 1.35,
+      "level": 0,
+      "to": {
+        "x": 20,
+        "z": -36.4,
+        "level": 1
+      },
+      "label": "stairs to the rail"
+    },
+    {
+      "id": "rail-east-down",
+      "at": {
+        "x": 16.5,
+        "z": -38.6
+      },
+      "r": 1.1,
+      "level": 1,
+      "to": {
+        "x": 16.5,
+        "z": -29.6,
+        "level": 0
+      },
+      "label": "stairs down"
     }
   ],
   "places": [
     "street",
+    "neon",
+    "mirror",
+    "lantern-row",
+    "electric-lane",
+    "cut",
+    "rail",
+    "hollow",
+    "alley",
     "internet-cafe",
     "restaurant",
     "post-office",
     "market",
     "shop",
-    "tower",
-    "neon"
+    "tower"
   ],
   "tags": [
+    "spire",
+    "neon",
+    "tower",
+    "mirror",
+    "bench",
+    "rest",
+    "planter",
+    "decor",
+    "lamp",
+    "sign",
+    "puddle",
+    "water",
+    "tree",
+    "lantern",
     "internet-cafe",
     "cafe",
     "building",
+    "electric-lane",
+    "arcade",
+    "shop",
+    "karaoke",
+    "hotel",
+    "vending",
+    "prop",
+    "food",
+    "stall",
+    "street",
     "restaurant",
     "market",
-    "post-office",
-    "mail",
-    "shop",
-    "neon",
-    "tower",
-    "fence",
-    "boundary",
-    "bench",
-    "rest",
-    "tree",
-    "planter",
-    "sign",
-    "decor",
-    "puddle",
-    "water",
+    "lantern-row",
+    "hollow",
     "berry-bush",
     "bush",
+    "barrel",
     "rock",
     "rubble",
+    "fence",
+    "boundary",
     "window",
     "display",
+    "post-office",
+    "mail",
+    "cut",
+    "boat",
+    "canal",
+    "stairs",
+    "rail",
+    "tram",
+    "alley",
     "path",
     "walkway",
-    "street",
-    "lamp",
-    "prop"
+    "skyline"
   ]
 }

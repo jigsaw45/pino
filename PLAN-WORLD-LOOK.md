@@ -1,8 +1,8 @@
 # Wamdarius — world look, organization, graphics and asset plan
 
-Status: **proposed**, planning pass 2026-12-22. No code, manifest, assets or
-tests were changed. This is the contract for the look pass, in the same spirit
-as `PLAN-WORLD.md` (M7/M8).
+Status: **superseded** by `PLAN-WORLD-REDESIGN.md` (2026-12-22). The look pass
+shipped as the baseline commit `4d7e0c4`; the district was then rebuilt from
+scratch as "Neon Rain". Kept for history and the credit/licence rules.
 
 Read with: `AGENTS.md`, `PLAN-WORLD.md` §0–§4.1, `.opencode/skills/world-manifest/SKILL.md`,
 `CYBERPUNK-ASSETS.md`, `README.md`.

@@ -5,8 +5,9 @@ wants to do. The body is a rigged CC0 humanoid with idle/walk/run/eat/rest/dance
 clips; the emotion, needs and behavior framework is the point. The project
 folder is still `pino` for history, but the creature is **Wamdarius**. See
 [PLAN.md](./PLAN.md) for the full design and next steps. The world and offering
-contract is in [PLAN-WORLD.md](./PLAN-WORLD.md); the look/asset pass is
-[PLAN-WORLD-LOOK.md](./PLAN-WORLD-LOOK.md).
+contract is in [PLAN-WORLD.md](./PLAN-WORLD.md); the current district
+("Neon Rain") is designed in [PLAN-WORLD-REDESIGN.md](./PLAN-WORLD-REDESIGN.md)
+(the earlier look pass is [PLAN-WORLD-LOOK.md](./PLAN-WORLD-LOOK.md)).
 
 ## Run
 
@@ -73,8 +74,42 @@ buttons on the left to reopen it.
 click a prop to select, drag to move, `R` to rotate, `[`/`]` to scale, `Delete`
 to remove, then Save. Right-drag looks around. `?debug=1` shows fps, frame time,
 draw calls, triangles, phase and the in-world clock. `?overview` lifts the drone
-for a layout pass. `?bloom=1` turns on optional bloom (off by default; it
-disables itself if the frame rate drops below 52 fps).
+for a layout pass. Bloom is on by default for the neon district (`?bloom=0`
+turns it off); it disables itself if the frame rate drops below 52 fps.
+`?quality=low` is the integrated-GPU tier: no planar reflection, no zone point
+lights, fewer rain streaks and ripples, and no bloom unless requested.
+
+## The Neon Rain district
+
+The current world is **Neon Rain**, a 160 × 160 m rain-soaked cyberpunk quarter
+authored by `scripts/world/build-neon-rain.mjs` into `world/world.json`:
+
+- **The Mirror** - the flooded plaza at spawn with the lantern spire standing
+  in a planar-reflected pool, lantern strings, benches, trees and totems.
+- **Electric Lane** - the arcade strip under the rail viaduct: cyber cafe
+  (`internet-cafe` anchor), arcade hall, pachinko, karaoke tower, capsule
+  hotel, vending machines and stalls.
+- **Lantern Row** - the night-market lane with the noodle bar (`restaurant`
+  anchor), six stalls, lantern strings and shopfront walls.
+- **The Cut** - the sunken canal, quay, three bridges, moored skiff, canal
+  bollards and the post office (`post-office` anchor).
+- **The Rail** - an elevated tram deck at y 6.0 (level 1) with an automated
+  tram, benches, planters, exterior stairs and four stair portals; the
+  viaduct crosses Electric Lane on concrete bents.
+- **The Hollow** - the quiet garden nook with the berry bush, rain barrel,
+  tree, benches and lantern strings.
+- Service alleys, 14 authored skyline towers (level 3) and the far backdrop.
+
+The kit is 41 bespoke CC0 GLBs (`assets/world/neon/`, built headless in Blender
+by `scripts/blender/build_neon_kit.py` with embedded JPEG textures) plus
+Pillow-generated tileable PBR sets and facade/neon/billboard textures
+(`scripts/textures/make_textures.py`). CC0 Poly Haven ground textures, street
+props and the night HDRI are still used. `src/world-neon.js` adds the rain
+streaks, ripple rings, mirror-pool reflection, canal, bridges, rail stairs,
+zone lights, tram loop and swaying lanterns. The prompt/grounding text says he
+is the only living creature in the district; only machines and the rain move.
+See `PLAN-WORLD-REDESIGN.md` §11 for what shipped and §12 for what is next
+(interiors, gallery, weather state, more dressing, LODs, audio).
 
 ## What you get
 
@@ -83,13 +118,13 @@ disables itself if the frame rate drops below 52 fps).
   emotions, locks, newsletters, journal, memory, saves). The browser draws
   interpolated `motion` frames and never writes position. Close every tab and he
   keeps walking.
-- **A data-driven district.** `world/world.json` defines convex areas, props,
-  tags and affordances; action targets are tags, so a new bench needs no code.
-  Every prop has a procedural fallback and an optional GLB. The district is
-  96 × 96 m with 78 props: a CC-BY metro cafe, CC0 brick buildings and street
-  props (Quaternius Downtown City MegaKit, Poly Haven), a CC0 HDRI sky and PBR
-  ground textures (Poly Haven), procedural neon/lamps/signs/curbs/boundary,
-  glow billboards and blob shadows. Every GLB's fallback matches its kind.
+- **A data-driven district.** `world/world.json` defines convex areas with
+  levels, portals, props, tags and affordances; action targets are tags, so a
+  new bench needs no code. Every prop has a procedural fallback and an optional
+  GLB. The district is Neon Rain: 160 × 160 m with 207 props across the six
+  zones above, a planar-reflected mirror pool, rain and ripples, wet PBR
+  ground, procedural fallbacks, glow billboards and blob shadows. Every GLB's
+  fallback matches its kind.
 - **A drone camera.** Freecam controls, clamped to the world, with a look-at key
   and a spectator mode.
 - **Free wandering, not a tour of landmarks.** `walk` and `explore` choose a
@@ -98,13 +133,13 @@ disables itself if the frame rate drops below 52 fps).
   only works after he has actually seen that prop. Discovery is by sight — near
   things are noticed even behind him, farther things have to be in front — and
   the World card shows how much of the district he has found.
-- **An internet cafe and a restaurant.** The cafe is a real metro-cafe building in
-  the district: he has to find it, walk there, and then the web-reading tool
-  starts when he arrives. The restaurant is the night market; when he is hungry
-  he can walk over and order **any food he can name**, which fills him up and
-  lifts his mood.
-- **A post office and letters.** A small post office stands on the south-east
-  block. Once he has found it he can write to a **permitted recipient**: an
+- **An internet cafe and a restaurant.** The cafe is a bespoke cyber-cafe
+  building at the north end of Electric Lane: he has to find it, walk there,
+  and then the web-reading tool starts when he arrives. The restaurant is the
+  noodle bar in Lantern Row; when he is hungry he can walk over and order
+  **any food he can name**, which fills him up and lifts his mood.
+- **A post office and letters.** A small post office stands on the quay in The
+  Cut. Once he has found it he can write to a **permitted recipient**: an
   address an operator added after the person asked to hear from him. The list is
   the allowlist, so a model that invents a destination gets a wasted turn, not a
   send. A letter is only offered when he has one specific thing to ask or tell
@@ -123,10 +158,13 @@ disables itself if the frame rate drops below 52 fps).
   cooldown, four sessions a day. TikTok's search page is not usable without its
   app API, so the live source is YouTube.
 - **Grounded thinking.** Every thought gets a live observation: the time, the
-  yard, and what is actually visible with distance and direction. The prompt
-  says outright that there are no other animals, birds, people or vehicles
-  there. A post-think grounding pass then refuses invented creatures, people,
-  weather or machines unless they appear in the world, a reading or a memory.
+  Neon Rain zones, and what is actually visible with distance and direction.
+  The prompt says outright that he is the only living creature in the district
+  and that only machines (the unmanned tram, vending machines, lights, signs)
+  and the rain move. A post-think grounding pass then refuses invented
+  creatures, people, weather or machines unless they appear in the world, a
+  reading or a memory. Rain is always allowed (it is the district's weather)
+  and the tram may be called a train once he has seen it.
 - A fake brain that is weighted by the creature's emotions, so it works with no
   AI installed. It mixes travel with in-place actions (`think`, `listen`,
   `wait`, `dance`, `stretch`), reads the web, forages and sleeps; after a move
@@ -227,9 +265,11 @@ disables itself if the frame rate drops below 52 fps).
   Kept offerings become permanent coloured crystals; standing (new face,
   someone he knows, a familiar face, one of his own) is earned only by kept
   offerings and can never be bought. Daily caps rise with standing.
-- **A day clock.** One real hour is one in-world day. Light, sky gradient, fog,
-  environment strength, window/neon glow and the HUD clock follow it; the think
-  interval does not.
+- **A day clock with rain grades.** One real hour is one in-world day. A fresh
+  district opens at 21:00 in deep-night rain and cycles through pre-dawn
+  drizzle, an overcast grey-blue day, amber smog dusk and neon dusk. Light,
+  sky gradient, fog, environment strength, neon glow and the HUD clock follow
+  it; the think interval does not.
 - **An in-page world editor.** `?edit=1` places, moves, rotates and scales
   props, edits tags/affordances/colliders, and saves `world/world.json` through
   a loopback-only admin route.
@@ -247,7 +287,7 @@ The viewer uses these; they are also the debug surface (there is no
   rate only while moving, `offerings` per connection, `journal`, `memory`,
   `writings`, `library` and `videos` when those stores change.
 - `GET /api/state` — first-paint snapshot plus journal and memory.
-- `GET /api/world` — the validated world manifest (areas, props, tags).
+- `GET /api/world` — the validated world manifest (areas with levels, portals, props, tags).
 - `GET /api/offerings` — your offerings, standing, caps and world markers; sets
   the visitor cookie on first visit.
 - `POST /api/offering` `{text}` — leave an offering (rate-limited by standing).

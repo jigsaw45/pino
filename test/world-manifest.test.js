@@ -39,7 +39,8 @@ test("the shipped template validates", () => {
   const world = validateWorld(shipped);
   assert.ok(world.areas.length >= 5);
   assert.ok(world.props.length >= 6);
-  assert.deepEqual(spawnPoint(world), { x: 0, z: 0 });
+  assert.deepEqual(spawnPoint(world), { x: shipped.spawn.x, z: shipped.spawn.z });
+  assert.equal(isWalkable(world, world.spawn.x, world.spawn.z, 0.2, 0), true);
   for (const tag of [
     "path",
     "tree",
@@ -160,6 +161,62 @@ test("a counter-clockwise requirement is normalized, not rejected", () => {
   raw.areas[0].walk.reverse();
   const world = validateWorld(raw);
   assert.ok(world.areas[0].walk.length === 4);
+});
+
+test("v2 manifests support levels, animated props and portals", async () => {
+  const { stepPortals } = await import("../src/movement.js");
+  const raw = structuredClone(fixture);
+  raw.areas.push({
+    id: "deck",
+    ground: "deck",
+    height: 6,
+    level: 1,
+    walk: [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+  });
+  raw.portals = [
+    { id: "stairs-up", at: { x: 0, z: 0 }, r: 1, level: 0, to: { x: 0, z: 0, level: 1 } },
+    { id: "stairs-down", at: { x: 0.5, z: 0 }, r: 0.5, level: 1, to: { x: 0, z: 2, level: 0 } },
+  ];
+  raw.props.push({
+    id: "deck-bench",
+    fallback: "bench",
+    at: { x: 0.5, z: 0.5 },
+    level: 1,
+    anim: "",
+    collider: { kind: "none" },
+    tags: ["bench"],
+  });
+  const world = validateWorld(raw);
+  assert.equal(world.version, 2);
+  assert.equal(world.portals.length, 2);
+  assert.equal(world.props.find((prop) => prop.id === "deck-bench").level, 1);
+  assert.equal(world.areas.find((area) => area.id === "deck").level, 1);
+
+  // A prop on a level with no area at its spot is rejected.
+  const outside = structuredClone(raw);
+  outside.props[outside.props.length - 1].at = { x: 4, z: 0 };
+  assert.ok(problemsOf(outside).length > 0, "prop outside its level was accepted");
+
+  // A portal that leads nowhere is rejected.
+  const broken = structuredClone(raw);
+  broken.portals[0].to = { x: 9, z: 9, level: 1 };
+  assert.ok(problemsOf(broken).length > 0, "broken portal was accepted");
+
+  // targetFor ignores props on other levels.
+  assert.equal(targetFor(world, "bench", { x: 0, z: 0, level: 1 })?.id, "deck-bench");
+  assert.notEqual(targetFor(world, "bench", { x: 0, z: 0, level: 0 })?.id, "deck-bench");
+
+  // Portals move the body between levels and cool down.
+  const state = {
+    body: { x: 0, z: 0, level: 0, speed: 1, stuck: 0 },
+    goal: { x: 1, z: 1 },
+    phase: "moving",
+  };
+  const portal = stepPortals(state, world, 1000);
+  assert.equal(portal.id, "stairs-up");
+  assert.equal(state.body.level, 1);
+  assert.equal(state.goal, null);
+  assert.equal(stepPortals(state, world, 1500), null, "cooldown should block an instant re-entry");
 });
 
 test("offeringSpot stays walkable, far enough and clear of taken spots", () => {

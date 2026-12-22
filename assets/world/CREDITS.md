@@ -25,6 +25,33 @@ street/old-tyre.glb — "Old Tyre" by Poly Haven, CC0 1.0 (https://creativecommo
 street/trashbag.glb — "Trashbag" by Poly Haven, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), https://polyhaven.com/a/trashbag, modified: glTF→GLB packed, extensions stripped, retrieved 2026-12-22
 ```
 
+## Neon Rain district kit (bespoke, CC0)
+
+The current district is built from these committed assets. All of them are
+original work created for this project on 2026-12-22 and released CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/); no paid or third-party
+geometry/textures are used. Sources are the dev-only generator scripts, so
+every asset can be regenerated:
+
+```text
+neon/*.glb — 41 models (arcade-hall, pachinko, karaoke-tower, capsule-hotel, cyber-cafe, noodle-bar, noodle-front, post-office, storefront-a/b/c, apartment-a/b, stair-house, skyline-a/b/c, lantern-spire, tram, lamp-post, stall-a/b/c, vending-a/b, dumpster, planter, tree-neon, rain-barrel, skiff, lantern-string, sign-noodle/arcade/pachinko/karaoke/hotel/cafe/24h/open/bar/market) authored procedurally in Blender 4.5 with embedded JPEG textures, built by scripts/blender/build_neon_kit.py, CC0 1.0, created 2026-12-22
+textures/neon/brick-base.png, brick-normal.png, concrete-base.png, concrete-normal.png, metal-base.png, metal-normal.png, plaza-diff.png, plaza-nor.png, plaza-arm.png, deck-diff.png, deck-nor.png, deck-arm.png — tileable PBR ground/wall sets generated with Pillow by scripts/textures/make_textures.py, CC0 1.0, created 2026-12-22
+vendor/three/addons/objects/Reflector.js — three.js r170 examples/jsm/objects/Reflector.js by the three.js authors, MIT License (https://github.com/mrdoob/three.js/blob/r170/LICENSE), retrieved 2026-12-22
+```
+
+Facade, billboard, vending and sign textures are generated in a temp work
+directory by `scripts/textures/make_textures.py` and embedded inside the
+`neon/*.glb` files; they are not separate committed files. The sign and
+billboard copy is fictional (NOODLE, ARCADE, PACHINKO, KARAOKE, HOTEL, CAFE,
+24H, OPEN, BAR, MARKET, RAMEN, TEA, SKEWERS, DREAM COLA, LUCKY CAT, RAIN TAXI).
+
+Unused by `world/world.json` since the redesign (kept as archive, credits stay
+valid): `hero/metro-cafe.glb` and `buildings/brick-small.glb`,
+`buildings/brick-medium.glb`, `buildings/brick-large.glb`. The CC0 Poly Haven
+ground textures (`textures/asphalt-02-*`, `concrete-01-*`), the HDRI
+(`sky/shanghai-bund-1k.hdr`) and the `street/*.glb` props are still referenced
+by the new district.
+
 Creature assets live under `assets/creature/` and are credited in
 `assets/creature/README.md`:
 

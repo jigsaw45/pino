@@ -50,8 +50,10 @@ export const CONFIG = {
     sightHalfAngle: 1.7,
     // One real hour is one in-world day, the 3EYES rate. The clock only drives
     // light and the journal's sense of day; it never changes the think interval.
+    // Neon Rain opens at 21:00 so a fresh district starts in its signature
+    // deep-night rain, then cycles through dawn, overcast day and dusk.
     realSecondsPerDay: 3600,
-    startMinutes: 8 * 60,
+    startMinutes: 21 * 60,
   },
 
   // Locked actions

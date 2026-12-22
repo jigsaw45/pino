@@ -72,8 +72,14 @@ export function distanceToPolygonEdge(points, x, z) {
   return best;
 }
 
-export function areaAt(world, x, z) {
+export function levelOf(object) {
+  return Math.max(0, Math.floor(Number(object?.level) || 0));
+}
+
+export function areaAt(world, x, z, level = 0) {
+  const wanted = Math.max(0, Math.floor(Number(level) || 0));
   for (const area of world?.areas || []) {
+    if ((Number(area.level) || 0) !== wanted) continue;
     if (pointInPolygon(area.walk, x, z)) return area;
   }
   return null;
@@ -83,8 +89,10 @@ export function propRadius(prop) {
   return prop?.collider?.kind === "circle" ? Number(prop.collider.r) || 0 : 0;
 }
 
-export function circleHitsProps(world, x, z, radius = 0.22) {
+export function circleHitsProps(world, x, z, radius = 0.22, level = 0) {
+  const wanted = Math.max(0, Math.floor(Number(level) || 0));
   for (const prop of world?.props || []) {
+    if ((Number(prop.level) || 0) !== wanted) continue;
     const r = propRadius(prop);
     if (r <= 0) continue;
     if (distance(x, z, prop.at.x, prop.at.z) < r + radius) return prop;
@@ -94,17 +102,19 @@ export function circleHitsProps(world, x, z, radius = 0.22) {
 
 // The body radius is only applied to prop colliders. The polygon edge is a hard
 // boundary for the centre point, which keeps the random-walk test unambiguous.
-export function isWalkable(world, x, z, radius = 0.22) {
-  if (!areaAt(world, x, z)) return false;
-  return !circleHitsProps(world, x, z, radius);
+export function isWalkable(world, x, z, radius = 0.22, level = 0) {
+  if (!areaAt(world, x, z, level)) return false;
+  return !circleHitsProps(world, x, z, radius, level);
 }
 
 // Used by the camera and by hydration: pull a point back into the world rather
 // than trusting a saved position. Returns the nearest edge point nudged inward.
-export function clampToWorld(world, x, z, nudge = 0.08) {
-  if (areaAt(world, x, z)) return { x, z, clamped: false };
+export function clampToWorld(world, x, z, nudge = 0.08, level = 0) {
+  if (areaAt(world, x, z, level)) return { x, z, clamped: false };
+  const wanted = Math.max(0, Math.floor(Number(level) || 0));
   let best = null;
   for (const area of world?.areas || []) {
+    if ((Number(area.level) || 0) !== wanted) continue;
     for (let i = 0; i < area.walk.length; i += 1) {
       const [ax, az] = area.walk[i];
       const [bx, bz] = area.walk[(i + 1) % area.walk.length];
@@ -133,13 +143,13 @@ export function clampToWorld(world, x, z, nudge = 0.08) {
 // One step from (fromX, fromZ) toward (toX, toZ), sliding along whichever axis
 // is free when the diagonal is blocked. The caller owns the step length; this
 // function never jumps a collider.
-export function resolveMove(world, fromX, fromZ, toX, toZ, radius = 0.22) {
-  if (isWalkable(world, toX, toZ, radius)) {
+export function resolveMove(world, fromX, fromZ, toX, toZ, radius = 0.22, level = 0) {
+  if (isWalkable(world, toX, toZ, radius, level)) {
     return { x: toX, z: toZ, blocked: false };
   }
   let x = fromX;
   let z = fromZ;
-  if (isWalkable(world, toX, fromZ, radius)) x = toX;
-  if (isWalkable(world, x, toZ, radius)) z = toZ;
+  if (isWalkable(world, toX, fromZ, radius, level)) x = toX;
+  if (isWalkable(world, x, toZ, radius, level)) z = toZ;
   return { x, z, blocked: x !== toX || z !== toZ };
 }

@@ -13,6 +13,7 @@ function angleDelta(a, b) {
 
 export function canSee(state, prop, config = CONFIG.world) {
   if (!prop?.at || !state?.body) return false;
+  if ((Number(prop.level) || 0) !== (Number(state.body.level) || 0)) return false;
   const d = distance(state.body.x, state.body.z, prop.at.x, prop.at.z);
   if (d > config.sightRange) return false;
   // Close things do not need to be in front; farther things do.

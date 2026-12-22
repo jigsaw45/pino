@@ -289,7 +289,7 @@ function observationLines(state, world) {
     .slice(0, 10);
   const lines = [
     `the time: ${dayPart(state.clockMinutes)} ${formatClock(state.clockMinutes)}.`,
-    "the place: a neon-lit district of four city blocks around the crossing of a main avenue and a side street, with storefronts, a metro cafe, a night market and apartment slabs.",
+    "the place: the Neon Rain district, a dense rain-soaked cyberpunk quarter of six zones: the flooded Mirror plaza around the lantern spire, Lantern Row night market, the Electric Lane arcade strip, the Cut canal and quay, the elevated Rail tram deck, and the quiet Hollow garden nook, with service alleys between them. the only things that move on their own are machines: the unmanned tram on the rail, the vending machines, the lights and signs, and the rain.",
   ];
   if (visible.length) {
     lines.push(
@@ -308,7 +308,7 @@ function observationLines(state, world) {
     );
   }
   lines.push(
-    "only describe what is in the list above, your own body, your memory or something you read. there are no other animals, birds, people or vehicles in these streets. if you are not sure, say you are not sure instead of inventing it.",
+    "only describe what is in the list above, your own body, your memory or something you read. you are the only living creature in the district: there are no other people, animals, birds or creatures anywhere. the machines and the rain are all that move besides you. if you are not sure, say you are not sure instead of inventing it.",
   );
   return lines;
 }
