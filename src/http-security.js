@@ -96,11 +96,13 @@ export function contentSecurityPolicy(nonce, { secure = false } = {}) {
     `style-src 'self' 'nonce-${nonce}' https://fonts.googleapis.com`,
     "style-src-attr 'unsafe-inline'",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob:",
-    "connect-src 'self'",
+    // GLB files embed their textures as blob: URLs fetched by GLTFLoader, and
+    // the Videos window shows YouTube thumbnails and a youtube-nocookie embed.
+    "img-src 'self' data: blob: https://i.ytimg.com",
+    "connect-src 'self' blob:",
     "media-src 'self'",
     "worker-src 'self' blob:",
-    "frame-src 'none'",
+    "frame-src https://www.youtube-nocookie.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

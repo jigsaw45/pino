@@ -96,6 +96,15 @@ test("the CSP uses a nonce rather than unsafe-inline scripts", () => {
   assert.doesNotMatch(contentSecurityPolicy("abc123"), /upgrade-insecure-requests/);
 });
 
+test("the CSP allows GLB blob textures and the video embed without opening the rest", () => {
+  const policy = contentSecurityPolicy("abc123");
+  assert.match(policy, /connect-src 'self' blob:/);
+  assert.match(policy, /img-src[^;]*blob:[^;]*https:\/\/i\.ytimg\.com/);
+  assert.match(policy, /frame-src https:\/\/www\.youtube-nocookie\.com/);
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.doesNotMatch(policy, /connect-src[^;]*\*/);
+});
+
 test("nonces are added to script and style blocks, never to closing tags", () => {
   const html = "<style>a{}</style><script>x()</script></script>";
   const out = addNonce(html, "n1");

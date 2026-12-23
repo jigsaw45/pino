@@ -19,6 +19,61 @@ function hideHint() {
   if (hint) hint.hidden = true;
 }
 
+// Optional second lock on the admin listener. Loopback is the real boundary;
+// this keeps the browser UI usable when PINO_ADMIN_TOKEN is set. It is only
+// consulted on the admin page, and it is never written into the document.
+// Declared before the first fetch: the module uses top-level await to load
+// /api/world, so this must already be initialized when getJson runs.
+let adminToken = "";
+if (window.PINO_ADMIN === true) {
+  try {
+    adminToken = window.sessionStorage.getItem("pinoAdminToken") || "";
+  } catch {
+    adminToken = "";
+  }
+}
+
+async function adminAwareFetch(path, options = {}) {
+  const request = (token) =>
+    token
+      ? {
+          ...options,
+          headers: { ...(options.headers || {}), "X-Pino-Token": token },
+        }
+      : options;
+  let res = await fetch(path, request(adminToken));
+  if (res.status === 401 && window.PINO_ADMIN === true) {
+    const entered = window.prompt("Admin token (leave blank if none is set)");
+    if (entered) {
+      adminToken = entered;
+      try {
+        window.sessionStorage.setItem("pinoAdminToken", entered);
+      } catch {
+        // Session storage can be unavailable; the in-memory token still works.
+      }
+      res = await fetch(path, request(adminToken));
+    }
+  }
+  return res;
+}
+
+async function getJson(path) {
+  const res = await adminAwareFetch(path, { cache: "no-store" });
+  if (!res.ok) throw new Error(`${path} responded ${res.status}`);
+  return res.json();
+}
+
+async function postJson(path, body) {
+  const res = await adminAwareFetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `${path} responded ${res.status}`);
+  return data;
+}
+
 let manifestPayload;
 try {
   manifestPayload = await getJson("/api/world");
@@ -141,59 +196,6 @@ function clip(text, limit) {
 function money(value) {
   const currency = state.economy?.currency || "$";
   return `${currency}${Number(value || 0).toFixed(2)}`;
-}
-
-// Optional second lock on the admin listener. Loopback is the real boundary;
-// this keeps the browser UI usable when PINO_ADMIN_TOKEN is set. It is only
-// consulted on the admin page, and it is never written into the document.
-let adminToken = "";
-if (window.PINO_ADMIN === true) {
-  try {
-    adminToken = window.sessionStorage.getItem("pinoAdminToken") || "";
-  } catch {
-    adminToken = "";
-  }
-}
-
-async function adminAwareFetch(path, options = {}) {
-  const request = (token) =>
-    token
-      ? {
-          ...options,
-          headers: { ...(options.headers || {}), "X-Pino-Token": token },
-        }
-      : options;
-  let res = await fetch(path, request(adminToken));
-  if (res.status === 401 && window.PINO_ADMIN === true) {
-    const entered = window.prompt("Admin token (leave blank if none is set)");
-    if (entered) {
-      adminToken = entered;
-      try {
-        window.sessionStorage.setItem("pinoAdminToken", entered);
-      } catch {
-        // Session storage can be unavailable; the in-memory token still works.
-      }
-      res = await fetch(path, request(adminToken));
-    }
-  }
-  return res;
-}
-
-async function getJson(path) {
-  const res = await adminAwareFetch(path, { cache: "no-store" });
-  if (!res.ok) throw new Error(`${path} responded ${res.status}`);
-  return res.json();
-}
-
-async function postJson(path, body) {
-  const res = await adminAwareFetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body || {}),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error || `${path} responded ${res.status}`);
-  return data;
 }
 
 /* ------------------------------------------------------------------- HUD -- */
